@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-const MUSIC_SRC = '/audio/Pixelated_Sunshine.mp3'
+const MUSIC_SRC = `${import.meta.env.BASE_URL}audio/Pixelated_Sunshine.mp3`
 
 export function useBackgroundMusic(): void {
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -16,7 +16,7 @@ export function useBackgroundMusic(): void {
       if (startedRef.current) return
       startedRef.current = true
 
-      audio.play().catch(() => {
+      audio.play()?.catch(() => {
         // Browser blocked playback — will retry on next interaction
         startedRef.current = false
       })

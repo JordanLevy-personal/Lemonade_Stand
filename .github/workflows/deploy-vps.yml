@@ -32,6 +32,7 @@ jobs:
       DEPLOY_PATH: ${{ vars.VPS_DEPLOY_PATH || '/var/www/roguelike-lemonade-stand' }}
       SSH_PORT: ${{ vars.VPS_SSH_PORT || '22' }}
       SYSTEMD_SERVICE: ${{ vars.VPS_SYSTEMD_SERVICE || 'roguelike-lemonade-stand.service' }}
+      VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || '/games/lemonade-stand/play/' }}
     steps:
       - name: Deploy over SSH
         uses: appleboy/ssh-action@v1.2.2
@@ -40,7 +41,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ env.SSH_PORT }}
-          envs: DEPLOY_PATH,SYSTEMD_SERVICE
+          envs: DEPLOY_PATH,SYSTEMD_SERVICE,VITE_BASE_PATH
           script: |
             set -euo pipefail
 
@@ -49,7 +50,7 @@ jobs:
             git checkout main
             git pull --ff-only origin main
             npm ci
-            npm run build
+            VITE_BASE_PATH="${VITE_BASE_PATH:-/games/lemonade-stand/play/}" npm run build
             sudo systemctl restart "$SYSTEMD_SERVICE"
             sudo systemctl reload nginx
             for attempt in $(seq 1 20); do
