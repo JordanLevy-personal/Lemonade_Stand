@@ -193,10 +193,12 @@ From the VPS:
 cd /var/www/roguelike-lemonade-stand
 git pull
 npm ci
-npm run build
+VITE_BASE_PATH=/games/lemonade-stand/play/ npm run build
 sudo systemctl restart roguelike-lemonade-stand.service
 sudo systemctl reload nginx
 ```
+
+The current public game URL is `/games/lemonade-stand/play/` on `jordanlevy.xyz`. If the root domain is served by the personal website, include the route snippet from `deploy/nginx/lemonade-stand-play-route.conf` inside the live `jordanlevy.xyz` server block so that the personal-site Launch link resolves to the built game client.
 
 ## GitHub Action Deploys
 
@@ -215,6 +217,7 @@ Add these repository variables if you need to override the defaults:
 - `VPS_DEPLOY_PATH`: defaults to `/var/www/roguelike-lemonade-stand`
 - `VPS_SYSTEMD_SERVICE`: defaults to `roguelike-lemonade-stand.service`
 - `VPS_SSH_PORT`: defaults to `22`
+- `VITE_BASE_PATH`: defaults to `/games/lemonade-stand/play/`
 
 ### VPS prerequisites for GitHub deploys
 
@@ -235,7 +238,7 @@ git fetch --prune origin
 git checkout main
 git pull --ff-only origin main
 npm ci
-npm run build
+VITE_BASE_PATH="${VITE_BASE_PATH:-/games/lemonade-stand/play/}" npm run build
 sudo systemctl restart roguelike-lemonade-stand.service
 sudo systemctl reload nginx
 curl --fail http://127.0.0.1:3001/health
