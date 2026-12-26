@@ -103,3 +103,14 @@ Original prompt: ok lets add a quick feature for computing the amount of cups th
 - Added a dedicated responsive grid hook for the planning market inputs, let the market panel shrink safely with `min-width: 0`, and reduced the ingredient number inputs to compact pill widths closer to the price input.
 - Increased the sale-price playback lead-in from 500 ms to 750 ms and updated the focused timing regression accordingly.
 - Re-validated with focused Vitest coverage, a production build, and a full-page planning screenshot at `output/web-game/ice-wrap-fix/planning-market-1436-full.png` showing the `Ice` purchase field wrapped inside the market panel at the problematic desktop width.
+
+## 2026-12-26 02:15:07 PST
+
+- Started the optional management-first solo season. Compare matching seeds with no picks, free picks and paid picks. Keep classic room play available.
+
+## 2026-12-26 02:35:34 PST
+
+- Implemented optional Market Week from the classic lobby and as a standalone offline build. It keeps a separate local scorebook, sessions and downloadable run data. Classic rooms stay on the server.
+- Kept stock, recipe and price central. Added daily flavor forecasts, three computer rivals, optional persistent picks and matched market replays. Paired opening-pick runs exposed the cost of tying up cash on day one. The pilot fee fell from four dollars to two. Fixed rival funding when a price increase cancels a sugar discount.
+- Node 22 verification passed 187 tests, the production build and the standalone build. Verified seven days under each rule, 14 days solo and 30 days with three rivals in Chromium. Checked mobile layouts, controls, receipts, local export, reload and the return path to the lobby. The eight full-project ESLint findings match main.
+- Future playtests should check whether the day-four draw changes a plan and whether the longer seasons over-reward early purchases.
