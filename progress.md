@@ -127,3 +127,9 @@ Original prompt: ok lets add a quick feature for computing the amount of cups th
 - Added a standalone portrait app for iPhone. Reused the Market Week rules, walker animation, original soundtracks, effects and save format. The phone has a dedicated layout for planning, serving and closing, plus a two-level market for three or four stands.
 - Verified a matching market, a budget change, a visible stockout and receipt, track switching, pause and 4× playback, interrupted service and a four-stand day in an iPhone simulator. Three iOS tests covered 7, 14 and 30 days with all rules, local saves, ledger fidelity and audio assets. All 187 shared tests, native Mac tests and the web build passed.
 - Installed the signed iPhone release, checked the reported version and verified a background launch. Audio session setup runs off the UI thread. The local export keeps the existing marketWeekRun fields. No room server changes.
+
+## 2026-12-26 14:45:48 PST
+
+- Added both landscape orientations to Market Week for iPhone. Checked rotation while changing a batch and during active and paused service. The layout keeps the price, stock and budget available and puts the live totals beside a single waterfront row for up to four stands.
+- Preserved the v1 save. Replacing a played iPhone run keeps its full local JSON ledger. Added a paired-device and offline report for comparing choices, active perks, effects, customer outcomes and rivals. Existing marketWeekRun fields cover the balancing questions. Updated the catalog to explain retention. No uploads or economy changes.
+- Verified a signed in-place update, background launch and save continuity on a paired iPhone. Tested 5 iOS cases, 189 shared tests, the Mac harness, web build, report typecheck and targeted lint. Eight existing lint errors remain in the classic client and server.

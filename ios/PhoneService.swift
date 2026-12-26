@@ -14,6 +14,7 @@ struct PhoneService: View {
     @State private var paused = false
     @State private var speed = 1.0
     @Environment(\.scenePhase) private var phase
+    @Environment(\.phoneLandscape) private var landscape
 
     init(store: Store, g: Game, day: Closed, still: Double? = nil) {
         self.store = store
@@ -50,22 +51,23 @@ struct PhoneService: View {
         TimelineView(.animation(minimumInterval:1/60,paused:started == nil)) { tick in
             let now = time(at:tick.date)
             let served = street.served(at:now)
+            // Rotate the layout inside the live timeline. The clock, pause
+            // state and sale observers belong to the service in either pose.
             VStack(spacing:0) {
-                progress(now,served:served)
-                ParkView(game:g,street:street,time:now)
-                    .frame(maxWidth:.infinity,minHeight:200,maxHeight:.infinity)
-                    .overlay {
-                        if paused {
-                            Label("Paused",systemImage:"pause.fill").font(face(18,.heavy))
-                                .foregroundStyle(Color.darkPine)
-                                .padding(.horizontal,18).padding(.vertical,11)
-                                .background(Color.cream,in:Capsule())
-                        }
+                if landscape {
+                    HStack(spacing:0) {
+                        waterfront(now)
+                        sidebar(now,served:served)
                     }
-                    .accessibilityElement(children:.ignore)
-                    .accessibilityLabel(paused ? "Market street, paused" : "Market street, customers visiting")
-                totals(now)
-                controls
+                } else {
+                    progress(now,served:served)
+                    waterfront(now)
+                    totals(now)
+                    HStack(spacing:8) {
+                        transport
+                        receipt
+                    }.padding(.horizontal,14).padding(.top,12).padding(.bottom,10)
+                }
             }
             .onChange(of:served) { before,after in
                 guard before < after, day.visits[before..<after].contains(where:{ $0.winner == 0 }) else { return }
@@ -86,25 +88,75 @@ struct PhoneService: View {
         }
     }
 
+    private func waterfront(_ now: Double) -> some View {
+        ParkView(game:g,street:street,time:now)
+            .frame(maxWidth:.infinity,minHeight:200,maxHeight:.infinity)
+            .accessibilityElement(children:.ignore)
+            .accessibilityLabel(paused ? "Market street, paused" : "Market street, customers visiting")
+    }
+
+    private func sidebar(_ now: Double, served: Int) -> some View {
+        VStack(spacing:8) {
+            VStack(spacing:4) {
+                HStack {
+                    Text("Day \(g.market.day)").foregroundStyle(Color.lemon)
+                    Spacer(minLength:4)
+                    if paused {
+                        Label("Paused", systemImage:"pause.fill")
+                    } else {
+                        Text(soldThrough(now) ? "All stock sold" : g.market.headline)
+                    }
+                }.font(face(16,.heavy))
+                HStack {
+                    sales(now)
+                    Spacer(minLength:4)
+                    Text("\(served)/\(g.market.visitors) visitors")
+                }.font(face(14))
+                meter(now).frame(height:5)
+            }.foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+
+            // Keep the transport pinned even on the shortest screens.
+            ScrollView {
+                VStack(spacing:g.stands.count == 4 ? 3 : 8) {
+                    ForEach(g.stands.indices,id:\.self) { stand($0,now) }
+                }.padding(.horizontal,10).padding(.vertical,g.stands.count == 4 ? 5 : 8)
+                    .background(Color.cream,in:RoundedRectangle(cornerRadius:14))
+            }.scrollBounceBehavior(.basedOnSize)
+
+            HStack(spacing:7) { transport }
+            receipt
+        }.padding(.horizontal,10).padding(.top,6).padding(.bottom,10).frame(width:222)
+    }
+
+    private func sales(_ now: Double) -> some View {
+        Text("Sales " + dollars(Double(street.sold(at:now,seat:0)) * day.results[0].plan.price))
+            .foregroundStyle(Color.lemon)
+    }
+
+    private func meter(_ now: Double) -> some View {
+        GeometryReader { geo in
+            Capsule().fill(.white.opacity(0.2))
+            Capsule().fill(Color.lemon)
+                .frame(width:geo.size.width * min(1,now/max(0.1,street.duration)))
+        }.accessibilityHidden(true)
+    }
+
     private func progress(_ now: Double, served: Int) -> some View {
         VStack(spacing:7) {
             HStack(spacing:8) {
                 Text("Day \(g.market.day)").foregroundStyle(Color.lemon).fixedSize()
-                if soldThrough(now) {
+                if paused {
+                    Label("Paused",systemImage:"pause.fill")
+                } else if soldThrough(now) {
                     Label("All stock sold",systemImage:"checkmark.circle.fill")
                 } else {
                     Text(g.market.headline)
                 }
                 Spacer(minLength:4)
-                Text("Sales " + dollars(Double(street.sold(at:now,seat:0)) * day.results[0].plan.price))
-                    .foregroundStyle(Color.lemon).fixedSize()
+                sales(now).fixedSize()
             }.font(face(16,.heavy)).lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing:12) {
-                GeometryReader { geo in
-                    Capsule().fill(.white.opacity(0.2))
-                    Capsule().fill(Color.lemon)
-                        .frame(width:geo.size.width * min(1,now/max(0.1,street.duration)))
-                }.frame(height:8).accessibilityHidden(true)
+                meter(now).frame(height:8)
                 Text("\(served) of \(g.market.visitors) visitors").font(face(13)).fixedSize()
             }
         }.foregroundStyle(.white).padding(.horizontal,16).padding(.vertical,9)
@@ -130,42 +182,44 @@ struct PhoneService: View {
         // The saved close already holds the day's takings. Remove later sales.
         let cash = g.stands[i].cash - Double(result.sold - sold) * result.plan.price
         let empty = result.plan.cups > 0 && sold == result.plan.cups
-        return VStack(spacing:2) {
+        let compact = landscape && g.stands.count == 4
+        return VStack(spacing:compact ? 0 : 2) {
             HStack(spacing:6) {
                 Text(g.stands[i].name)
                 Spacer(minLength:2)
                 Text(dollars(cash))
-            }.font(face(16,.heavy)).foregroundStyle(Color.darkPine)
+            }.font(face(compact ? 14 : 16,.heavy)).foregroundStyle(Color.darkPine)
             HStack(spacing:6) {
                 Text(result.plan.flavor.capitalized)
                 Spacer(minLength:2)
                 Text(result.plan.cups == 0 ? "Closed" : empty ? "Sold out" : "\(sold)/\(result.plan.cups) sold")
                     .foregroundStyle(empty ? Color.berry : .pine)
-            }.font(face(13)).foregroundStyle(Color.pine)
+            }.font(face(compact ? 12 : 13)).foregroundStyle(Color.pine)
         }.lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
             .accessibilityElement(children:.combine)
     }
 
-    private var controls: some View {
-        HStack(spacing:8) {
-            Button { playback { paused.toggle() } } label: {
-                Image(systemName:paused ? "play.fill" : "pause.fill").frame(width:20)
-            }.buttonStyle(Press(active:paused)).accessibilityLabel(paused ? "Resume" : "Pause")
-            ForEach([1,2,4],id:\.self) { rate in
-                Button { playback { speed = Double(rate) } } label: {
-                    Text("\(rate)×").fixedSize().frame(minWidth:20)
-                }.buttonStyle(Press(active:Double(rate) == speed))
-                    .overlay {
-                        if Double(rate) == speed {
-                            RoundedRectangle(cornerRadius:10).stroke(Color.lemon,lineWidth:2)
-                        }
+    @ViewBuilder private var transport: some View {
+        Button { playback { paused.toggle() } } label: {
+            Image(systemName:paused ? "play.fill" : "pause.fill").frame(width:20)
+        }.buttonStyle(Press(active:paused)).accessibilityLabel(paused ? "Resume" : "Pause")
+        ForEach([1,2,4],id:\.self) { rate in
+            Button { playback { speed = Double(rate) } } label: {
+                Text("\(rate)×").fixedSize().frame(minWidth:20)
+            }.buttonStyle(Press(active:Double(rate) == speed))
+                .overlay {
+                    if Double(rate) == speed {
+                        RoundedRectangle(cornerRadius:10).stroke(Color.lemon,lineWidth:2)
                     }
-                    .accessibilityLabel("\(rate) times speed")
-                    .accessibilityAddTraits(Double(rate) == speed ? .isSelected : [])
-            }
-            Button { store.finish() } label: {
-                Text("See receipt").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
-            }.buttonStyle(Press(primary:true))
-        }.padding(.horizontal,14).padding(.top,12).padding(.bottom,10)
+                }
+                .accessibilityLabel("\(rate) times speed")
+                .accessibilityAddTraits(Double(rate) == speed ? .isSelected : [])
+        }
+    }
+
+    private var receipt: some View {
+        Button { store.finish() } label: {
+            Text("See receipt").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
+        }.buttonStyle(Press(primary:true))
     }
 }

@@ -57,7 +57,19 @@ enum PhoneSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
+private struct PhoneLandscapeKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var phoneLandscape: Bool {
+        get { self[PhoneLandscapeKey.self] }
+        set { self[PhoneLandscapeKey.self] = newValue }
+    }
+}
+
 struct PhoneRoot: View {
+    @Environment(\.verticalSizeClass) private var verticalSize
     @ObservedObject var store: Store
     @State private var sheet: PhoneSheet?
     var body: some View {
@@ -77,6 +89,7 @@ struct PhoneRoot: View {
                 }
             }
         }
+        .environment(\.phoneLandscape, verticalSize == .compact)
         .font(face(15, .semibold)).monospacedDigit()
         .foregroundStyle(Color.darkPine).tint(Color.pine)
         .background(Color.darkPine.ignoresSafeArea())

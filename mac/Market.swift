@@ -193,11 +193,32 @@ final class Store: ObservableObject {
         }
     }
     func start() {
-        if send("start", setup.dictionary()) {
-            playing = false
-            home = false
-            audio.effect("pop")
+        #if os(iOS)
+        // The active save already covers the current run. Preserve its resolved
+        // days once, just before a new market would replace those decisions.
+        var archived: URL?
+        if !saveProtected, let game, !game.ledger.isEmpty {
+            do {
+                let folder = saveURL.deletingLastPathComponent().appendingPathComponent("MarketWeek-History")
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let file = folder.appendingPathComponent(UUID().uuidString + ".json")
+                try writeLedger(to: file)
+                archived = file
+            } catch {
+                self.error = "Couldn’t keep the ledger. Your current run is still available.\n\(error.localizedDescription)"
+                return
+            }
         }
+        #endif
+        guard send("start", setup.dictionary()) else {
+            #if os(iOS)
+            if let archived { try? FileManager.default.removeItem(at: archived) }
+            #endif
+            return
+        }
+        playing = false
+        home = false
+        audio.effect("pop")
     }
     func returnHome() {
         if let game { setup = game.config }

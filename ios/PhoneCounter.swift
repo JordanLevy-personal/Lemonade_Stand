@@ -12,6 +12,7 @@ struct PhoneCounter: View {
     @ObservedObject var store: Store
     let g: Game
     let shop: () -> Void
+    @Environment(\.phoneLandscape) private var wide
     @State private var reconsider = false
     @State private var explained: String?
 
@@ -20,28 +21,57 @@ struct PhoneCounter: View {
 
     var body: some View {
         ScrollViewReader { page in
-            ScrollView {
-                VStack(spacing:12) {
-                    ParkView(game:g).frame(height:124).clipped().accessibilityHidden(true)
-                    forecast
-                    if choosing {
-                        offers.id("upgrade")
-                    } else if !g.perks.isEmpty || !g.offers.isEmpty {
-                        owned
+            Group {
+                if wide {
+                    HStack(alignment:.top,spacing:0) {
+                        ScrollView {
+                            market.padding(.vertical,10).id("morning")
+                        }
+                        ScrollView {
+                            VStack(spacing:10) {
+                                setup
+                                mix
+                            }.padding(.vertical,10)
+                        }
                     }
-                    flavors
-                    mix
-                    setup
-                }.padding(.bottom,16)
+                } else {
+                    ScrollView {
+                        VStack(spacing:12) {
+                            ParkView(game:g).frame(height:124).clipped().accessibilityHidden(true)
+                            market
+                            mix
+                            setup
+                        }.padding(.bottom,16)
+                    }
+                }
             }
             .safeAreaInset(edge:.bottom,spacing:0) {
                 checkout { withAnimation { page.scrollTo("upgrade",anchor:.top) } }
+            }
+            .onChange(of:choosing) { _, picking in
+                if wide {
+                    withAnimation { page.scrollTo(picking ? "upgrade" : "morning",anchor:.top) }
+                }
             }
         }
         .font(face(15,.semibold)).monospacedDigit()
         .foregroundStyle(Color.darkPine).tint(Color.pine)
         .frame(maxWidth:.infinity,maxHeight:.infinity)
         .background(Color.pine)
+    }
+
+    private var market: some View {
+        VStack(spacing:wide ? 10 : 12) {
+            forecast
+            if choosing {
+                offers.id("upgrade")
+            }
+            if wide { flavors }
+            if !choosing && (!g.perks.isEmpty || !g.offers.isEmpty) {
+                owned
+            }
+            if !wide { flavors }
+        }
     }
 
     private var forecast: some View {
@@ -59,7 +89,7 @@ struct PhoneCounter: View {
             Text("\(g.weathertype), \(g.market.visitors) visitors expected")
         }
         .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
-        .padding(.horizontal,20)
+        .padding(.horizontal,wide ? 14 : 20)
     }
 
     private var offers: some View {
@@ -94,7 +124,7 @@ struct PhoneCounter: View {
             if g.stands[0].cash < g.fee {
                 Text("Not enough cash for a pick today. Pass to keep going.").foregroundStyle(Color.berry)
             }
-        }.phonePaper()
+        }.phonePaper(wide:wide)
     }
 
     private func settle(_ key: String?) {
@@ -103,16 +133,24 @@ struct PhoneCounter: View {
         explained = nil
     }
 
+    private var changePick: some View {
+        Button("Change pick") { reconsider = true }.buttonStyle(Press())
+            .accessibilityHint("Choose a different upgrade or pass")
+    }
+
     private var owned: some View {
         VStack(alignment:.leading,spacing:8) {
-            HStack {
-                Text("Your upgrades").font(face(18,.heavy))
-                Spacer()
-                if !g.offers.isEmpty { Button("Change pick") { reconsider = true }.buttonStyle(Press()) }
+            if !wide {
+                HStack {
+                    Text("Your upgrades").font(face(18,.heavy))
+                    Spacer()
+                    if !g.offers.isEmpty { changePick }
+                }
             }
             if !g.perks.isEmpty {
                 ScrollView(.horizontal,showsIndicators:false) {
                     HStack(spacing:8) {
+                        if wide { Text("Upgrades").font(face(16,.heavy)) }
                         ForEach(g.perks,id:\.self) { key in
                             let used = g.bill.active.contains(key)
                             Button { explained = explained == key ? nil : key } label: {
@@ -134,13 +172,19 @@ struct PhoneCounter: View {
             }
             if !g.offers.isEmpty && g.pick == nil { Text("You passed on today’s pick.") }
             if g.saved > 0 { Text("Saving " + dollars(g.saved) + " on supplies").font(face(15,.heavy)) }
-        }.phonePaper()
+        }.phonePaper(wide:wide)
     }
 
     private var flavors: some View {
-        VStack(alignment:.leading,spacing:10) {
-            Text("Today’s lemonade").font(face(20,.heavy))
-            HStack(spacing:8) {
+        VStack(alignment:.leading,spacing:wide ? 6 : 10) {
+            HStack {
+                Text("Today’s lemonade").font(face(20,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
+                if wide && !choosing && !g.offers.isEmpty {
+                    Spacer(minLength:0)
+                    changePick.fixedSize()
+                }
+            }
+            HStack(spacing:wide ? 6 : 8) {
                 ForEach(["classic","strawberry","mint"],id:\.self) { f in
                     let chosen = f == g.plan.flavor
                     let cost = g.costs[f] ?? 0
@@ -148,14 +192,14 @@ struct PhoneCounter: View {
                         store.edit { $0.flavor = f }
                         store.audio.effect("select")
                     } label: {
-                        VStack(alignment:.leading,spacing:4) {
+                        VStack(alignment:.leading,spacing:wide ? 2 : 4) {
                             HStack {
                                 Image(systemName:"takeoutbag.and.cup.and.straw.fill").font(face(20))
                                     .foregroundStyle(f == "strawberry" ? Color.berry : f == "mint" ? Color.pine : Color(rgb:0xe99b06))
                                 Spacer(minLength:0)
                                 if chosen { Image(systemName:"checkmark.circle.fill") }
                             }
-                            Text(f.capitalized).font(face(16,.heavy))
+                            Text(f.capitalized).font(face(wide ? 15 : 16,.heavy)).minimumScaleFactor(wide ? 0.65 : 0.75)
                             Text("\(g.market.demand[f] ?? 0)% fans")
                             Text(f == "classic" ? "Base" : "+" + dollars(cost))
                         }.font(face(14,.semibold)).lineLimit(1).minimumScaleFactor(0.75)
@@ -165,9 +209,9 @@ struct PhoneCounter: View {
                     .accessibilityAddTraits(chosen ? [.isButton,.isSelected] : .isButton)
                 }
             }.fixedSize(horizontal:false,vertical:true)
-            Text("Fans pay more for their favorite. Flavoring expires at close.")
+            Text(wide ? "Fans pay more. Flavoring lasts one day." : "Fans pay more for their favorite. Flavoring expires at close.")
                 .font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
-        }.phonePaper()
+        }.phonePaper(wide:wide)
     }
 
     private var mix: some View {
@@ -194,7 +238,7 @@ struct PhoneCounter: View {
                     nudge("plus","More " + part.name.lowercased(),value >= 5) { pour(part.key,by:part.step,low:part.low) }
                 }.frame(minHeight:50)
             }
-        }.phonePaper()
+        }.phonePaper(wide:wide)
     }
 
     private func tenth(_ n: Double) -> Double { (n * 10).rounded() / 10 }
@@ -210,7 +254,7 @@ struct PhoneCounter: View {
     }
 
     private var setup: some View {
-        VStack(alignment:.leading,spacing:12) {
+        VStack(alignment:.leading,spacing:wide ? 6 : 12) {
             HStack {
                 Text("Set up shop").font(face(20,.heavy))
                 Spacer()
@@ -222,32 +266,52 @@ struct PhoneCounter: View {
             adjuster("Price per cup",dollars(g.plan.price),steps:[("−25¢",-25),("−5¢",-5),("+5¢",5),("+25¢",25)],unit:"cents",empty:g.plan.price <= 0) { n in
                 store.edit { $0.price = max(0,($0.price * 100 + Double(n)).rounded() / 100) }
             }
-            Divider()
-            HStack {
-                Text("Costs " + dollars(g.bill.unitCost) + " a cup")
-                Spacer()
-                Text(g.plan.cups > 0 ? delta(g.plan.price - g.bill.unitCost) + " per cup" : "Closed")
-                    .foregroundStyle(g.plan.price < g.bill.unitCost ? Color.berry : Color.pine)
-            }.font(face(16,.heavy)).lineLimit(1).minimumScaleFactor(0.8)
-        }.phonePaper()
+            if !wide {
+                Divider()
+                HStack {
+                    Text(unitCost)
+                    Spacer()
+                    Text(margin).foregroundStyle(g.plan.price < g.bill.unitCost ? Color.berry : Color.pine)
+                }.font(face(16,.heavy)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+        }.phonePaper(wide:wide)
     }
 
-    private func adjuster(_ label: String, _ value: String, steps: [(String,Int)], unit: String, empty: Bool, _ commit: @escaping (Int) -> Void) -> some View {
-        VStack(spacing:6) {
+    private var unitCost: String { "Costs " + dollars(g.bill.unitCost) + " a cup" }
+    private var margin: String { g.plan.cups > 0 ? delta(g.plan.price - g.bill.unitCost) + " per cup" : "Closed" }
+
+    @ViewBuilder private func adjuster(_ label: String, _ value: String, steps: [(String,Int)], unit: String, empty: Bool, _ commit: @escaping (Int) -> Void) -> some View {
+        let buttons = HStack(spacing:wide ? 5 : 8) {
+            ForEach(steps,id:\.1) { step in
+                Button { commit(step.1) } label: {
+                    Text(step.0).font(face(wide ? 14 : 16,.heavy)).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
+                }
+                .disabled(step.1 < 0 && empty)
+                .accessibilityLabel((step.1 < 0 ? "Decrease" : "Increase") + " by \(abs(step.1)) " + unit)
+                .accessibilityValue(value)
+            }
+        }.buttonStyle(Press(compact: wide)).buttonRepeatBehavior(.enabled)
+        let stacked = VStack(spacing:wide ? 2 : 6) {
             HStack(alignment:.firstTextBaseline) {
                 Text(label).font(face(16))
                 Spacer()
-                Text(value).font(face(24,.heavy))
+                Text(value).font(face(wide ? 21 : 24,.heavy))
             }.accessibilityElement(children:.combine)
-            HStack(spacing:8) {
-                ForEach(steps,id:\.1) { step in
-                    Button { commit(step.1) } label: { Text(step.0).font(face(16,.heavy)).frame(maxWidth:.infinity) }
-                        .disabled(step.1 < 0 && empty)
-                        .accessibilityLabel((step.1 < 0 ? "Decrease" : "Increase") + " by \(abs(step.1)) " + unit)
-                        .accessibilityValue(value)
-                }
-            }.buttonStyle(Press()).buttonRepeatBehavior(.enabled)
+            buttons
         }
+        if wide {
+            ViewThatFits(in:.horizontal) {
+                HStack(spacing:8) {
+                    VStack(alignment:.leading,spacing:0) {
+                        Text(label).font(face(14,.semibold))
+                        Text(value).font(face(20,.heavy))
+                    }.lineLimit(1).minimumScaleFactor(0.8).frame(width:84,alignment:.leading)
+                        .accessibilityElement(children:.combine)
+                    buttons.frame(minWidth:236)
+                }
+                stacked
+            }
+        } else { stacked }
     }
 
     private var notice: String? {
@@ -260,7 +324,7 @@ struct PhoneCounter: View {
 
     private func checkout(_ showOffers: @escaping () -> Void) -> some View {
         VStack(alignment:.leading,spacing:8) {
-            if let notice {
+            if let notice, !wide {
                 Text(notice).font(face(14,.semibold)).foregroundStyle(.white).fixedSize(horizontal:false,vertical:true)
             }
             HStack(spacing:12) {
@@ -270,6 +334,18 @@ struct PhoneCounter: View {
                         .font(face(19,.heavy)).foregroundStyle(Color.lemon)
                 }.lineLimit(1).minimumScaleFactor(0.75)
                 Spacer(minLength:0)
+                if wide {
+                    VStack(alignment:.leading,spacing:1) {
+                        Text(unitCost).foregroundStyle(.white)
+                        Text(margin).font(face(19,.heavy)).foregroundStyle(Color.lemon)
+                    }.lineLimit(1).minimumScaleFactor(0.75)
+                    Spacer(minLength:0)
+                    if let notice {
+                        Text(notice).font(face(14,.semibold)).foregroundStyle(.white)
+                            .frame(maxWidth:230,alignment:.leading)
+                            .fixedSize(horizontal:false,vertical:true)
+                    }
+                }
                 Group {
                     if choosing {
                         PhoneAction(title:"Pick or pass",act:showOffers)
@@ -281,7 +357,7 @@ struct PhoneCounter: View {
                     }
                 }
             }
-        }.phoneCheckout()
+        }.phoneCheckout(wide:wide)
     }
 }
 
@@ -296,13 +372,13 @@ struct PhoneAction: View {
 }
 
 extension View {
-    func phonePaper() -> some View {
-        padding(14).frame(maxWidth:.infinity,alignment:.leading)
+    func phonePaper(wide: Bool = false) -> some View {
+        padding(wide ? 10 : 14).frame(maxWidth:.infinity,alignment:.leading)
             .background(Color.cream,in:RoundedRectangle(cornerRadius:18))
-            .padding(.horizontal,12)
+            .padding(.horizontal,wide ? 7 : 12)
     }
-    func phoneCheckout() -> some View {
-        padding(.horizontal,18).padding(.top,10).padding(.bottom,12)
+    func phoneCheckout(wide: Bool = false) -> some View {
+        padding(.horizontal,wide ? 14 : 18).padding(.top,wide ? 6 : 10).padding(.bottom,wide ? 9 : 12)
             .frame(maxWidth:.infinity,alignment:.leading)
             .background(Color.darkPine)
     }

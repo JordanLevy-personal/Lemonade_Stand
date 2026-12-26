@@ -5,6 +5,7 @@ struct PhoneReceipt: View {
     let g: Game
     let day: Closed
     let compare: () -> Void
+    @Environment(\.phoneLandscape) private var wide
 
     private var me: Report { day.results[0] }
     private var change: Double { g.stands[0].cash - me.opening }
@@ -22,24 +23,29 @@ struct PhoneReceipt: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing:14) {
-                ParkView(game:g).frame(height:112).clipped().accessibilityHidden(true)
-                paper
-            }.padding(.bottom,18)
-        }
-        .safeAreaInset(edge:.bottom,spacing:0) {
-            HStack(spacing:12) {
-                VStack(alignment:.leading,spacing:1) {
-                    Text(g.completed ? "Final cash" : "Cash tomorrow").foregroundStyle(.white)
-                    Text(dollars(g.stands[0].cash)).font(face(21,.heavy)).foregroundStyle(Color.lemon)
-                }.lineLimit(1).minimumScaleFactor(0.75).accessibilityElement(children:.combine)
-                Spacer(minLength:0)
-                PhoneAction(title:g.completed ? "Compare runs" : "Next day") {
-                    store.next()
-                    if g.completed { compare() }
+        Group {
+            if wide {
+                HStack(alignment:.top,spacing:0) {
+                    ScrollView {
+                        paper.padding(.vertical,10)
+                    }
+                    VStack(spacing:0) {
+                        ScrollView {
+                            VStack(alignment:.leading,spacing:14) {
+                                scoreboard
+                            }.padding(.horizontal,16).padding(.vertical,12)
+                        }
+                        checkout
+                    }
                 }
-            }.phoneCheckout()
+            } else {
+                ScrollView {
+                    VStack(spacing:14) {
+                        ParkView(game:g).frame(height:112).clipped().accessibilityHidden(true)
+                        paper
+                    }.padding(.bottom,18)
+                }.safeAreaInset(edge:.bottom,spacing:0) { checkout }
+            }
         }
         .font(face(15,.semibold)).monospacedDigit()
         .foregroundStyle(Color.darkPine)
@@ -47,11 +53,25 @@ struct PhoneReceipt: View {
         .background(Color.pine)
     }
 
+    private var checkout: some View {
+        HStack(spacing:wide ? 6 : 12) {
+            VStack(alignment:.leading,spacing:1) {
+                Text(g.completed ? "Final cash" : "Cash tomorrow").foregroundStyle(.white)
+                Text(dollars(g.stands[0].cash)).font(face(21,.heavy)).foregroundStyle(Color.lemon)
+            }.lineLimit(1).minimumScaleFactor(0.75).accessibilityElement(children:.combine)
+            Spacer(minLength:0)
+            PhoneAction(title:g.completed ? "Compare runs" : "Next day") {
+                store.next()
+                if g.completed { compare() }
+            }
+        }.phoneCheckout(wide:wide)
+    }
+
     private var paper: some View {
-        VStack(alignment:.leading,spacing:16) {
+        VStack(alignment:.leading,spacing:wide ? 10 : 16) {
             VStack(alignment:.leading,spacing:5) {
                 Text("Day \(g.market.day) of \(g.config.days), \(g.weathertype.lowercased())")
-                Text(summary).font(face(25,.heavy)).fixedSize(horizontal:false,vertical:true)
+                Text(summary).font(face(wide ? 22 : 25,.heavy)).fixedSize(horizontal:false,vertical:true)
                     .accessibilityAddTraits(.isHeader)
                 Text(delta(change) + " today").font(face(20,.heavy))
                     .foregroundStyle(change < 0 ? Color.berry : Color.pine)
@@ -74,29 +94,37 @@ struct PhoneReceipt: View {
                 row("Flavor fans served",String(day.visits.filter { $0.preferred == me.plan.flavor && $0.winner == 0 }.count))
                 row("Reputation",String(format:"%+.0f",g.stands[0].reputation - me.repBefore))
             }
-            section(g.stands.count == 1 ? "Your stand" : "Standings") {
-                ForEach(g.names,id:\.self) { name in
-                    if let i = g.stands.firstIndex(where:{ $0.name == name }) { stand(name,i) }
-                }
-            }
-            if !g.perks.isEmpty {
-                section("Cups helped by upgrades") {
-                    ForEach(g.perks,id:\.self) { key in
-                        row(store.catalog.perks[key]?.name ?? key,String(me.effects[key] ?? 0))
-                    }
+            if !wide { scoreboard }
+        }
+        .padding(.horizontal,wide ? 14 : 18).padding(.top,wide ? 12 : 18).padding(.bottom,28)
+        .frame(maxWidth:.infinity,alignment:.leading)
+        .background(Color.cream,in:TornPaper())
+        .padding(.horizontal,wide ? 8 : 14)
+    }
+
+    @ViewBuilder private var scoreboard: some View {
+        section(g.stands.count == 1 ? "Your stand" : "Standings",onPine:wide) {
+            ForEach(g.names,id:\.self) { name in
+                if let i = g.stands.firstIndex(where:{ $0.name == name }) {
+                    stand(name,i).foregroundStyle(wide && i != 0 ? Color.white : Color.darkPine)
                 }
             }
         }
-        .padding(.horizontal,18).padding(.top,18).padding(.bottom,28)
-        .frame(maxWidth:.infinity,alignment:.leading)
-        .background(Color.cream,in:TornPaper())
-        .padding(.horizontal,14)
+        if !g.perks.isEmpty {
+            section("Cups helped by upgrades",onPine:wide) {
+                ForEach(g.perks,id:\.self) { key in
+                    row(store.catalog.perks[key]?.name ?? key,String(me.effects[key] ?? 0))
+                        .foregroundStyle(wide ? Color.white : Color.darkPine)
+                }
+            }
+        }
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment:.leading,spacing:8) {
-            Rectangle().fill(Color.pine.opacity(0.25)).frame(height:1)
-            Text(title).font(face(18,.heavy)).padding(.top,4).accessibilityAddTraits(.isHeader)
+    private func section<Content: View>(_ title: String, onPine: Bool = false, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment:.leading,spacing:wide ? 6 : 8) {
+            if !onPine { Rectangle().fill(Color.pine.opacity(0.25)).frame(height:1) }
+            Text(title).font(face(18,.heavy)).padding(.top,wide ? 0 : 4)
+                .foregroundStyle(onPine ? Color.lemon : Color.darkPine).accessibilityAddTraits(.isHeader)
             content()
         }
     }

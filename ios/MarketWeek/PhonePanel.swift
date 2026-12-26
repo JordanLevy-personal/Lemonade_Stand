@@ -4,8 +4,10 @@ struct PhonePanel: View {
     @ObservedObject var store: Store
     let item: PhoneSheet
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var verticalSize
     @State private var exportURL: URL?
     @State private var exportError: String?
+    private var wide: Bool { verticalSize == .compact }
     private let stock: [(String, WritableKeyPath<Ingredients, Double>)] = [
         ("Lemons", \.lemons), ("Sugar", \.sugar), ("Ice", \.ice)
     ]
@@ -16,7 +18,7 @@ struct PhonePanel: View {
                 Text(item.rawValue).font(face(24, .heavy))
                 Spacer()
                 Button("Done") { dismiss() }.buttonStyle(Press())
-            }.padding(.horizontal, 18).padding(.vertical, 14)
+            }.padding(.horizontal, 18).padding(.vertical, wide ? 7 : 14)
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     switch item {
@@ -38,29 +40,32 @@ struct PhonePanel: View {
         .background(Color.cream).tint(Color.pine)
         .foregroundStyle(Color.darkPine)
         .presentationDragIndicator(.visible)
-        .presentationDetents(item == .music ? [.height(428), .large] : [.large])
+        .presentationDetents(item == .music && !wide ? [.height(428), .large] : [.large])
     }
 
     private func shopping(_ game: Game) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let rowLayout = wide ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 6))
+        return VStack(alignment: .leading, spacing: wide ? 8 : 16) {
             Text("We buy what’s missing for your batch. Extra ingredients carry over to tomorrow.").font(face(15, .medium))
             ForEach(stock.indices, id: \.self) { i in
                 let (name, key) = stock[i]
                 let extra = (game.plan.extra ?? .empty)[keyPath: key]
-                VStack(spacing: 6) {
-                    HStack {
+                rowLayout {
+                    let labels = wide ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
+                    labels {
                         Text(name).font(face(19, .heavy))
-                        Spacer()
+                        if !wide { Spacer() }
                         Text(dollars(game.market.prices[keyPath: key]) + " each")
-                    }
-                    HStack {
+                    }.frame(minWidth: wide ? 110 : nil, alignment: .leading)
+                    labels {
                         Text(amount(game.stands[0].inventory[keyPath: key]) + " in stock")
-                        Spacer()
+                        if !wide { Spacer() }
                         Text("Buying " + amount(game.bill.purchases[keyPath: key]))
-                    }.font(face(14, .medium))
+                    }.font(face(14, .medium)).frame(minWidth: wide ? 110 : nil, alignment: .leading)
                     HStack {
+                        if wide { Spacer() }
                         Text("Extra")
-                        Spacer()
+                        if !wide { Spacer() }
                         Button { add(key, -1) } label: { Image(systemName: "minus").frame(width: 20) }
                             .disabled(extra == 0).accessibilityLabel("Fewer extra " + name.lowercased())
                         Text(amount(extra)).font(face(18, .heavy)).frame(minWidth: 44)

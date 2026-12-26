@@ -10,6 +10,7 @@ func face(_ n: CGFloat, _ weight: Font.Weight = .bold) -> Font {
 struct Press: ButtonStyle {
     var primary = false
     var active = false
+    var compact = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         let fill: Color = primary ? .lemon : active ? .pine : .mintWash
@@ -18,7 +19,7 @@ struct Press: ButtonStyle {
             .font(face(primary ? 18 : 14,.heavy))
             .foregroundStyle(active && !primary ? Color.white : .darkPine)
             #if os(iOS)
-            .padding(.horizontal,12)
+            .padding(.horizontal, compact ? 6 : 12)
             .frame(minHeight:primary ? 49 : 44)
             #else
             .padding(.horizontal,primary ? 22 : 12)
