@@ -5,6 +5,8 @@ struct PhoneService: View {
     @ObservedObject var store: Store
     let g: Game
     let day: Closed
+    let covered: Bool
+    let menu: () -> Void
     private let street: Promenade
     private let still: Double?
     // Playback is banked seconds plus the time since the last start. Frame
@@ -16,7 +18,9 @@ struct PhoneService: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.phoneLandscape) private var landscape
 
-    init(store: Store, g: Game, day: Closed, still: Double? = nil) {
+    init(store: Store, g: Game, day: Closed, still: Double? = nil, covered: Bool, menu: @escaping () -> Void) {
+        self.covered = covered
+        self.menu = menu
         self.store = store
         self.g = g
         self.day = day
@@ -37,7 +41,7 @@ struct PhoneService: View {
         sync(now,active:phase == .active)
     }
     private func sync(_ now: Date, active: Bool) {
-        let running = active && !paused && still == nil
+        let running = active && !paused && !covered && still == nil
         started = running ? now : nil
         UIApplication.shared.isIdleTimerDisabled = running
     }
@@ -60,7 +64,11 @@ struct PhoneService: View {
                         sidebar(now,served:served)
                     }
                 } else {
-                    progress(now,served:served)
+                    HStack(spacing:8) {
+                        MarketMenuButton(show:menu)
+                        progress(now,served:served)
+                        reputation(now)
+                    }.padding(.horizontal,10).padding(.vertical,6)
                     waterfront(now)
                     totals(now)
                     HStack(spacing:8) {
@@ -81,6 +89,7 @@ struct PhoneService: View {
         .background(Color.pine)
         .onAppear { sync(Date(),active:phase == .active) }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of:covered) { _,_ in playback() }
         .onChange(of:phase) { _,phase in
             let now = Date()
             banked = time(at:now)
@@ -97,6 +106,10 @@ struct PhoneService: View {
 
     private func sidebar(_ now: Double, served: Int) -> some View {
         VStack(spacing:8) {
+            HStack(spacing:8) {
+                MarketMenuButton(show:menu)
+                reputation(now)
+            }
             VStack(spacing:4) {
                 HStack {
                     Text("Day \(g.market.day)").foregroundStyle(Color.lemon)
@@ -128,6 +141,34 @@ struct PhoneService: View {
         }.padding(.horizontal,10).padding(.top,6).padding(.bottom,10).frame(width:222)
     }
 
+    private func reputation(_ now: Double) -> some View {
+        // Match the sip animation rather than crediting a sale on approach.
+        let count = street.served(at:now - 0.65)
+        let opening = Int(day.results[0].repBefore)
+        let score = count == 0 ? opening : Int(day.reputation[count-1])
+        let difference = score - opening
+        return HStack(spacing:7) {
+            Image(systemName:"star.fill").font(face(18)).foregroundStyle(Color.lemon)
+                .symbolEffect(.bounce, value:score)
+            VStack(alignment:.leading,spacing:0) {
+                Text("Reputation").font(face(12,.heavy)).lineLimit(1).minimumScaleFactor(0.85)
+                HStack(spacing:6) {
+                    Text("\(score)").font(face(21,.black)).contentTransition(.numericText())
+                    if difference != 0 {
+                        Text(String(format:"%+d",difference)).font(face(15,.heavy))
+                            .foregroundStyle(difference > 0 ? Color.mintWash : Color(rgb:0xffab99))
+                    }
+                }
+            }
+            if landscape { Spacer(minLength:0) }
+        }.frame(maxWidth:landscape ? .infinity : 110,minHeight:44)
+            .padding(.horizontal,10).foregroundStyle(Color.white)
+            .background(Color.darkPine,in:RoundedRectangle(cornerRadius:14))
+            .animation(.easeOut(duration:0.18),value:score)
+            .accessibilityElement(children:.ignore)
+            .accessibilityLabel("Reputation \(score), change today \(difference)")
+    }
+
     private func sales(_ now: Double) -> some View {
         Text("Sales " + dollars(Double(street.sold(at:now,seat:0)) * day.results[0].plan.price))
             .foregroundStyle(Color.lemon)
@@ -153,13 +194,14 @@ struct PhoneService: View {
                     Text(g.market.headline)
                 }
                 Spacer(minLength:4)
-                sales(now).fixedSize()
             }.font(face(16,.heavy)).lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing:12) {
-                meter(now).frame(height:8)
-                Text("\(served) of \(g.market.visitors) visitors").font(face(13)).fixedSize()
+                sales(now).font(face(13))
+                Spacer(minLength:0)
+                Text("\(served)/\(g.market.visitors)").font(face(13))
             }
-        }.foregroundStyle(.white).padding(.horizontal,16).padding(.vertical,9)
+            meter(now).frame(height:5)
+        }.foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
     }
 
     private func totals(_ now: Double) -> some View {
@@ -219,7 +261,7 @@ struct PhoneService: View {
 
     private var receipt: some View {
         Button { store.finish() } label: {
-            Text("See receipt").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
+            Text(g.completed ? "See results" : "See receipt").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
         }.buttonStyle(Press(primary:true))
     }
 }

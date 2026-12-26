@@ -11,6 +11,7 @@ private let upgradeSymbols = [
 struct PhoneCounter: View {
     @ObservedObject var store: Store
     let g: Game
+    let menu: () -> Void
     let shop: () -> Void
     @Environment(\.phoneLandscape) private var wide
     @State private var reconsider = false
@@ -75,6 +76,13 @@ struct PhoneCounter: View {
     }
 
     private var forecast: some View {
+        HStack(spacing:8) {
+            MarketMenuButton(show:menu)
+            details
+        }.padding(.horizontal,wide ? 14 : 20)
+    }
+
+    private var details: some View {
         VStack(alignment:.leading,spacing:4) {
             HStack(alignment:.firstTextBaseline) {
                 Text("Day \(g.market.day) of \(g.config.days)").font(face(24,.heavy))
@@ -89,7 +97,6 @@ struct PhoneCounter: View {
             Text("\(g.weathertype), \(g.market.visitors) visitors expected")
         }
         .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
-        .padding(.horizontal,wide ? 14 : 20)
     }
 
     private var offers: some View {

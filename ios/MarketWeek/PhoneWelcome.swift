@@ -186,7 +186,7 @@ struct PhoneWelcome: View {
     private var actionBar: some View {
         HStack(spacing: 12) {
             if let last = store.game {
-                Button(last.completed ? "Last receipt" : "Resume") { store.home = false }
+                Button(last.completed ? "Run report" : "Resume") { store.home = false }
                     .buttonStyle(Press())
             }
             Button {

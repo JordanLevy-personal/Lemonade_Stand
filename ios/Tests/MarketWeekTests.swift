@@ -58,6 +58,15 @@ final class MarketWeekTests: XCTestCase {
                 if store.game?.bill.affordable == false { store.send("fit") }
                 store.open()
                 let close = try XCTUnwrap(store.game?.closed)
+                XCTAssertEqual(close.reputation.count, close.visits.count)
+                XCTAssertEqual(close.reputation.last, store.game?.stands[0].reputation)
+                var score = close.results[0].repBefore
+                for (index, visit) in close.visits.enumerated() {
+                    if visit.winner != 0 && close.results[0].sold > 0 {
+                        XCTAssertEqual(close.reputation[index], score)
+                    }
+                    score = close.reputation[index]
+                }
                 let street = Promenade(close)
                 XCTAssertEqual(street.walks.count, morning.market.visitors)
                 if rivals.count == 3 && i == 1 { XCTAssertEqual(street.walks.count, 100) }
@@ -74,6 +83,15 @@ final class MarketWeekTests: XCTestCase {
                 }
                 store.finish()
                 XCTAssertEqual(store.game?.completed, i == length)
+                if i == length {
+                    let report = try store.finalReport()
+                    XCTAssertTrue(report.matches(try XCTUnwrap(store.snapshot?.records.last)))
+                    XCTAssertEqual(report.daysPlayed.count, length)
+                    XCTAssertEqual(report.finish.stands.count, rivals.count + 1)
+                    XCTAssertEqual(report.profit, report.me.cash - 20, accuracy: 0.001)
+                    XCTAssertEqual(report.me.reputation, try XCTUnwrap(close.reputation.last))
+                    XCTAssertEqual(RaceMetric.cups.value(report.finish.me), Double(close.results[0].sold))
+                }
                 store.next()
             }
             XCTAssertTrue(store.home)
@@ -145,6 +163,54 @@ final class MarketWeekTests: XCTestCase {
         XCTAssertNotNil(store.error)
         XCTAssertEqual(store.game?.ledger.count, 1)
         XCTAssertEqual(try Data(contentsOf: store.saveURL), prior)
+    }
+
+    @MainActor
+    func testReputationForNobodyServedAndClosedStand() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = Store(folder:folder, defaults:UserDefaults(suiteName:UUID().uuidString)!)
+        store.setup = Setup(seed:2, variant:"classic", days:7, rivals:[])
+        store.start()
+        store.edit { $0.price = 10 }
+        store.open()
+        let unsold = try XCTUnwrap(store.game?.closed)
+        XCTAssertEqual(unsold.results[0].sold, 0)
+        XCTAssertTrue(unsold.reputation.dropLast().allSatisfy { $0 == 50 })
+        XCTAssertEqual(unsold.reputation.last, 49)
+        store.finish()
+        store.next()
+        store.edit { $0.cups = 0 }
+        store.open()
+        let shut = try XCTUnwrap(store.game?.closed)
+        XCTAssertTrue(shut.reputation.allSatisfy { $0 == 49 })
+        XCTAssertThrowsError(try store.finalReport())
+    }
+
+    @MainActor
+    func testArchiveIndexSkipsPartialGamesAndPreservesRepeatedRuns() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = Store(folder:folder, defaults:UserDefaults(suiteName:UUID().uuidString)!)
+        store.setup = Setup(seed:2, variant:"classic", days:7, rivals:["premium"])
+        for length in [7, 1, 7] {
+            store.start()
+            for _ in 0..<length {
+                store.edit { $0.cups = 1 }
+                store.open()
+                store.finish()
+                store.next()
+            }
+        }
+        store.start()
+        let scores = try XCTUnwrap(store.snapshot?.records)
+        let history = folder.appendingPathComponent("MarketWeek-History")
+        let index = await RunReport.archiveIndex(folder:history, scores:scores)
+        XCTAssertEqual(scores.count,2)
+        XCTAssertEqual(Set(index.values).count,2)
+        for (i, url) in index {
+            XCTAssertTrue(try RunReport.read(Data(contentsOf:url)).matches(scores[i]))
+        }
     }
 
     @MainActor

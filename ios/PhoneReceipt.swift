@@ -4,7 +4,8 @@ struct PhoneReceipt: View {
     @ObservedObject var store: Store
     let g: Game
     let day: Closed
-    let compare: () -> Void
+    let menu: () -> Void
+    let finale: () -> Void
     @Environment(\.phoneLandscape) private var wide
 
     private var me: Report { day.results[0] }
@@ -55,14 +56,14 @@ struct PhoneReceipt: View {
 
     private var checkout: some View {
         HStack(spacing:wide ? 6 : 12) {
+            MarketMenuButton(show:menu)
             VStack(alignment:.leading,spacing:1) {
                 Text(g.completed ? "Final cash" : "Cash tomorrow").foregroundStyle(.white)
                 Text(dollars(g.stands[0].cash)).font(face(21,.heavy)).foregroundStyle(Color.lemon)
             }.lineLimit(1).minimumScaleFactor(0.75).accessibilityElement(children:.combine)
             Spacer(minLength:0)
-            PhoneAction(title:g.completed ? "Compare runs" : "Next day") {
-                store.next()
-                if g.completed { compare() }
+            PhoneAction(title:g.completed ? "Run report" : "Next day") {
+                if g.completed { finale() } else { store.next() }
             }
         }.phoneCheckout(wide:wide)
     }
