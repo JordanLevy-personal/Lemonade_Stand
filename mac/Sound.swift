@@ -17,7 +17,8 @@ final class SoundDesk: ObservableObject {
     private var observer: NSObjectProtocol?
     private var lastCoin = -1.0
     private var fade: Timer?
-    private var suspended = false
+    private var suspended = true
+    private var loadingIssue: String?
     @Published var issue: String?
     @Published var music: Double { didSet { defaults.set(music, forKey: "music"); levels() } }
     @Published var effects: Double { didSet { defaults.set(effects, forKey: "effects") } }
@@ -34,7 +35,10 @@ final class SoundDesk: ObservableObject {
         do {
             for name in Track.allCases.map(\.file) { try load(name, ext: "m4a") }
             for name in ["select","coin","pour","pop","paper"] { try load(name, ext: "wav") }
-        } catch { issue = error.localizedDescription }
+        } catch {
+            loadingIssue = error.localizedDescription
+            issue = loadingIssue
+        }
         observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.restart() }
         }
@@ -58,6 +62,7 @@ final class SoundDesk: ObservableObject {
         guard !engine.isRunning else { return }
         do {
             try engine.start()
+            issue = loadingIssue
             for song in Track.allCases {
                 guard let player = players[song.file], let clip = buffers[song.file] else { continue }
                 player.stop()

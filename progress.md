@@ -121,3 +121,9 @@ Original prompt: ok lets add a quick feature for computing the amount of cups th
 - Bundled two original loops, Loose Change from Cuecraft and Penny Pier from Sound, and five synthesized effects. Track selection, independent levels and mute persist on the Mac.
 - Checked three complete seven-day variants, 100 visitors over four stands, solo refusals, an interrupted draft and service, export parity and the native mixer. In a live isolated game, verified pause, 4× speed, a mid-service soundtrack change, an automatic receipt, the following day and quit/relaunch during service. Clarified the missed-sales heading and the cue to skip the remaining crowd when everyone sells out.
 - All 187 shared tests and the web build passed. The bridge passes strict TypeScript and ESLint. Full-project lint still reports the eight errors in the existing client and server. Playtest telemetry stays unchanged. The local export already records all the customer outcomes used for playback.
+
+## 2026-12-26 13:57:43 PST
+
+- Added a standalone portrait app for iPhone. Reused the Market Week rules, walker animation, original soundtracks, effects and save format. The phone has a dedicated layout for planning, serving and closing, plus a two-level market for three or four stands.
+- Verified a matching market, a budget change, a visible stockout and receipt, track switching, pause and 4× playback, interrupted service and a four-stand day in an iPhone simulator. Three iOS tests covered 7, 14 and 30 days with all rules, local saves, ledger fidelity and audio assets. All 187 shared tests, native Mac tests and the web build passed.
+- Installed the signed iPhone release, checked the reported version and verified a background launch. Audio session setup runs off the UI thread. The local export keeps the existing marketWeekRun fields. No room server changes.

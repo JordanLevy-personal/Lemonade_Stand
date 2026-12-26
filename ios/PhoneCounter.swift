@@ -1,0 +1,309 @@
+import SwiftUI
+
+private let mixParts: [(name: String, key: WritableKeyPath<Ingredients,Double>, low: Double, step: Double)] = [
+    ("Lemons",\.lemons,0.1,0.1),("Sugar",\.sugar,0.1,0.1),("Ice",\.ice,0,1)
+]
+private let upgradeSymbols = [
+    "press":"drop.fill","freezer":"snowflake","tour":"bicycle","special":"star.fill",
+    "value":"tag.fill","reserve":"seal.fill","loyalty":"heart.fill","local":"house.fill"
+]
+
+struct PhoneCounter: View {
+    @ObservedObject var store: Store
+    let g: Game
+    let shop: () -> Void
+    @State private var reconsider = false
+    @State private var explained: String?
+
+    private var choosing: Bool { !g.offers.isEmpty && (!g.decided || reconsider) }
+    private var spend: Double { g.bill.spend + (g.pick == nil ? 0 : g.fee) }
+
+    var body: some View {
+        ScrollViewReader { page in
+            ScrollView {
+                VStack(spacing:12) {
+                    ParkView(game:g).frame(height:124).clipped().accessibilityHidden(true)
+                    forecast
+                    if choosing {
+                        offers.id("upgrade")
+                    } else if !g.perks.isEmpty || !g.offers.isEmpty {
+                        owned
+                    }
+                    flavors
+                    mix
+                    setup
+                }.padding(.bottom,16)
+            }
+            .safeAreaInset(edge:.bottom,spacing:0) {
+                checkout { withAnimation { page.scrollTo("upgrade",anchor:.top) } }
+            }
+        }
+        .font(face(15,.semibold)).monospacedDigit()
+        .foregroundStyle(Color.darkPine).tint(Color.pine)
+        .frame(maxWidth:.infinity,maxHeight:.infinity)
+        .background(Color.pine)
+    }
+
+    private var forecast: some View {
+        VStack(alignment:.leading,spacing:4) {
+            HStack(alignment:.firstTextBaseline) {
+                Text("Day \(g.market.day) of \(g.config.days)").font(face(24,.heavy))
+                Spacer()
+                Text(dollars(g.stands[0].cash)).font(face(24,.heavy)).accessibilityLabel("Cash " + dollars(g.stands[0].cash))
+            }.foregroundStyle(Color.lemon)
+            HStack(alignment:.firstTextBaseline) {
+                Text(g.market.headline).font(face(17,.heavy))
+                Spacer()
+                Text("Reputation \(Int(g.stands[0].reputation))")
+            }
+            Text("\(g.weathertype), \(g.market.visitors) visitors expected")
+        }
+        .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+        .padding(.horizontal,20)
+    }
+
+    private var offers: some View {
+        VStack(alignment:.leading,spacing:10) {
+            HStack {
+                VStack(alignment:.leading,spacing:2) {
+                    Text("Pick an upgrade").font(face(20,.heavy))
+                    Text((g.fee > 0 ? dollars(g.fee) : "Free") + ", lasts the whole run").font(face(14,.semibold))
+                }
+                Spacer()
+                Button("Pass") { settle(nil) }.buttonStyle(Press()).accessibilityLabel("Pass on upgrades today")
+            }
+            ForEach(g.offers,id:\.self) { key in
+                if let perk = store.catalog.perks[key] {
+                    Button { settle(key) } label: {
+                        HStack(spacing:12) {
+                            Image(systemName:upgradeSymbols[key] ?? "star.fill").font(face(20)).frame(width:28)
+                            VStack(alignment:.leading,spacing:3) {
+                                Text(perk.name).font(face(17,.heavy))
+                                Text(perk.description).font(face(14,.semibold)).fixedSize(horizontal:false,vertical:true)
+                            }.multilineTextAlignment(.leading)
+                            Spacer(minLength:0)
+                            if g.pick == key { Image(systemName:"checkmark.circle.fill") }
+                        }
+                    }
+                    .buttonStyle(Choice(selected:g.pick == key))
+                    .fixedSize(horizontal:false,vertical:true)
+                    .disabled(g.stands[0].cash < g.fee)
+                    .accessibilityAddTraits(g.pick == key ? .isSelected : [])
+                }
+            }
+            if g.stands[0].cash < g.fee {
+                Text("Not enough cash for a pick today. Pass to keep going.").foregroundStyle(Color.berry)
+            }
+        }.phonePaper()
+    }
+
+    private func settle(_ key: String?) {
+        store.choose(key)
+        reconsider = false
+        explained = nil
+    }
+
+    private var owned: some View {
+        VStack(alignment:.leading,spacing:8) {
+            HStack {
+                Text("Your upgrades").font(face(18,.heavy))
+                Spacer()
+                if !g.offers.isEmpty { Button("Change pick") { reconsider = true }.buttonStyle(Press()) }
+            }
+            if !g.perks.isEmpty {
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack(spacing:8) {
+                        ForEach(g.perks,id:\.self) { key in
+                            let used = g.bill.active.contains(key)
+                            Button { explained = explained == key ? nil : key } label: {
+                                HStack(spacing:6) {
+                                    Image(systemName:upgradeSymbols[key] ?? "star.fill")
+                                    Text(store.catalog.perks[key]?.name ?? key)
+                                    if used { Image(systemName:"checkmark") }
+                                }
+                            }
+                            .buttonStyle(Press(active:explained == key))
+                            .accessibilityValue(used ? "Working with this batch" : "Not working with this batch")
+                            .accessibilityHint("Shows what it does")
+                        }
+                    }.padding(.bottom,4)
+                }
+            }
+            if let explained, let perk = store.catalog.perks[explained], g.perks.contains(explained) {
+                Text(perk.description).fixedSize(horizontal:false,vertical:true)
+            }
+            if !g.offers.isEmpty && g.pick == nil { Text("You passed on today’s pick.") }
+            if g.saved > 0 { Text("Saving " + dollars(g.saved) + " on supplies").font(face(15,.heavy)) }
+        }.phonePaper()
+    }
+
+    private var flavors: some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("Today’s lemonade").font(face(20,.heavy))
+            HStack(spacing:8) {
+                ForEach(["classic","strawberry","mint"],id:\.self) { f in
+                    let chosen = f == g.plan.flavor
+                    let cost = g.costs[f] ?? 0
+                    Button {
+                        store.edit { $0.flavor = f }
+                        store.audio.effect("select")
+                    } label: {
+                        VStack(alignment:.leading,spacing:4) {
+                            HStack {
+                                Image(systemName:"takeoutbag.and.cup.and.straw.fill").font(face(20))
+                                    .foregroundStyle(f == "strawberry" ? Color.berry : f == "mint" ? Color.pine : Color(rgb:0xe99b06))
+                                Spacer(minLength:0)
+                                if chosen { Image(systemName:"checkmark.circle.fill") }
+                            }
+                            Text(f.capitalized).font(face(16,.heavy))
+                            Text("\(g.market.demand[f] ?? 0)% fans")
+                            Text(f == "classic" ? "Base" : "+" + dollars(cost))
+                        }.font(face(14,.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    .buttonStyle(Choice(selected:chosen))
+                    .accessibilityLabel("\(f.capitalized), \(g.market.demand[f] ?? 0) percent fans, " + (f == "classic" ? "base cost" : dollars(cost) + " extra per cup"))
+                    .accessibilityAddTraits(chosen ? [.isButton,.isSelected] : .isButton)
+                }
+            }.fixedSize(horizontal:false,vertical:true)
+            Text("Fans pay more for their favorite. Flavoring expires at close.")
+                .font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+        }.phonePaper()
+    }
+
+    private var mix: some View {
+        VStack(alignment:.leading,spacing:8) {
+            HStack {
+                Text("Mix per cup").font(face(20,.heavy))
+                Spacer()
+                Button("Weather mix") { store.send("weather"); store.audio.effect("select") }.buttonStyle(Press())
+            }
+            Text(g.hint).fixedSize(horizontal:false,vertical:true)
+            ForEach(mixParts.indices,id:\.self) { i in
+                let part = mixParts[i]
+                let value = g.plan.recipe[keyPath:part.key]
+                HStack(spacing:8) {
+                    VStack(alignment:.leading,spacing:0) {
+                        Text(part.name).font(face(14,.semibold))
+                        Text(amount(value)).font(face(20,.heavy))
+                    }.frame(width:58,alignment:.leading).accessibilityHidden(true)
+                    nudge("minus","Less " + part.name.lowercased(),value <= part.low) { pour(part.key,by:-part.step,low:part.low) }
+                    Slider(value:Binding(get:{ value },set:{ n in
+                        store.edit { $0.recipe[keyPath:part.key] = tenth(n) }
+                    }),in:part.low...5,step:part.step)
+                    .accessibilityLabel(part.name + " per cup").accessibilityValue(amount(value))
+                    nudge("plus","More " + part.name.lowercased(),value >= 5) { pour(part.key,by:part.step,low:part.low) }
+                }.frame(minHeight:50)
+            }
+        }.phonePaper()
+    }
+
+    private func tenth(_ n: Double) -> Double { (n * 10).rounded() / 10 }
+
+    private func pour(_ key: WritableKeyPath<Ingredients,Double>, by step: Double, low: Double) {
+        store.edit { $0.recipe[keyPath:key] = min(5,max(low,tenth($0.recipe[keyPath:key] + step))) }
+    }
+
+    private func nudge(_ symbol: String, _ label: String, _ stopped: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action:act) { Image(systemName:symbol).frame(width:20) }
+            .buttonStyle(Press()).buttonRepeatBehavior(.enabled)
+            .disabled(stopped).accessibilityLabel(label)
+    }
+
+    private var setup: some View {
+        VStack(alignment:.leading,spacing:12) {
+            HStack {
+                Text("Set up shop").font(face(20,.heavy))
+                Spacer()
+                Button("Shopping list",action:shop).buttonStyle(Press())
+            }
+            adjuster("Cups to stock",String(g.plan.cups),steps:[("−10",-10),("−1",-1),("+1",1),("+10",10)],unit:"cups",empty:g.plan.cups == 0) { n in
+                store.edit { $0.cups = max(0,$0.cups + n) }
+            }
+            adjuster("Price per cup",dollars(g.plan.price),steps:[("−25¢",-25),("−5¢",-5),("+5¢",5),("+25¢",25)],unit:"cents",empty:g.plan.price <= 0) { n in
+                store.edit { $0.price = max(0,($0.price * 100 + Double(n)).rounded() / 100) }
+            }
+            Divider()
+            HStack {
+                Text("Costs " + dollars(g.bill.unitCost) + " a cup")
+                Spacer()
+                Text(g.plan.cups > 0 ? delta(g.plan.price - g.bill.unitCost) + " per cup" : "Closed")
+                    .foregroundStyle(g.plan.price < g.bill.unitCost ? Color.berry : Color.pine)
+            }.font(face(16,.heavy)).lineLimit(1).minimumScaleFactor(0.8)
+        }.phonePaper()
+    }
+
+    private func adjuster(_ label: String, _ value: String, steps: [(String,Int)], unit: String, empty: Bool, _ commit: @escaping (Int) -> Void) -> some View {
+        VStack(spacing:6) {
+            HStack(alignment:.firstTextBaseline) {
+                Text(label).font(face(16))
+                Spacer()
+                Text(value).font(face(24,.heavy))
+            }.accessibilityElement(children:.combine)
+            HStack(spacing:8) {
+                ForEach(steps,id:\.1) { step in
+                    Button { commit(step.1) } label: { Text(step.0).font(face(16,.heavy)).frame(maxWidth:.infinity) }
+                        .disabled(step.1 < 0 && empty)
+                        .accessibilityLabel((step.1 < 0 ? "Decrease" : "Increase") + " by \(abs(step.1)) " + unit)
+                        .accessibilityValue(value)
+                }
+            }.buttonStyle(Press()).buttonRepeatBehavior(.enabled)
+        }
+    }
+
+    private var notice: String? {
+        if !g.bill.affordable && g.plan.cups == 0 { return "The extras cost more than you have. Clear some in the shopping list." }
+        if !g.bill.affordable { return "This batch costs more than you have." }
+        if g.plan.cups == 0 { return "No sales today. Any upgrade still costs cash." }
+        if g.market.day == g.config.days { return "Final day. Unsold stock has no cash value." }
+        return nil
+    }
+
+    private func checkout(_ showOffers: @escaping () -> Void) -> some View {
+        VStack(alignment:.leading,spacing:8) {
+            if let notice {
+                Text(notice).font(face(14,.semibold)).foregroundStyle(.white).fixedSize(horizontal:false,vertical:true)
+            }
+            HStack(spacing:12) {
+                VStack(alignment:.leading,spacing:1) {
+                    Text("Spend " + dollars(spend)).foregroundStyle(.white)
+                    Text(g.left < 0 ? "Over by " + dollars(-g.left) : dollars(g.left) + " left")
+                        .font(face(19,.heavy)).foregroundStyle(Color.lemon)
+                }.lineLimit(1).minimumScaleFactor(0.75)
+                Spacer(minLength:0)
+                Group {
+                    if choosing {
+                        PhoneAction(title:"Pick or pass",act:showOffers)
+                    } else if !g.bill.affordable {
+                        if g.plan.cups == 0 { PhoneAction(title:"Shopping list",act:shop) }
+                        else { PhoneAction(title:"Fit budget") { store.send("fit"); store.audio.effect("select") } }
+                    } else {
+                        PhoneAction(title:g.plan.cups > 0 ? "Open stand" : "Stay closed") { store.open() }.disabled(!g.canOpen)
+                    }
+                }
+            }
+        }.phoneCheckout()
+    }
+}
+
+/// The anchored button that moves the day along.
+struct PhoneAction: View {
+    let title: String
+    let act: () -> Void
+    var body: some View {
+        Button(action:act) { Text(title).lineLimit(1).frame(minWidth:128) }
+            .buttonStyle(Press(primary:true)).fixedSize()
+    }
+}
+
+extension View {
+    func phonePaper() -> some View {
+        padding(14).frame(maxWidth:.infinity,alignment:.leading)
+            .background(Color.cream,in:RoundedRectangle(cornerRadius:18))
+            .padding(.horizontal,12)
+    }
+    func phoneCheckout() -> some View {
+        padding(.horizontal,18).padding(.top,10).padding(.bottom,12)
+            .frame(maxWidth:.infinity,alignment:.leading)
+            .background(Color.darkPine)
+    }
+}
