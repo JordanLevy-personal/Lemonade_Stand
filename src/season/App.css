@@ -421,3 +421,15 @@ body:has(.season)::before { display: none; }
 
 .season .flavor-tip { font-size: .93em; margin-top: 10px; }
 .season .flavor-tip + .split { margin-top: 6px; }
+
+.season .prices > div {
+  background: var(--mint);
+  padding: 8px;
+  text-align: center;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.season .prices b { text-transform: capitalize; }
+.season .ticket .gain, .season .ledger .gain { color: #007443; }
+.season .ticket .loss, .season .ledger .loss { color: #b02b43; }
+.season .ledger { overflow-x: auto; }

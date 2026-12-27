@@ -29,7 +29,7 @@ for (const variant of Object.keys(variants) as Variant[]) {
           if (plan.flavor === 'mint') minted++
           if (me.lastFlavor && me.lastFlavor !== plan.flavor) switches++
           if (plan.cups === 0) closures++
-          run = playDay(run, { plan, pick })
+          run = playDay(run, { plan: { ...plan, edition: 2 }, pick })
           const record = run.history.at(-1)!
           assert.equal(record.visits.length, market.visitors)
           for (const r of record.results) {

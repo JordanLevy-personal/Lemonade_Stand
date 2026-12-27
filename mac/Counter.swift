@@ -62,7 +62,7 @@ struct Counter: View {
                         HStack {
                             Text("Mix per cup").font(face(19,.heavy))
                             Spacer()
-                            Button("Weather mix") { store.send("weather"); store.audio.effect("select") }.buttonStyle(Press())
+                            if let past = g.board.recipes.first { Button("Repeat day \(past.day)") { store.edit { $0.recipe = past.recipe } }.buttonStyle(Press()) }
                         }
                         ForEach(ingredients.indices,id:\.self) { i in
                             let (name,key) = ingredients[i]

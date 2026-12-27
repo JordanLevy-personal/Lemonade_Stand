@@ -515,7 +515,7 @@
           "type": "object",
           "source": "Committed order",
           "implemented": true,
-          "rationale": "Captures recipe, flavor, price, cups and extra base supplies."
+          "rationale": "Captures recipe, flavor, price, cups, extra base supplies and optional equipment, scout seat and edition. Edition 2 adds local taste bias, stronger taste sensitivity and pair bonuses. Earlier decisions replay unchanged."
         },
         {
           "name": "daysPlayed[].stands[].quote",
@@ -523,6 +523,20 @@
           "source": "Supply bill after upgrades",
           "implemented": true,
           "rationale": "Preserves purchases, spend, available cups, unit cost, flavor cost, affordability and active perks."
+        },
+        {
+          "name": "daysPlayed[].stands[].combos",
+          "type": "map (optional)",
+          "source": "Qualifying purchases by perk pair",
+          "implemented": true,
+          "rationale": "Distinguishes pairs that applied together on a sale from perks owned or active separately. Counts can overlap."
+        },
+        {
+          "name": "daysPlayed[].stands[].balance",
+          "type": "object (optional)",
+          "source": "Resolved orders and weighted ingredient costs",
+          "implemented": true,
+          "rationale": "Reconcile daily profit, cash change, equipment and scouting purchases, unused flavor cost, pantry basis and final write-off."
         },
         {
           "name": "daysPlayed[].stands[].effects",

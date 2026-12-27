@@ -99,7 +99,7 @@ function activePerks(stand: Stand, plan: Plan): Perk[] {
   })
 }
 
-function ratePercent(active: Perk[], key: keyof Inventory) {
+export function ratePercent(active: Perk[], key: keyof Inventory) {
   if (key === 'lemons' && active.includes('press')) return 85
   if (key === 'sugar' && active.includes('value')) return 80
   if (key === 'ice' && active.includes('freezer')) return 60
@@ -153,9 +153,16 @@ export function supplySavings(stand: Stand, market: Market, plan: Plan, bill: Qu
   return money(quote({ ...stand, perks: [] }, market, plan).spend - bill.spend)
 }
 
-function visitorsFor(seed: number, market: Market, stands: number): Visit[] {
+export function neighborhood(seed: number) {
+  const draw = randomStream(seed, 0, 8)
+  const shift = () => (Math.floor(draw() * 5) - 2) * 0.2
+  return { lemons: shift(), sugar: shift(), ice: 0 }
+}
+
+function visitorsFor(seed: number, market: Market, stands: number, current: boolean): Visit[] {
   const { day, weather, demand, visitors } = market
   const profile = balance.weatherProfiles[weather]
+  const bias = current ? neighborhood(seed) : emptyInventory()
   const draw = randomStream(seed, day, 2)
   const size = Math.max(visitors, ...weatherTypes.map(w => customerCountForWeather(w, stands)))
   const pool = Array.from({ length: size }, (_, i) => i)
@@ -169,7 +176,7 @@ function visitorsFor(seed: number, market: Market, stands: number): Visit[] {
     const habit = randomStream(seed, id, 3)
     const taste = emptyInventory()
     for (const key of ingredients) {
-      taste[key] = profile.idealRecipe[key] + (Math.floor(habit() * 5) - 2) * balance.customerTastePreferenceWeight
+      taste[key] = profile.idealRecipe[key] + bias[key] + (Math.floor(habit() * 5) - 2) * balance.customerTastePreferenceWeight
     }
     const budget = profile.baseWillingnessToPay + 0.25 + profile.willingnessVariance * (0.7 * habit() + 0.3 * draw())
     const roll = draw() * 100
@@ -186,7 +193,20 @@ function tasteError(recipe: Recipe, taste: Recipe) {
   return units(ingredients.reduce((sum, key) => sum + Math.abs(recipe[key] - taste[key]), 0)) / 3
 }
 
-function offer(result: DayResult, visitor: Visit, seat: number, roll: number) {
+export const pairs: { a: Perk; b: Perk; condition: string }[] = [
+  { a: 'press', b: 'value', condition: 'lemon-rich cups (2.5+) at $1.85 or less' },
+  { a: 'freezer', b: 'tour', condition: 'switching to mint or strawberry with 3+ ice' },
+  { a: 'special', b: 'loyalty', condition: 'returning buyers of your repeated flavor' },
+  { a: 'reserve', b: 'local', condition: 'close taste matches for Classic at $2.40+' },
+  { a: 'reserve', b: 'special', condition: 'close matches for your repeated flavor at $2.40+' },
+]
+// Supply discounts count toward pair conditions, never toward demand-use counts.
+function matchedPairs(active: Perk[], applied: Perk[]) {
+  const qualifies = (p: Perk) => (p === 'reserve' || p === 'loyalty' ? applied : active).includes(p)
+  return pairs.filter(({a,b}) => qualifies(a) && qualifies(b))
+}
+
+function offer(result: DayResult, visitor: Visit, seat: number, roll: number, current: boolean, suppressDemand: boolean) {
   const { plan, stand, quote: bill } = result
   const error = tasteError(plan.recipe, visitor.taste)
   const match = plan.flavor === visitor.preferred
@@ -195,12 +215,14 @@ function offer(result: DayResult, visitor: Visit, seat: number, roll: number) {
     local: 0.12, special: 0.18,
     reserve: error <= 0.5 ? 0.24 : 0, loyalty: returning ? 0.30 : 0,
   }
-  const applied = bill.active.filter(perk => boosts[perk])
+  const applied = suppressDemand ? [] : bill.active.filter(perk => boosts[perk])
   const increase = applied.reduce((sum, perk) => sum + (boosts[perk] ?? 0), 0)
   // A good match can earn a small premium. Even a regular won't pay full price for flavored water.
-  const quality = Math.max(0.04, Math.min(1.06, 1.14 - 0.32 * error ** 1.5))
+  const quality = Math.max(0.04, Math.min(1.06, 1.14 - (current ? 0.44 : 0.32) * error ** 1.5))
   const base = _effectiveWtp(visitor.budget, stand.reputation)
-  const limit = money((base + (match ? premium[plan.flavor] : 0)) * quality + increase * Math.min(1, quality))
+  const matches = current && !suppressDemand ? matchedPairs(bill.active, applied) : []
+  const combo = matches.length * 0.12
+  const limit = money((base + (match ? premium[plan.flavor] : 0)) * quality + (increase + combo) * Math.min(1, quality))
   if (plan.price > limit) return null
 
   const fit = Math.max(0, 1 - error / 5)
@@ -208,7 +230,7 @@ function offer(result: DayResult, visitor: Visit, seat: number, roll: number) {
   // A weighted random ranking lets a customer try the next stand after a stockout.
   const rank = -Math.log(1 - roll) / Math.exp(appeal)
   const satisfaction = calculateSatisfactionScore(fit, plan.price, limit)
-  return { seat, rank, satisfaction, returning, applied }
+  return { seat, rank, satisfaction, returning, applied, matches }
 }
 
 function prepare(stand: Stand, market: Market, plan: Plan): DayResult {
@@ -231,12 +253,12 @@ function prepare(stand: Stand, market: Market, plan: Plan): DayResult {
   }
 }
 
-function serve(visitor: Visit, results: DayResult[], draw: () => number) {
+function serve(visitor: Visit, results: DayResult[], draw: () => number, current: boolean, baseline: boolean) {
   const options = results.map((result, seat) => {
     // Always draw once per seat, including closed or unaffordable offers.
     const roll = draw()
     if (!result.plan.cups) return null
-    const option = offer(result, visitor, seat, roll)
+    const option = offer(result, visitor, seat, roll, current, baseline && seat === 0)
     if (!option) result.tooPricey++
     return option
   }).filter(option => option !== null).sort((a, b) => a.rank - b.rank)
@@ -256,6 +278,11 @@ function serve(visitor: Visit, results: DayResult[], draw: () => number) {
       if (option.returning) result.returning++
       const buyers = result.stand.regulars
       buyers[visitor.id] = (buyers[visitor.id] ?? 0) + 1
+      for (const {a,b} of option.matches) {
+        const key = a + '+' + b
+        const combos = result.combos ??= {}
+        combos[key] = (combos[key] ?? 0) + 1
+      }
       for (const perk of option.applied) result.effects[perk] = (result.effects[perk] ?? 0) + 1
     }
   }
@@ -281,14 +308,15 @@ function close(result: DayResult) {
   stand.reputation = closingReputation(stand.reputation, result.satisfaction, sold)
 }
 
-export function resolveDay(seed: number, market: Market, stands: Stand[], plans: Plan[]): Resolution {
+export function resolveDay(seed: number, market: Market, stands: Stand[], plans: Plan[], mode: 'normal' | 'withoutPlayerBoosts' = 'normal'): Resolution {
   if (stands.length !== plans.length || !stands.length || stands.length > 4) {
     throw new Error('Each stand needs one plan for a one to four stand market.')
   }
   const results = stands.map((stand, i) => prepare(stand, market, plans[i]))
-  const visits = visitorsFor(seed, market, stands.length)
+  const current = plans[0].edition === 2
+  const visits = visitorsFor(seed, market, stands.length, current)
   const draw = randomStream(seed, market.day, 4)
-  for (const visitor of visits) serve(visitor, results, draw)
+  for (const visitor of visits) serve(visitor, results, draw, current, mode === 'withoutPlayerBoosts')
   for (const result of results) close(result)
   return { results, visits }
 }

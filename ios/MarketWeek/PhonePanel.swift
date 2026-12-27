@@ -38,6 +38,15 @@ struct PhonePanel: View {
                         SoundPanel(audio: store.audio)
                     case .music:
                         SoundPanel(audio: store.audio)
+                    case .investments:
+                        if let game = store.game {
+                            HStack {
+                                Text("Cash after order")
+                                Spacer()
+                                Text(dollars(game.left)).foregroundStyle(game.left < 0 ? Color.berry : .pine)
+                            }.font(face(19,.heavy))
+                            Investments(store: store, g: game)
+                        }
                     case .shop:
                         if let game = store.game { shopping(game) }
                     case .ledger:
@@ -60,7 +69,7 @@ struct PhonePanel: View {
     private func shopping(_ game: Game) -> some View {
         let rowLayout = wide ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 6))
         return VStack(alignment: .leading, spacing: wide ? 8 : 16) {
-            Text("We buy what’s missing for your batch. Extra ingredients carry over to tomorrow.").font(face(15, .medium))
+            Text("We buy what’s missing for your batch. Stock up at today’s full price. Base ingredients carry over until the final day. Low and high mark the outer thirds of the market range. Changes are since yesterday.").font(face(15, .medium))
             ForEach(stock.indices, id: \.self) { i in
                 let (name, key) = stock[i]
                 let extra = (game.plan.extra ?? .empty)[keyPath: key]
@@ -117,12 +126,17 @@ struct PhonePanel: View {
                 HStack {
                     Text("Day \(row.day) · \(row.weather)").font(face(18, .heavy))
                     Spacer()
-                    Text(delta(row.change)).foregroundStyle(row.change < 0 ? Color.berry : Color.pine)
+                    Text("Profit " + delta(row.balance.profit)).foregroundStyle(earningsColor(row.balance.profit))
                 }
                 HStack {
                     Text("\(row.sold)/\(row.cups) \(row.flavor) at \(dollars(row.price))")
                     Spacer()
                     Text(dollars(row.cash)).bold()
+                }
+                HStack {
+                    Text("Cash " + delta(row.change)).foregroundStyle(earningsColor(row.change))
+                    Spacer()
+                    Text("Pantry " + dollars(row.balance.pantry))
                 }
                 if let pick = row.pick, let perk = store.catalog.perks[pick] {
                     Label(perk.name, systemImage: "star.fill").font(face(13))

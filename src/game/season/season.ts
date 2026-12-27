@@ -1,7 +1,7 @@
 import { defaultBalanceConfig } from '../balance'
 import { emptyInventory } from '../engine'
 import { nextInt } from '../rng'
-import { marketFor, quote, resolveDay } from './market'
+import { marketFor, pairs, quote, resolveDay } from './market'
 import { choosePerk, rivalInfo, rivalPlan } from './rivals'
 import { flavors, perks } from './types'
 import type { Market, Perk, Plan, Resolution, Stand, Strategy, Variant } from './types'
@@ -73,7 +73,14 @@ export function offersFor(run: Season, stand: Stand): Perk[] {
     rng = next
   }
   const offset = round * 3 % deck.length
-  return [...deck.slice(offset), ...deck.slice(0, offset)].filter(p => !stand.perks.includes(p)).slice(0, 3)
+  const available = [...deck.slice(offset), ...deck.slice(0, offset)].filter(p => !stand.perks.includes(p))
+  const hand = available.slice(0, 3)
+  if (run.history.at(-1)?.results[0].plan.edition === 2) {
+    const match = available.find(p => pairs.some(({ a,b }) =>
+      (a === p && stand.perks.includes(b)) || (b === p && stand.perks.includes(a))))
+    if (match && !hand.includes(match)) hand[2] = match
+  }
+  return hand
 }
 
 export function applyPick(stand: Stand, pick: Perk | null, fee: number): Stand {
@@ -82,10 +89,47 @@ export function applyPick(stand: Stand, pick: Perk | null, fee: number): Stand {
   return { ...stand, cash: Math.round((stand.cash - fee) * 100) / 100, perks: [...stand.perks, pick] }
 }
 
+export const prices = { press: 12, freezer: 6, tasting: 4, scout: 1 }
+
+export function purchaseCost(plan: Plan) {
+  return (plan.equipment ? prices[plan.equipment] : 0) + (plan.scout ? prices.scout : 0)
+}
+
+// Preview uses the same transaction as resolution. No debit to the opening
+// stand until commit. Scouting is locked into the saved plan once revealed.
+export function prepareOrder(run: Season, plan: Plan, pick: Perk | null) {
+  const { equipment, scout } = plan
+  const stand = applyPick(run.stands[0], pick, variants[run.config.variant].price)
+  if (scout !== undefined && (!Number.isInteger(scout) || scout < 1 || scout >= run.stands.length)) {
+    throw Error('Choose a rival in this market.')
+  }
+  if (equipment !== undefined && (run.config.variant === 'classic' ||
+      !['press','freezer','tasting'].includes(equipment) ||
+      (equipment === 'tasting' ? stand.tasting : stand.perks.includes(equipment)))) {
+    throw Error('Equipment unavailable.')
+  }
+  const cost = purchaseCost(plan)
+  if (cost > stand.cash) throw Error('Not enough cash for these purchases.')
+  const ready = { ...stand, cash: Math.round((stand.cash - cost) * 100) / 100 }
+  if (equipment === 'tasting') ready.tasting = true
+  else if (equipment) ready.perks = [...ready.perks, equipment]
+  return ready
+}
+
+export function rivalOrder(run: Season, seat: number) {
+  const stand = run.stands[seat]
+  const market = today(run)
+  const strategy = run.config.rivals[seat - 1]
+  const fee = variants[run.config.variant].price
+  const pick = choosePerk(strategy, stand, market, offersFor(run, stand), fee)
+  const ready = applyPick(stand, pick, fee)
+  return { pick, ready, plan: rivalPlan(strategy, ready, market, run.history.at(-1)?.results[seat]) }
+}
+
 export function validPlan(plan: Plan): boolean {
   const { recipe, cups, price, extra } = plan
   const whole = (n: number) => Number.isSafeInteger(n) && n >= 0
-  return whole(cups) && flavors.includes(plan.flavor) && price >= 0 && Number.isSafeInteger(Math.round(price * 100)) &&
+  return (plan.edition === undefined || plan.edition === 2) && whole(cups) && flavors.includes(plan.flavor) && price >= 0 && Number.isSafeInteger(Math.round(price * 100)) &&
     Math.round(price * 100) / 100 === price &&
     (!extra || [extra.lemons, extra.sugar, extra.ice].every(whole)) &&
     [recipe.lemons, recipe.sugar].every(n => n >= 0.1 && n <= 5 && whole(n * 10)) &&
@@ -95,11 +139,15 @@ export function validPlan(plan: Plan): boolean {
 export function starterPlan(run: Season): Plan {
   const market = today(run)
   const last = run.history.at(-1)?.results[0].plan
+  const comparable = run.history.slice().reverse().find(d => d.market.weather === market.weather && d.results[0].sold)
+  const share = market.visitors / run.stands.length
   const plan: Plan = {
+    edition: 2,
     recipe: last?.recipe ?? { lemons: 2, sugar: 2, ice: 2 },
     price: last?.price ?? 2,
     flavor: last?.flavor ?? 'classic',
-    cups: last?.cups ? Math.min(market.visitors, last.cups) :
+    cups: comparable ? Math.min(market.visitors, Math.ceil(comparable.results[0].sold * 1.1)) :
+      last?.cups ? Math.min(last.cups, Math.ceil(share * 1.5)) :
       Math.min(Math.ceil(market.visitors / run.stands.length), 10),
   }
   while (plan.cups > 1 && !quote(run.stands[0], market, plan).affordable) plan.cups--
@@ -110,16 +158,12 @@ export function playDay(run: Season, move: Move): Season {
   const { stands, history, config } = run
   if (history.length >= config.days) throw new Error('Season complete.')
   const market = today(run)
-  const fee = variants[config.variant].price
   const offers = stands.map(s => offersFor(run, s))
-  const picks = stands.map((stand, i) => {
-    const pick = i === 0 ? move.pick : choosePerk(config.rivals[i - 1], stand, market, offers[i], fee)
-    if (pick !== null && !offers[i].includes(pick)) throw new Error('Choose an offered upgrade or pass.')
-    return pick
-  })
-  const ready = stands.map((s, i) => applyPick(s, picks[i], fee))
-  const plans = ready.map((s, i) => i === 0 ? move.plan :
-    rivalPlan(config.rivals[i - 1], s, market, history.at(-1)?.results[i]))
+  if (move.pick !== null && !offers[0].includes(move.pick)) throw Error('Choose an offered upgrade or pass.')
+  const others = config.rivals.map((_, i) => rivalOrder(run, i + 1))
+  const picks = [move.pick, ...others.map(o => o.pick)]
+  const ready = [prepareOrder(run, move.plan, move.pick), ...others.map(o => o.ready)]
+  const plans = [move.plan, ...others.map(o => o.plan)]
   plans.forEach((plan, i) => {
     if (!validPlan(plan) || !quote(ready[i], market, plan).affordable) throw new Error('Check the order and available cash.')
   })

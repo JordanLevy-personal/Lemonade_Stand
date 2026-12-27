@@ -3,6 +3,40 @@ import XCTest
 
 final class MarketWeekTests: XCTestCase {
     @MainActor
+    func testBuyingAndScoutingSurviveRelaunchAndReportOnlyOnce() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let defaults = UserDefaults(suiteName:UUID().uuidString)!
+        let store = Store(folder:folder,defaults:defaults)
+        store.setup = Setup(seed:2,variant:"draft",days:7,rivals:["premium"])
+        store.start()
+        store.choose(nil)
+        store.edit { $0.equipment = "press"; $0.cups = 3 }
+        XCTAssertEqual(store.game?.available,8)
+        store.edit { $0.equipment = nil }
+        XCTAssertEqual(store.game?.available,20)
+        store.edit { $0.equipment = "tasting"; $0.scout = 1 }
+        let restored = Store(folder:folder,defaults:defaults)
+        XCTAssertEqual(restored.game?.available,15)
+        let intel = try XCTUnwrap(restored.game?.board.intel)
+        restored.edit { $0.scout = nil }
+        XCTAssertNotNil(restored.error)
+        XCTAssertEqual(restored.game?.plan.scout,1)
+        restored.edit { $0.price = 2.35 }
+        restored.open()
+        let receipt = try XCTUnwrap(restored.game?.closed)
+        XCTAssertTrue(intel.contains(receipt.results[1].plan.flavor))
+        XCTAssertTrue(receipt.feedback.contains { $0.contains("Tasting kit") })
+        XCTAssertEqual(restored.game?.ledger.first?.balance.purchases,5)
+        let again = Store(folder:folder,defaults:defaults)
+        XCTAssertEqual(again.game?.stands[0].cash,restored.game?.stands[0].cash)
+        again.next()
+        XCTAssertNil(again.game?.plan.scout)
+        XCTAssertEqual(again.game?.board.gear.last?.owned,true)
+        XCTAssertEqual(again.game?.board.recipes.first?.day,1)
+        XCTAssertFalse(try XCTUnwrap(again.game?.board.taste).isEmpty)
+    }
+
+    @MainActor
     func testMarketTwoAndInterruptedSale() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
@@ -12,7 +46,7 @@ final class MarketWeekTests: XCTestCase {
         XCTAssertEqual(store.game?.market.visitors, 50)
         XCTAssertFalse(try XCTUnwrap(store.game).canOpen)
         store.choose("freezer")
-        store.send("weather")
+        store.edit { $0.recipe = Ingredients(lemons:2,sugar:2,ice:4) }
         store.edit { $0.flavor = "strawberry"; $0.price = 2.25; $0.cups = 99 }
         store.open()
         XCTAssertFalse(store.playing)

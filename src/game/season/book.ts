@@ -1,5 +1,6 @@
-import { createSeason, offersFor, playDay, starterPlan, validPlan, variants } from './season'
+import { createSeason, offersFor, playDay, starterPlan, prepareOrder, validPlan, variants } from './season'
 import type { Config, Move, Season } from './season'
+import { accounts } from './insights'
 import { perks } from './types'
 import type { Perk, Plan } from './types'
 
@@ -90,16 +91,19 @@ export function unpack(json: string): Book {
       (!offersFor(run, run.stands[0]).includes(draft.pick) || run.stands[0].cash < variants[config.variant].price))) {
     throw new Error('Invalid saved morning.')
   }
+  if (!receipt) prepareOrder(run, draft.plan, draft.pick ?? null)
   return { records, session: { run, draft, receipt } }
 }
 
 export function exportSheet(session: Session) {
+  const balances = session.run.stands.map((_,i) => accounts(session.run,i))
   return {
     version: 1,
     ...session.run.config,
     daysPlayed: session.run.history.map(day => ({
       market: day.market,
       stands: day.results.map((r, i) => ({
+        balance: balances[i][day.market.day-1],
         starting: day.starting[i], offers: day.offers[i], pick: day.picks[i],
         ...r,
       })),

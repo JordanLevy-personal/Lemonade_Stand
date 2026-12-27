@@ -15,10 +15,11 @@ struct PhoneCounter: View {
     let shop: () -> Void
     @Environment(\.phoneLandscape) private var wide
     @State private var reconsider = false
+    @State private var investments = false
     @State private var explained: String?
 
     private var choosing: Bool { !g.offers.isEmpty && (!g.decided || reconsider) }
-    private var spend: Double { g.bill.spend + (g.pick == nil ? 0 : g.fee) }
+    private var spend: Double { g.board.cost + g.bill.spend + (g.pick == nil ? 0 : g.fee) }
 
     var body: some View {
         ScrollViewReader { page in
@@ -59,6 +60,9 @@ struct PhoneCounter: View {
         .foregroundStyle(Color.darkPine).tint(Color.pine)
         .frame(maxWidth:.infinity,maxHeight:.infinity)
         .background(Color.pine)
+        .sheet(isPresented:$investments) {
+            PhonePanel(store:store,item:.investments).preferredColorScheme(.light)
+        }
     }
 
     private var market: some View {
@@ -72,6 +76,7 @@ struct PhoneCounter: View {
                 owned
             }
             if !wide { flavors }
+
         }
     }
 
@@ -94,7 +99,18 @@ struct PhoneCounter: View {
                 Spacer()
                 Text("Reputation \(Int(g.stands[0].reputation))")
             }
-            Text("\(g.weathertype), \(g.market.visitors) visitors expected")
+            HStack {
+                Text("\(g.weathertype) · \(g.market.visitors) visitors")
+                Spacer()
+                if g.config.variant != "classic" || g.stands.count > 1 {
+                    Button(g.config.variant == "classic" ? "Scout" : "Gear & scouting") { investments = true }
+                        .buttonStyle(Press(compact:true))
+                }
+            }
+            if !g.board.intel.isEmpty { Text(g.board.intel).lineLimit(2) }
+            if let item = g.board.gear.first(where: { $0.key == g.plan.equipment }) {
+                Text(item.name + " · " + dollars(item.price) + " in order")
+            }
         }
         .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
     }
@@ -116,6 +132,9 @@ struct PhoneCounter: View {
                             Image(systemName:upgradeSymbols[key] ?? "star.fill").font(face(20)).frame(width:28)
                             VStack(alignment:.leading,spacing:3) {
                                 Text(perk.name).font(face(17,.heavy))
+                                ForEach(g.board.combos.filter { ($0.a == key && g.perks.contains($0.b) && g.pick != $0.b) || ($0.b == key && g.perks.contains($0.a) && g.pick != $0.a) },id:\.name) { combo in
+                                    Text(combo.name + " · " + combo.detail).font(face(13,.heavy))
+                                }
                                 Text(perk.description).font(face(14,.semibold)).fixedSize(horizontal:false,vertical:true)
                             }.multilineTextAlignment(.leading)
                             Spacer(minLength:0)
@@ -124,11 +143,11 @@ struct PhoneCounter: View {
                     }
                     .buttonStyle(Choice(selected:g.pick == key))
                     .fixedSize(horizontal:false,vertical:true)
-                    .disabled(g.stands[0].cash < g.fee)
+                    .disabled(g.stands[0].cash - g.board.cost < g.fee || g.plan.equipment == key)
                     .accessibilityAddTraits(g.pick == key ? .isSelected : [])
                 }
             }
-            if g.stands[0].cash < g.fee {
+            if g.stands[0].cash - g.board.cost < g.fee {
                 Text("Not enough cash for a pick today. Pass to keep going.").foregroundStyle(Color.berry)
             }
         }.phonePaper(wide:wide)
@@ -178,6 +197,10 @@ struct PhoneCounter: View {
                 Text(perk.description).fixedSize(horizontal:false,vertical:true)
             }
             if !g.offers.isEmpty && g.pick == nil { Text("You passed on today’s pick.") }
+            ForEach(g.board.combos.filter { g.perks.contains($0.a) && g.perks.contains($0.b) },id:\.name) { combo in
+                Text((combo.active ? "Ready · " : "Idle · ") + combo.name).font(face(15,.heavy))
+                Text(combo.detail)
+            }
             if g.saved > 0 { Text("Saving " + dollars(g.saved) + " on supplies").font(face(15,.heavy)) }
         }.phonePaper(wide:wide)
     }
@@ -226,9 +249,22 @@ struct PhoneCounter: View {
             HStack {
                 Text("Mix per cup").font(face(20,.heavy))
                 Spacer()
-                Button("Weather mix") { store.send("weather"); store.audio.effect("select") }.buttonStyle(Press())
+                if !g.board.recipes.isEmpty {
+                    Menu("Past mixes") {
+                        ForEach(g.board.recipes,id:\.day) { old in
+                            Button(old.label) { store.edit { $0.recipe = old.recipe } }
+                        }
+                    }.buttonStyle(Press())
+                }
             }
             Text(g.hint).fixedSize(horizontal:false,vertical:true)
+            if let last = g.board.recipes.first {
+                Text(g.board.taste).font(face(14,.heavy))
+                Text("Lemons / sugar / ice · " + g.weathertype.lowercased() + " days")
+                Text(last.label).font(face(14,.medium))
+            } else {
+                Text("After today, compare your mix with local tastes in this weather.").font(face(14,.medium))
+            }
             ForEach(mixParts.indices,id:\.self) { i in
                 let part = mixParts[i]
                 let value = g.plan.recipe[keyPath:part.key]
@@ -265,20 +301,39 @@ struct PhoneCounter: View {
             HStack {
                 Text("Set up shop").font(face(20,.heavy))
                 Spacer()
-                Button("Shopping list",action:shop).buttonStyle(Press())
+                Button("Stock up",action:shop).buttonStyle(Press())
             }
+            Button(action:shop) {
+                HStack(spacing:4) {
+                    ForEach(g.board.supplies,id:\.key) { supply in
+                        VStack(spacing:2) {
+                            Text(supply.key.capitalized).font(face(13,.bold))
+                            Text(dollars(supply.price)).font(face(19,.heavy))
+                            Text(supply.band + supply.trend).font(face(12,.bold))
+                                .lineLimit(1).minimumScaleFactor(0.76)
+                        }.frame(maxWidth:.infinity).padding(.vertical,5)
+                        .background(supply.band == "Low" ? Color.mintWash : Color.white,in:RoundedRectangle(cornerRadius:10))
+                    }
+                }
+            }.buttonStyle(.plain)
+            Text("Stock for \(g.board.coverage) cups · \(g.stands.count) stand\(g.stands.count == 1 ? "" : "s") sharing \(g.market.visitors) visitors")
+                .font(face(14,.semibold))
             adjuster("Cups to stock",String(g.plan.cups),steps:[("−10",-10),("−1",-1),("+1",1),("+10",10)],unit:"cups",empty:g.plan.cups == 0) { n in
                 store.edit { $0.cups = max(0,$0.cups + n) }
             }
             adjuster("Price per cup",dollars(g.plan.price),steps:[("−25¢",-25),("−5¢",-5),("+5¢",5),("+25¢",25)],unit:"cents",empty:g.plan.price <= 0) { n in
                 store.edit { $0.price = max(0,($0.price * 100 + Double(n)).rounded() / 100) }
             }
+            if let n = g.board.breakEven, n > 0 {
+                Text("Recover today’s spend at \(n) sales").font(face(14,.heavy))
+                    .foregroundStyle(n > g.plan.cups ? Color.berry : Color.pine)
+            } else if g.board.breakEven == nil { Text("Free cups won’t recover today’s spend.") }
             if !wide {
                 Divider()
                 HStack {
                     Text(unitCost)
                     Spacer()
-                    Text(margin).foregroundStyle(g.plan.price < g.bill.unitCost ? Color.berry : Color.pine)
+                    Text(margin).foregroundStyle(earningsColor(g.plan.price - g.bill.unitCost))
                 }.font(face(16,.heavy)).lineLimit(1).minimumScaleFactor(0.8)
             }
         }.phonePaper(wide:wide)
@@ -344,7 +399,7 @@ struct PhoneCounter: View {
                 if wide {
                     VStack(alignment:.leading,spacing:1) {
                         Text(unitCost).foregroundStyle(.white)
-                        Text(margin).font(face(19,.heavy)).foregroundStyle(Color.lemon)
+                        Text(margin).font(face(19,.heavy)).foregroundStyle(g.plan.price < g.bill.unitCost ? Color(rgb:0xffa7ad) : Color(rgb:0x85efaa))
                     }.lineLimit(1).minimumScaleFactor(0.75)
                     Spacer(minLength:0)
                     if let notice {

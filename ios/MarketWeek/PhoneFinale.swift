@@ -138,12 +138,13 @@ struct ReportPage<Actions: View, Extras: View>: View {
             }.lineLimit(1).minimumScaleFactor(0.75)
             HStack(spacing:5) {
                 ForEach(RaceMetric.allCases,id:\.self) { kind in
+                    let label = kind == .profit && report.finish.me.balance == nil ? "Cash Δ" : kind.rawValue
                     Button {
                         metric = kind
                     } label: {
-                        Text(kind.rawValue).frame(maxWidth:.infinity)
+                        Text(label).frame(maxWidth:.infinity)
                     }.buttonStyle(Press(active:metric == kind,compact:true))
-                        .accessibilityLabel(kind == .reputation ? "Reputation" : kind.rawValue)
+                        .accessibilityLabel(kind == .reputation ? "Reputation" : label)
                         .accessibilityAddTraits(metric == kind ? .isSelected : [])
                 }
             }
@@ -169,6 +170,7 @@ struct ReportPage<Actions: View, Extras: View>: View {
                         .font(face(14,.medium))
                     Spacer(minLength:1)
                     Text(metric.label(metric.value(result))).font(face(17,.heavy))
+                        .foregroundStyle(metric == .profit ? earningsColor(metric.value(result)) : Color.darkPine)
                 }.lineLimit(1).minimumScaleFactor(0.7).accessibilityElement(children:.combine)
             }
             Divider()
@@ -191,9 +193,9 @@ struct ReportPage<Actions: View, Extras: View>: View {
         let sales = days.reduce(0) { $0 + $1.me.revenue }
         Text("Your \(report.days) days").font(face(21,.black))
         row("Sales",dollars(sales))
-        row("Supplies and upgrades",dollars(sales - report.profit))
-        row("Net profit",delta(report.profit))
-        row("Best day","Day \(report.best.market.day) · \(delta(report.best.me.profit))")
+        row("Supplies, gear & fees",dollars(sales - report.profit))
+        row("Net profit",delta(report.profit)).foregroundStyle(earningsColor(report.profit))
+        row("Best cash day","Day \(report.best.market.day) · \(delta(report.best.me.profit))")
         row("Customer satisfaction",report.sold == 0 ? "No sales" : "\(Int((report.satisfaction * 100).rounded()))%")
         row("Returning purchases",String(days.reduce(0) { $0 + $1.me.returning }))
         row("Missed after sellout",String(days.reduce(0) { $0 + $1.me.soldOut }))

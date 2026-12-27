@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { storageKey, unpack } from '../game/season/book'
 import Season from './Season'
 
@@ -19,12 +19,13 @@ it('lets the player revise a paid choice, fit an order, resume after service and
   click(/Paid picks/)
   click(/Start run/)
   expect(screen.getByRole('button', {name: /Pick or pass/})).toBeDisabled()
-  click(/Ice house/)
+  fireEvent.click(within(document.querySelector('.draft') as HTMLElement).getByRole('button', {name:/Ice house/}))
   click(/Change pick/)
   click(/^Pass$/)
   click(/Change pick/)
-  click(/Ice house/)
-  click(/Weather mix/)
+  fireEvent.click(within(document.querySelector('.draft') as HTMLElement).getByRole('button', {name:/Ice house/}))
+  expect(screen.queryByRole('button', {name: /Weather mix/})).toBeNull()
+  fireEvent.change(screen.getByRole('slider', {name: /Ice/}), {target: {value: '4'}})
   click(/^Strawberry/)
   fireEvent.change(screen.getByLabelText('Cups to stock'), {target: {value: '100'}})
   expect(screen.getByRole('button', {name: /Open stand/})).toBeDisabled()
@@ -79,4 +80,30 @@ it('leaves unreadable data intact and still allows play', () => {
   expect(screen.getByText(/read local saves/)).toBeTruthy()
   click(/Start run/)
   expect(localStorage.getItem(storageKey)).toBe('broken')
+})
+
+it('restores equipment and a confirmed report, then shows the actual sale and profit', () => {
+  const { container } = render(<Season/>)
+  fireEvent.change(screen.getByLabelText('Market number'), {target:{value:'2'}})
+  click(/Start run/)
+  click(/^Pass$/)
+  const shop = within(container.querySelectorAll('details.shopping')[1] as HTMLElement)
+  fireEvent.click(shop.getByText(/Equipment shop/))
+  fireEvent.click(shop.getByText(/Tasting kit/))
+  const confirm = vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  try {
+    click(/^Bea$/)
+    expect(screen.queryByText(/Bea will sell/)).toBeNull()
+    click(/^Bea$/)
+  } finally { confirm.mockRestore() }
+  cleanup()
+  render(<Season/>)
+  expect(screen.getByText(/Bea will sell/)).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Cups to stock'), {target:{value:'3'}})
+  click(/^Open stand$/)
+  click(/See receipt/)
+  expect(screen.getByText(/Tasting kit · Try/)).toBeTruthy()
+  expect(screen.getByText(/Crowd average/)).toBeTruthy()
+  expect(screen.getByText(/Equipment & scouting/)).toBeTruthy()
+  expect(screen.getByText('Profit', {selector:'div'})).toBeTruthy()
 })

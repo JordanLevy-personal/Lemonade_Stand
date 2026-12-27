@@ -74,16 +74,28 @@ struct PhoneReceipt: View {
                 Text("Day \(g.market.day) of \(g.config.days), \(g.weathertype.lowercased())")
                 Text(summary).font(face(wide ? 22 : 25,.heavy)).fixedSize(horizontal:false,vertical:true)
                     .accessibilityAddTraits(.isHeader)
-                Text(delta(change) + " today").font(face(20,.heavy))
-                    .foregroundStyle(change < 0 ? Color.berry : Color.pine)
+                if let balance = g.ledger.last?.balance {
+                    row("Profit",delta(balance.profit)).font(face(21,.heavy)).foregroundStyle(earningsColor(balance.profit))
+                    row("Cash change",delta(change)).foregroundStyle(earningsColor(change))
+                    row("Pantry at cost",dollars(balance.pantry))
+                    if balance.waste > 0 { row("Unused flavoring",dollars(balance.waste)) }
+                    if balance.expired > 0 { row("Final stock written off",dollars(balance.expired)) }
+                    Text("Profit includes the change in pantry value. Unused flavoring and final stock are already deducted.").font(face(13,.medium))
+                }
             }
             section("Cash") {
                 row("Started with",dollars(me.opening))
                 row("Sales",dollars(me.revenue))
                 row("Supplies",dollars(-g.bill.spend))
+                if g.board.cost > 0 { row("Equipment & scouting",dollars(-g.board.cost)) }
                 row("Upgrade",g.pick == nil ? "None" : dollars(-g.fee))
                 row(g.completed ? "Final cash" : "Closing cash",dollars(g.stands[0].cash)).font(face(18,.heavy))
                 if g.saved > 0 { row("Saved on supplies",dollars(g.saved)) }
+            }
+            if !day.feedback.isEmpty {
+                section("What worked") {
+                    ForEach(day.feedback,id:\.self) { note in Text(note).fixedSize(horizontal:false,vertical:true) }
+                }
             }
             section("Customers") {
                 row("Sold","\(me.sold) of \(me.plan.cups)")
@@ -112,7 +124,7 @@ struct PhoneReceipt: View {
             }
         }
         if !g.perks.isEmpty {
-            section("Cups helped by upgrades",onPine:wide) {
+            section("Perk uses · may overlap",onPine:wide) {
                 ForEach(g.perks,id:\.self) { key in
                     row(store.catalog.perks[key]?.name ?? key,String(me.effects[key] ?? 0))
                         .foregroundStyle(wide ? Color.white : Color.darkPine)

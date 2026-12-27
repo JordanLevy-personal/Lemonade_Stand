@@ -1,16 +1,16 @@
 // JavaScriptCore entry point. No browser globals or separate game simulation.
 import { commitMorning, exportSheet, pack, planMorning, unpack } from '../src/game/season/book'
 import type { Book, Draft } from '../src/game/season/book'
-import { applyPick, createSeason, offersFor, standings, today, validPlan, variants } from '../src/game/season/season'
+import { prepareOrder, createSeason, offersFor, standings, today, validPlan, variants } from '../src/game/season/season'
 import type { Config, Day } from '../src/game/season/season'
 import { closingReputation, flavorInfo, perkInfo, quote, supplySavings } from '../src/game/season/market'
-import { defaultBalanceConfig } from '../src/game/balance'
+import { morning, accounts, feedback } from '../src/game/season/insights'
 import { emptyInventory } from '../src/game/engine'
 import { tip, weather } from '../src/season/ui'
 
 type Action =
   | { kind: 'load'; data: string } | { kind: 'start'; data: Config }
-  | { kind: 'draft'; data: Draft } | { kind: 'open' | 'continue' | 'fit' | 'weather' }
+  | { kind: 'draft'; data: Draft } | { kind: 'open' | 'continue' | 'fit' }
 
 let book: Book = { session: null, records: [] }
 
@@ -29,10 +29,10 @@ function update(action: Action): Book {
   if (!validPlan(draft.plan) || (draft.pick && !offersFor(run,run.stands[0]).includes(draft.pick))) {
     throw Error('Check the batch and the upgrade.')
   }
-  const ready = applyPick(run.stands[0], draft.pick ?? null, variants[run.config.variant].price)
+  if (s.draft.plan.scout && draft.plan.scout !== s.draft.plan.scout) throw Error('Today’s scouting report is already booked.')
+  const ready = prepareOrder(run, draft.plan, draft.pick ?? null)
   const plan = { ...draft.plan }
   const market = today(run)
-  if (action.kind === 'weather') plan.recipe = defaultBalanceConfig.weatherProfiles[market.weather].idealRecipe
   if (action.kind === 'fit') {
     let low = 0, high = Math.min(plan.cups, market.visitors)
     while (low < high) {
@@ -70,12 +70,15 @@ function snapshot(candidate: Book) {
   const market = receipt ? last!.market : today(run)
   const me = receipt ? last!.starting[0] : stands[0]
   const fee = variants[config.variant].price
-  const ready = applyPick(me, draft.pick ?? null, fee)
+  const morningRun = receipt ? {config, stands:last!.starting, history:history.slice(0,-1)} : run
+  const ready = prepareOrder(morningRun, draft.plan, draft.pick ?? null)
+  const balances = accounts(run)
   const bill = quote(ready, market, draft.plan)
   const offers = receipt ? [] : offersFor(run, me)
   const { plan } = draft
   const sorted = standings(run)
   return { ...base, game: {
+    board: morning(morningRun, draft.plan, draft.pick ?? null),
     config, receipt, market, weathertype: weather[market.weather], hint: tip[market.weather],
     plan: { ...plan, extra: plan.extra ?? emptyInventory() }, pick: draft.pick ?? null,
     decided: !offers.length || draft.pick !== undefined, offers, fee, bill,
@@ -87,11 +90,12 @@ function snapshot(candidate: Book) {
       quote(ready,market,{...plan, flavor:id as keyof typeof flavorInfo, cups:1}).flavorCost])),
     ledger: history.map(day => {
       const r = day.results[0]
-      return { day:day.market.day, weather:weather[day.market.weather], flavor:r.plan.flavor,
+      return { balance:balances[day.market.day-1], day:day.market.day, weather:weather[day.market.weather], flavor:r.plan.flavor,
         price:r.plan.price, sold:r.sold, cups:r.plan.cups, cash:r.stand.cash,
         change:r.stand.cash-day.starting[0].cash, pick:day.picks[0] }
     }),
     closed: receipt ? {
+      feedback: feedback(run,last!),
       reputation: reputationTrail(last!),
       visits: last!.visits.map(v => ({
         id: Number(v.id.substring(9)), winner:v.winner, preferred:v.preferred, satisfaction:v.satisfaction,

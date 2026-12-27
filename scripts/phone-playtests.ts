@@ -40,6 +40,7 @@ function summarize(source: string, ledger: Ledger) {
     days: daysPlayed.map(({ market, stands, visitors }) => ({
       market, noSale: visitors.filter(v => v.winner === null).length,
       stands: stands.map(s => ({
+        balance: s.balance, combos: s.combos,
         name: s.stand.name, offers: s.offers, pick: s.pick, effects: s.effects,
         owned: s.stand.perks, active: s.quote.active, plan: s.plan, unitCost: s.quote.unitCost,
         spend: s.quote.spend, sold: s.sold, revenue: s.revenue,
