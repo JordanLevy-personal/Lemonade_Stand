@@ -110,7 +110,7 @@ struct Welcome: View {
     let showScores: () -> Void
     @State var replace = false
     @State var number = ""
-    let rivals = [("bargain","Pip","Low prices and big batches",0),("premium","Bea","Premium fruit and mint",2),("seasonal","Sol","Follows the daily favorite",5)]
+    let rivals = [("bargain","Pip","Low prices and big batches"),("premium","Bea","Premium fruit and mint"),("seasonal","Sol","Follows the daily favorite")]
     var body: some View {
         VStack(spacing:0) {
             GeometryReader { geo in
@@ -174,11 +174,7 @@ struct Welcome: View {
                             store.audio.effect("pop")
                         } label: {
                             HStack(spacing:8) {
-                                Canvas { ctx,size in
-                                    ctx.translateBy(x:20,y:size.height-1)
-                                    ctx.scaleBy(x:0.47,y:0.47)
-                                    drawWalker(&ctx,id:rival.3,stride:0,walking:0,mood:"happy",drink:nil,sip:0)
-                                }.frame(width:39,height:64)
+                                sellerPortrait(rival.1).resizable().scaledToFit().frame(width:56,height:60)
                                 VStack(alignment:.leading,spacing:5) {
                                     HStack {
                                         Text(rival.1).font(face(18,.heavy))

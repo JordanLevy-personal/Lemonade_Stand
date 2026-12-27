@@ -1,4 +1,4 @@
-import cart from '../assets/stand.png'
+import { StaffedCart } from './StaffedCart'
 import { Neighbor } from './Neighbor'
 import { fruit, money, weather } from './ui'
 import type { Market, Plan, Stand, Visit } from '../game/season/types'
@@ -6,8 +6,8 @@ import type { Market, Plan, Stand, Visit } from '../game/season/types'
 export function Welcome() {
   return <div className="park welcome">
     <div className="wordmark"><span>Lemonade Stand</span><h1>Market<br/>Week</h1></div>
-    <img src={cart} alt="Golden lemonade cart" />
-    <Neighbor index={0}/><Neighbor index={5}/><Neighbor index={2}/>
+    <StaffedCart name="You"/>
+    <Neighbor index={13}/><Neighbor index={8}/><Neighbor index={10}/>
   </div>
 }
 
@@ -26,7 +26,7 @@ export function Park({ market, days, stands, plans, visits, ended }: {
     </div>
     <div className={'street stalls-' + stands.length}>
       {stands.map((stand, i) => <div className="stall" key={stand.name}>
-        <img src={cart} alt=""/>
+        <StaffedCart name={stand.name} serving={current?.winner === i && !ended}/>
         <span className="chalk">
           <b>{stand.name}{plans[i]?.cups ? ' · ' + money(plans[i].price) : ''}</b>
           {plans[i] ? !plans[i].cups ? 'Closed' : visits ? sold[i] + ' sold' : fruit[plans[i].flavor] : money(stand.cash)}
@@ -37,6 +37,6 @@ export function Park({ market, days, stands, plans, visits, ended }: {
     {current && !ended
       ? <span className={'customer ' + (current.winner === null ? 'passing' : 'seat-' + current.winner)} key={current.id}>
           <Neighbor index={Number(current.id.split('-')[1])}/></span>
-      : <><Neighbor index={market.day + 1}/><Neighbor index={market.day + 3}/></>}
+      : <><Neighbor index={market.day + 7}/><Neighbor index={market.day + 12}/></>}
   </div>
 }

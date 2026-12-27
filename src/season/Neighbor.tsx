@@ -1,3 +1,5 @@
+import { visitors } from './walkers'
+
 const ink = '#482d34'
 const cream = '#fff9e4'
 
@@ -31,8 +33,8 @@ function Ballplayer() {
       <path fill="#22c6bc" d="M33 57q-4-11-13-2l-7 9 11 8q9-8 9-15Z" />
       <Face skin={skin} />
       <path fill="#602e27" d="M14 25Q14 35 21 32l6 4 1-10 6-5 7 5 5-6 10 3-3-11H22Z" />
-      <path fill="#ff6252" d="M11 26Q8 5 28 3q17-2 23 13l-24 6Z" />
-      <path fill="#ffca40" d="M11 26Q53 8 65 19q4 5-14 4-19 0-40 7Z" />
+      <path fill="#5a7aea" d="M11 26Q8 5 28 3q17-2 23 13l-24 6Z" />
+      <path fill="#d6f9fc" d="M11 26Q53 8 65 19q4 5-14 4-19 0-40 7Z" />
       <circle cx="36" cy="12" r="4" fill={cream} stroke="none" />
     </g>
   )
@@ -67,15 +69,15 @@ function Gardener() {
     <g transform="translate(1 7) scale(.97 .94)">
       <path fill={skin} d="m42 59 11 7 11-2q7 4 2 8l-14 3-9-4ZM22 96l12 6-13 18-9-5Zm15 5 12-4 8 20-10 3Z" />
       <path fill="#854175" d="m12 112 11 6q10 2 7 7H18l-12-6Zm35 4 10-2q12 2 11 9l-21 2Z" />
-      <path fill="#ffbb39" d="M29 43q16-3 22 18l-4 11q2 7 12 29-17 10-48-1 7-18 9-31Z" />
+      <path fill="#6cc7bd" d="M29 43q16-3 22 18l-4 11q2 7 12 29-17 10-48-1 7-18 9-31Z" />
       <path fill="#fff6c7" stroke="none" d="M15 90q23 9 39 2l2 5q-17 7-43-2Z" />
       <path fill="#9351a5" d="M29 42q9 0 7 12l-1 16q0 17-21 16l4-25q1-11 11-19Z" />
       <path fill={skin} d="m12 70 9 1 3 13q-6 8-10 2Z" />
       <path fill="#b975c8" d="M30 57q-2-9-10-3L9 73l12 5Z" />
       <Face skin={skin} glasses />
-      <path fill="#e3e5dd" d="M13 33Q8 16 25 11q25-11 33 8-11 3-20-3-1 9-9 12l-3 9-5-5Z" />
-      <circle cx="16" cy="15" r="12" fill="#f7f2db" />
-      <path fill="none" stroke="#a1acae" strokeWidth="3" d="M10 16q-1-5 5-7m14 6q1 5-7 9" />
+      <path fill="#994626" d="M13 33Q8 16 25 11q25-11 33 8-11 3-20-3-1 9-9 12l-3 9-5-5Z" />
+      <circle cx="16" cy="15" r="12" fill="#ad5336" />
+      <path fill="none" stroke="#663236" strokeWidth="3" d="M10 16q-1-5 5-7m14 6q1 5-7 9" />
       <circle cx="21" cy="42" r="3" fill="#fff4bd" />
     </g>
   )
@@ -134,14 +136,14 @@ function Listener() {
       <path fill="#34698d" d="m23 80 20-5 18 40-12 4-9-14Z" />
       <path fill="#8960c2" d="m47 114 13-4 4 6q8 0 6 7l-20 2Z" />
       <path fill={skin} d="M49 59q8 10 12 9 9-2 7 5-7 8-21-5Z" />
-      <path fill="#90c445" d="M30 44q18-1 28 20l-8 6v11l-33 1 7-24q-13 0-14-10Z" />
-      <path fill="#c2df5c" d="M35 55q-2-8-9-2L9 72q-2 6 9 7l20-2v-8l-13-1Z" />
+      <path fill="#4e75bc" d="M30 44q18-1 28 20l-8 6v11l-33 1 7-24q-13 0-14-10Z" />
+      <path fill="#668ee2" d="M35 55q-2-8-9-2L9 72q-2 6 9 7l20-2v-8l-13-1Z" />
       <path stroke="#fffbda" strokeWidth="3" d="M42 49v12m4-9 2 7" />
       <Face skin={skin} />
-      <path fill="#bb4d2b" d="M12 44q3-5-3-19c-2-10 4-17 14-16l-3-6 15 4q7-7 24-2l-5 6q8 4 4 14l-9-6q-7 8-13 7l2-8-10 12-2 10-6-2Z" />
+      <path fill="#342943" d="M12 44q3-5-3-19c-2-10 4-17 14-16l-3-6 15 4q7-7 24-2l-5 6q8 4 4 14l-9-6q-7 8-13 7l2-8-10 12-2 10-6-2Z" />
       <path stroke="#472647" strokeWidth="7" fill="none" d="M20 31Q19 6 37 7" />
-      <path stroke="#a585dd" strokeWidth="3" fill="none" d="M20 31Q19 6 37 7" />
-      <rect x="12" y="26" width="16" height="18" rx="7" fill="#9b77dd" />
+      <path stroke="#ffad59" strokeWidth="3" fill="none" d="M20 31Q19 6 37 7" />
+      <rect x="12" y="26" width="16" height="18" rx="7" fill="#ff9657" />
       <path stroke={cream} fill="none" strokeWidth="2" d="m21 30 3 1m-3-1v7q-4 2-4-1h4" />
     </g>
   )
@@ -150,7 +152,11 @@ function Listener() {
 const neighbors = [Ballplayer, Runner, Gardener, Carpenter, Explorer, Listener]
 
 export function Neighbor({ index }: { index: number }) {
-  const Person = neighbors[Math.abs(Math.trunc(index)) % neighbors.length]
+  const id = Math.abs(Math.trunc(index)) % (neighbors.length + visitors.length)
+  if (id >= neighbors.length) return <svg className="season-neighbor" aria-hidden="true" viewBox="0 0 76 138">
+    <image href={visitors[id-neighbors.length]} width="76" height="138"/>
+  </svg>
+  const Person = neighbors[id]
   return (
     <svg
       className="season-neighbor"

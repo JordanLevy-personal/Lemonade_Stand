@@ -7,7 +7,7 @@ import { rivalInfo } from '../game/season/rivals'
 import type { Variant } from '../game/season/types'
 import { change, money, pct } from './ui'
 import { Welcome } from './Park'
-import { Neighbor } from './Neighbor'
+import { Seller } from './StaffedCart'
 
 function shuffle() {
   return 1 + Math.floor(Math.random() * 999999)
@@ -63,10 +63,10 @@ export function Setup({ book, resume, start }: {book: Book; resume: () => void; 
       <p>{variant === 'classic' ? 'All stands play without upgrades.' : 'Pick on days ' +
         new Intl.ListFormat('en').format(drawDays(days).map(String)) + '. Upgrades last the whole run.'}</p>
       <div className="line"><h2>Computer rivals</h2><span>{rivals.length ? 'Deselect all to play alone.' : 'Practice solo'}</span></div>
-      <div className="choices opponents">{strategies.map((style, i) =>
+      <div className="choices opponents">{strategies.map(style =>
         <button key={style} aria-pressed={rivals.includes(style)}
           onClick={() => update({ rivals: strategies.filter(s => s === style ? !rivals.includes(s) : rivals.includes(s)) })}>
-          <Neighbor index={[0, 2, 5][i]}/><span><b>{rivalInfo[style].name}</b>{rivalInfo[style].description}</span>
+          <Seller name={rivalInfo[style].name}/><span><b>{rivalInfo[style].name}</b>{rivalInfo[style].description}</span>
         </button>)}</div>
       <div className="line market-number">
         <label>Market # <input type="number" inputMode="numeric" min="1" max="4294967295" aria-label="Market number"

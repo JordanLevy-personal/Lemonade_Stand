@@ -26,6 +26,26 @@ func resource(_ name: String) -> Image {
 private let park = resource("park")
 private let carts = (0...3).map { resource("cart\($0)") }
 
+private let owners = ["You","Pip","Bea","Sol"]
+private let portraits = Dictionary(uniqueKeysWithValues:owners.map { ($0, resource("owner-"+$0)) })
+private let greetings = Dictionary(uniqueKeysWithValues:owners.map { ($0, resource("owner-"+$0+"-serve")) })
+
+func sellerPortrait(_ name: String) -> Image {
+    portraits[name] ?? portraits["You"]!
+}
+
+// Keep the pose attached to the original 445 × 514 cart coordinates. The
+// transparent window masks the seller behind the cups, awning and register.
+private func staffedCart(_ ctx: inout GraphicsContext, box: CGRect, seat: Int, name: String,
+                         time: Double, serving: Bool) {
+    let unit = box.height / 514
+    let lift = sin(time * 2.6 + Double(seat) * 2) * 2.2
+    let portrait = CGRect(x:box.minX + 162*unit,y:box.minY + (106+lift)*unit,
+                          width:180*unit,height:180*unit)
+    ctx.draw(serving ? (greetings[name] ?? sellerPortrait(name)) : sellerPortrait(name),in:portrait)
+    ctx.draw(carts[seat],in:box)
+}
+
 private func bubble(_ ctx: inout GraphicsContext, point: CGPoint, text: String, mood: String) {
     let happy = mood == "happy" || mood == "delight"
     let ink = happy ? Color.darkPine : Color(rgb:0x823228)
@@ -132,11 +152,11 @@ private func drawLake(_ ctx: inout GraphicsContext, size: CGSize, time: Double, 
     if weather == "raining" { drawRain(&ctx,size:size,time:time) }
 }
 
-private func cart(_ ctx: inout GraphicsContext, x: Double, ground: Double, height: Double, seat: Int, sign: String?) {
+private func cart(_ ctx: inout GraphicsContext, x: Double, ground: Double, height: Double, seat: Int, sign: String?, name: String = "You", time: Double = 0, serving: Bool = false) {
     let width = height*0.865
     let box = CGRect(x:x-width/2,y:ground-height,width:width,height:height)
     ctx.fill(Path(ellipseIn:CGRect(x:x-width*0.61,y:ground-height*0.054,width:width*1.22,height:height*0.08)),with:.color(.brown.opacity(0.26)))
-    ctx.draw(carts[seat],in:box)
+    staffedCart(&ctx,box:box,seat:seat,name:name,time:time,serving:serving)
     if let sign {
         let w = max(105,Double(sign.count)*8.8 + 28)
         let rect = CGRect(x:x-w/2,y:box.minY-34,width:w,height:30)
@@ -181,7 +201,8 @@ struct ParkView: View {
                 let depleted = live && (plan?.cups ?? 0) > 0 && street?.sold(at:t, seat:i) == plan?.cups
                 let sign = game.stands[i].name + "  " + (depleted ? "Sold out" : price)
                 let height = min((live ? 0.53 : 0.67)*h, 0.237*w, h * 0.88 - 38)
-                cart(&ctx,x:x,ground:h*(live ? 0.696 : 0.88),height:height,seat:i,sign:sign)
+                cart(&ctx,x:x,ground:h*(live ? 0.696 : 0.88),height:height,seat:i,sign:sign,
+                     name:game.stands[i].name,time:reduced ? 0 : t,serving:!reduced && street?.serving(at:t,seat:i) == true)
             }
         } else {
             cart(&ctx,x:w*0.694,ground:h*0.888,height:min(w*0.29,h*0.826),seat:0,sign:nil)
@@ -212,7 +233,7 @@ struct ParkView: View {
                 let dir = k % 2 == 0 ? 1.0 : -1.0
                 let travel = (t * 0.077 + [0,0.34,0.57,0.93][k]).truncatingRemainder(dividingBy:1.2)-0.1
                 let x = dir == 1 ? travel : 1-travel
-                let id = (game?.market.day ?? 0) + [0,4,6,1][k]
+                let id = (game?.market.day ?? 0) + [8,13,5,10][k]
                 people.append(Pedestrian(id:id,x:x,depth:0.89+0.024*Double(k),direction:dir,walking:1,mood:"happy",cup:k==1 ? "strawberry" : nil))
             }
             drawPeople(&ctx,size:size,people:people,height:min(129,h * (game == nil ? 0.362 : 0.435)),reduced:reduced)
@@ -434,10 +455,10 @@ private func drawShore(_ ctx: inout GraphicsContext, size: CGSize, edge: Double,
     drawBoat(&ctx,width:w,time:time,waterY:waterY)
 }
 
-private func phoneCart(_ ctx: inout GraphicsContext, x: Double, ground: Double, height: Double, seat: Int) {
+private func phoneCart(_ ctx: inout GraphicsContext, x: Double, ground: Double, height: Double, seat: Int, name: String = "You", time: Double = 0, serving: Bool = false) {
     let width = height * 0.865
     ctx.fill(Path(ellipseIn:CGRect(x:x-width*0.56,y:ground-height*0.054,width:width*1.12,height:height*0.08)),with:.color(.brown.opacity(0.26)))
-    ctx.draw(carts[seat],in:CGRect(x:x-width/2,y:ground-height,width:width,height:height))
+    staffedCart(&ctx,box:CGRect(x:x-width/2,y:ground-height,width:width,height:height),seat:seat,name:name,time:time,serving:serving)
 }
 
 private func phoneSign(_ ctx: inout GraphicsContext, stage: Stage, seat: Int, name: String, status: String, depleted: Bool) -> CGRect {
@@ -530,7 +551,7 @@ private extension ParkView {
             if let street { service(&ctx,stage,game,street,t) }
             else {
                 for i in game.stands.indices {
-                    phoneCart(&ctx,x:stage.x(i),ground:stage.front,height:stage.cartHeight,seat:i)
+                    phoneCart(&ctx,x:stage.x(i),ground:stage.front,height:stage.cartHeight,seat:i,name:game.stands[i].name,time:motion)
                 }
                 strollers(&ctx,size,t,height:min(110,stage.h*0.42))
                 if weather == "raining" { drawRain(&ctx,size:size,time:motion) }
@@ -543,7 +564,7 @@ private extension ParkView {
             drawShore(&ctx,size:size,edge:edge,time:motion,weather:weather,sunset:false,sunX:0.57)
             drawTree(&ctx,x:size.width*0.12,ground:edge+2,scale:size.height*0.0017)
             drawBoards(&ctx,width:size.width,from:edge,to:size.height)
-            phoneCart(&ctx,x:size.width-height*0.5-6,ground:ground,height:height,seat:0)
+            phoneCart(&ctx,x:size.width-height*0.5-6,ground:ground,height:height,seat:0,time:motion)
             strollers(&ctx,size,t,height:min(104,size.height*0.45))
         }
     }
@@ -590,7 +611,8 @@ private extension ParkView {
         }
         for rear in [true,false] {
             for i in game.stands.indices where stage.rear(i) == rear {
-                phoneCart(&ctx,x:stage.x(i),ground:stage.ground(i),height:stage.cartHeight,seat:i)
+                phoneCart(&ctx,x:stage.x(i),ground:stage.ground(i),height:stage.cartHeight,seat:i,
+                          name:game.stands[i].name,time:reduced ? 0 : t,serving:!reduced && street.serving(at:t,seat:i))
             }
             for item in figures.filter({ $0.rear == rear }).sorted(by:{ $0.figure.foot.y < $1.figure.foot.y }) {
                 item.figure.draw(&ctx,reduced:reduced)
@@ -622,7 +644,7 @@ private extension ParkView {
         for k in 0..<4 {
             let direction = k % 2 == 0 ? 1.0 : -1.0
             let travel = (t * 0.077 + [0,0.34,0.57,0.93][k]).truncatingRemainder(dividingBy:1.3) - 0.15
-            let person = Pedestrian(id:(game?.market.day ?? 0) + [0,4,6,1][k],x:direction == 1 ? travel : 1-travel,
+            let person = Pedestrian(id:(game?.market.day ?? 0) + [8,13,5,10][k],x:direction == 1 ? travel : 1-travel,
                 depth:0.9+0.022*Double(k),direction:direction,walking:1,mood:"happy",cup:k == 1 ? "strawberry" : nil)
             Figure(person:person,foot:CGPoint(x:person.x*size.width,y:person.depth*size.height),
                    scale:height/128*(0.94+0.04*Double(k))).draw(&ctx,reduced:reduced)

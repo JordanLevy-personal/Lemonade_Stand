@@ -1048,5 +1048,5 @@
   box-shadow: 0 4px #cd8723;
 }
 .week-link:hover { background: #ffe88a; }
-.week-link img { height: 55px; }
+.week-link .staffed-cart { width: 48px; height: 55px; flex-shrink: 0; }
 .week-link strong { display: block; font-size: 1.2rem; }

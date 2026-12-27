@@ -1,5 +1,7 @@
 import { build } from 'vite'
 import sharp from 'sharp'
+import { seller, owners } from '../src/season/cast.mjs'
+import { hat, looks } from '../src/season/wardrobe.mjs'
 import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises'
 
 // Both native targets bundle exactly the same rules, scenes and audio.
@@ -14,6 +16,19 @@ export async function buildAssets(res) {
   for(const [i,hue] of [0,298,105,178].entries()){
     await sharp('src/assets/stand.png').modulate({hue}).png().toFile(res+'/cart'+i+'.png')
   }
+  for (const [id, name] of owners.entries()) {
+    for (const serving of [false,true]) {
+      const suffix = serving ? '-serve' : ''
+      await sharp(Buffer.from(seller(id, serving))).png().toFile(res+'/owner-'+name+suffix+'.png')
+    }
+  }
+  const outfits = looks.slice(2).map(([skin,hair,top,bottom,trim,size,shorts],i) => ({
+    colors:[skin,hair,top,bottom,trim].map(color => parseInt(color,16)), size, shorts, kind:i+8,
+  }))
+  for (const {kind} of outfits) {
+    await sharp(Buffer.from(hat(kind))).png().toFile(res+'/hat'+kind+'.png')
+  }
+  await writeFile(res+'/wardrobe.json', JSON.stringify(outfits))
   for(const dir of ['Effects','Music']) {
     for(const f of await readdir('mac/'+dir)){
       if (/\.(wav|m4a)$/.test(f)) await copyFile('mac/'+dir+'/'+f,res+'/'+f)

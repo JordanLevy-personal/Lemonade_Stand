@@ -73,16 +73,31 @@ private let ink = dye(0x432d38)
 private let cream = dye(0xfff8e3)
 private let lemon = dye(0xffcf42)
 private let shade = ink.opacity(0.22)
+private struct WalkerArt: Decodable {
+    let kind: Int
+    let colors: [Int]
+    let size: Double
+    let shorts: Bool
+}
+private let newWalkers: [WalkerArt] = {
+    let url = Bundle.main.url(forResource:"wardrobe",withExtension:"json")!
+    return try! JSONDecoder().decode([WalkerArt].self,from:Data(contentsOf:url))
+}()
+private let headwear = Dictionary(uniqueKeysWithValues:newWalkers.map { ($0.kind, resource("hat\($0.kind)")) })
 private let wardrobe = [
-    Outfit(0xffb683, 0x7a3934, 0x1ab9ab, 0x406a9e, 0xff654b, 0.86, shorts: true),
+    Outfit(0xffb683, 0x7a3934, 0x1ab9ab, 0x406a9e, 0x5a7aea, 0.86, shorts: true),
     Outfit(0x9b5035, 0x30263d, 0xff7656, 0x554279, 0x51e0bc, 0.98, shorts: true),
-    Outfit(0xce825d, 0xf2ecdc, 0xffbc39, 0xa55899, 0x9c4e96, 0.93, shorts: true),
+    Outfit(0xce825d, 0x994626, 0x6cc7bd, 0xa55899, 0x9c4e96, 0.93, shorts: true),
     Outfit(0xde8656, 0x6d352e, 0xff9140, 0x4780a6, 0xe96a3c, 0.97),
     Outfit(0xc47147, 0x35263b, 0xf76689, 0x8d427a, 0xffc93d, 0.80, shorts: true),
-    Outfit(0xffc799, 0xb34b28, 0x91c73f, 0x385e88, 0xa37de3, 0.96),
+    Outfit(0xffc799, 0x342943, 0x4e75bc, 0x385e88, 0xff9657, 0.96),
     Outfit(0xf2a378, 0x532940, 0xe85d66, 0x267c88, 0xffcd51, 0.93),
     Outfit(0x824129, 0x302435, 0x739af5, 0x255c65, 0xff9b53, 0.98),
-]
+] + newWalkers.map { art in
+    let c = art.colors
+    return Outfit(c[0],c[1],c[2],c[3],c[4],art.size,shorts:art.shorts)
+}
+let walkerCount = wardrobe.count
 
 private extension CGPoint {
     func towards(_ other: CGPoint, _ part: Double) -> CGPoint {
@@ -184,9 +199,9 @@ private struct WalkerPen {
     }
 
     func shirt(_ look: Outfit, kind: Int) {
-        let skirt = kind == 2 || kind == 4
+        let skirt = kind == 2 || kind == 4 || kind == 10
         oval(0, -34, 16, 16, look.skin, 1.7)
-        if kind == 4 || kind == 7 {
+        if [4,7,9,12].contains(kind) {
             paint(Path(roundedRect: CGRect(x: -25, y: -30, width: 14, height: 32), cornerRadius: 6), look.trim)
             arc(-21, -14, -20, -13, -17, -14, cream, 3)
         }
@@ -202,6 +217,23 @@ private struct WalkerPen {
         if skirt {
             arc(-19, 10, 0, 15, 20, 10, cream, 3)
             arc(-13, -6, 0, -3, 14, -6, look.trim, 4)
+        } else if kind == 8 {
+            for y in [-21.0,-13,-5] { arc(-12,y,2,y+3,14,y,look.bottom,4) }
+            shape(look.trim,1) { p in
+                p.start(-7,-32); p.go(5,-26); p.go(12,-31); p.go(6,-20)
+            }
+        } else if kind == 13 || kind == 14 {
+            shape(cream) { p in
+                p.start(-10,-32); p.go(-4,-32); p.go(0,-22); p.go(14,-22)
+                p.go(17,2); p.curve(0,7,-12,3); p.go(-5,-21)
+            }
+            arc(0,-10,7,-5,13,-11,look.top,2)
+            oval(6,-16,5,5,kind == 13 ? look.top : lemon)
+        } else if kind == 11 {
+            shape(lemon,1.2) { p in
+                p.start(6,-26); p.go(-2,-13); p.go(5,-14); p.go(1,-3)
+                p.go(14,-18); p.go(7,-17); p.go(12,-26)
+            }
         } else if kind == 3 {
             shape(look.bottom) { p in
                 p.start(-16, -8); p.go(-4, -9); p.go(-5, -29); p.go(1, -29)
@@ -209,7 +241,7 @@ private struct WalkerPen {
             }
             oval(2, -16, 4, 4, lemon)
             arc(5, -7, 10, -3, 13, -8, cream, 1.7)
-        } else if kind == 5 {
+        } else if kind == 5 || kind == 15 {
             arc(4, -31, 6, -25, 6, -21, cream, 2.2)
             arc(8, -31, 12, -23, 12, -21, cream, 2.2)
             arc(-15, -3, -1, -1, 14, -3, shade, 3)
@@ -221,6 +253,12 @@ private struct WalkerPen {
 
     func face(_ look: Outfit, kind: Int, mood: String, sipping: Bool) {
         let smiles = mood == "delight" || mood == "happy"
+        if kind == 10 {
+            for i in 0..<4 {
+                oval(-19 - sin(Double(i))*6,Double(i)*8-6,15,16,look.hair,1.6)
+            }
+            oval(-19,20,11,6,look.trim,1.4)
+        }
         if kind == 1 || kind == 2 || kind == 4 {
             let bun = kind == 4 ? 0.0 : -13.0
             oval(-21, bun, 25, 26, look.hair, 1.9)
@@ -269,7 +307,7 @@ private struct WalkerPen {
             arc(9, 10, 12, 13, 16, 9, ink, 1.9)
         }
 
-        if kind == 2 || kind == 7 {
+        if [2,7,14].contains(kind) {
             arc(-12, 0, -4, -3, 2, -1, ink, 2.4)
             oval(10, -1, 17.5, 17.5, cream.opacity(0.12), 2.4)
             arc(4, -4, 5, -6, 7, -6, cream, 1.7)
@@ -287,7 +325,7 @@ private struct WalkerPen {
                 p.start(-23, -5); p.curve(-25, -28, -3, -29)
                 p.curve(13, -29, 17, -17)
             }
-            shape(lemon) { p in
+            shape(cream) { p in
                 p.start(-22, -8); p.curve(14, -24, 31, -15)
                 p.curve(35, -11, 18, -12); p.curve(0, -12, -21, -4)
             }
@@ -325,11 +363,15 @@ private struct WalkerPen {
             }
             arc(-16, -13, 1, -18, 15, -17, look.top, 4)
             at(0, -12, -0.12).oval(0, 0, 62, 8, lemon, 1.7)
-        default:
+        case 7:
             for (x, y) in [(-16.0, -12.0), (-13, -19), (-5, -22), (5, -22), (15, -19)] {
                 oval(x, y, 17, 16, look.hair)
             }
             arc(-13, -18, -9, -25, -3, -23, cream.opacity(0.18), 2.8)
+        default:
+            if let hat = headwear[kind] {
+                ctx.draw(hat,in:CGRect(x:-40,y:-42,width:80,height:64))
+            }
         }
     }
 

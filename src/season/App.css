@@ -121,10 +121,10 @@ body:has(.season)::before { display: none; }
   border-radius: 50%;
   z-index: -1;
 }
-.season .stall img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
-.season .stall:nth-child(2) img { filter: hue-rotate(298deg); }
-.season .stall:nth-child(3) img { filter: hue-rotate(103deg); }
-.season .stall:nth-child(4) img { filter: hue-rotate(163deg); }
+.season .stall .staffed-cart { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.season .stall:nth-child(2) .cart-wood { filter: hue-rotate(298deg); }
+.season .stall:nth-child(3) .cart-wood { filter: hue-rotate(103deg); }
+.season .stall:nth-child(4) .cart-wood { filter: hue-rotate(163deg); }
 .season .chalk {
   position: absolute;
   bottom: 0;
@@ -179,7 +179,7 @@ body:has(.season)::before { display: none; }
 @keyframes coin-up { to { transform: translateY(-25px); opacity: .15; } }
 @keyframes approach { from { transform: translate(-25%, -3%); } }
 .season .welcome { height: clamp(180px, 30cqw, 258px); }
-.season .welcome img { position: absolute; height: 91%; bottom: 4%; left: 52%; }
+.season .welcome .staffed-cart { position: absolute; aspect-ratio: 445 / 514; width: auto; height: 91%; bottom: 4%; left: 52%; }
 .season .welcome::after { left: 50%; bottom: 4%; width: 27%; }
 .season .welcome > .season-neighbor { left: 43%; height: 51%; }
 .season .welcome > .season-neighbor:nth-last-child(2) { left: 78%; height: 56%; scale: -1 1; }
@@ -239,7 +239,7 @@ body:has(.season)::before { display: none; }
 .season .segments [aria-pressed="true"]:hover:not(:disabled) { background-color: #146c58; }
 .season .recall { margin-bottom: 14px; }
 .season .opponents button { display: flex; align-items: center; gap: 9px; }
-.season .opponents svg { flex: 0 0 35px; width: 35px; }
+.season .opponents svg { flex: 0 0 48px; width: 48px; }
 .season .market-number { justify-content: start; margin-top: 17px; }
 .season .market-number input { width: 110px; background: #f2ebcf; }
 .season .market-number span { font-size: .9em; margin-left: 5px; }
@@ -347,7 +347,7 @@ body:has(.season)::before { display: none; }
   .season .park:has(.stalls-2) > .season-neighbor { height: 41%; left: 2%; }
   .season .park:has(.stalls-2) > .season-neighbor:last-child { left: auto; right: 2%; }
   .season .welcome > .season-neighbor:nth-last-child(2) { display: none; }
-  .season .welcome img { height: 82%; bottom: 5%; left: 50%; }
+  .season .welcome .staffed-cart { height: 82%; bottom: 5%; left: 50%; }
   .season .welcome > .season-neighbor { height: 42%; left: 40%; }
   .season .welcome > .season-neighbor:last-child { left: auto; right: 2%; }
   .season .wordmark { left: 4%; top: 14%; }
@@ -391,7 +391,7 @@ body:has(.season)::before { display: none; }
   .season .tools details { font-size: .96em; }
   .season .setup .opponents { grid-template-columns: auto; }
   .season .setup .opponents button { padding: 5px 10px; flex-direction: row; }
-  .season .setup .opponents svg { flex: 0 0 26px; width: 26px; }
+  .season .setup .opponents svg { flex: 0 0 36px; width: 36px; }
   .season .opponents b { margin-bottom: 1px; }
   .season .setup .opponents [aria-pressed="true"] b::after { content: ' ✓'; }
   .season .setup .line:has(.segments) { flex-direction: column; align-items: start; }
@@ -402,7 +402,7 @@ body:has(.season)::before { display: none; }
   .season .wordmark h1 { font-size: 11cqw; }
   .season .wordmark span { padding: 3px 9px; }
   .season .welcome { height: max(148px, 43cqw); }
-  .season .welcome img { height: 76%; }
+  .season .welcome .staffed-cart { height: 76%; }
   .season .welcome > .season-neighbor { left: 40%; height: 39%; }
   .season .welcome > .season-neighbor:last-child { left: auto; right: 2%; }
 }
@@ -422,6 +422,8 @@ body:has(.season)::before { display: none; }
 .season .flavor-tip { font-size: .93em; margin-top: 10px; }
 .season .flavor-tip + .split { margin-top: 6px; }
 
+.season .recovery { font-size: .94em; flex-wrap: wrap; }
+.season .recovery b { white-space: nowrap; }
 .season .prices > div {
   background: var(--mint);
   padding: 8px;

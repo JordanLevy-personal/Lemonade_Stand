@@ -101,6 +101,8 @@ struct Counter: View {
                         HStack {
                             Text("Cost " + dollars(g.bill.unitCost))
                             Spacer()
+                            Text(g.board.breakEven.map { "Recover at \($0) sales" } ?? "Free cups")
+                            Spacer()
                             Text(g.plan.cups > 0 ? delta(g.plan.price - g.bill.unitCost) + " per cup" : "Closed")
                                 .foregroundStyle(g.plan.price < g.bill.unitCost ? Color.berry : Color.pine)
                         }.font(face(14,.heavy))
