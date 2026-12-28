@@ -14,12 +14,13 @@ struct SoundControls: View {
     var body: some View {
         HStack(spacing:15) {
             Button {
-                desk.choose(desk.track == .cuecraft ? .sound : .cuecraft)
+                let songs = Track.allCases
+                desk.choose(songs[((songs.firstIndex(of:desk.track) ?? 0)+1) % songs.count])
             } label: {
                 HStack(spacing:8) {
                     Image(systemName: "music.note")
                     Text(desk.track.rawValue).font(face(14,.heavy))
-                    Text(desk.track.source).foregroundStyle(Color.mintWash.opacity(0.83))
+                    Text(desk.favorite == nil ? "Auto" : "Pinned").foregroundStyle(Color.mintWash.opacity(0.83))
                     Image(systemName:"forward.end.fill")
                 }
             }.help("Switch soundtracks").accessibilityLabel("Switch soundtrack")
@@ -31,12 +32,15 @@ struct SoundControls: View {
             }.help("Sound settings").popover(isPresented:$settings,arrowEdge:.bottom) {
                 VStack(alignment:.leading,spacing:16) {
                     Text("Soundtrack").font(face(20,.heavy))
+                    Button { desk.choose(nil) } label: {
+                        Label("Automatic · weather & events",systemImage:desk.favorite == nil ? "checkmark.circle.fill" : "circle")
+                    }.buttonStyle(.plain)
                     ForEach(Track.allCases,id:\.self) { track in
                         Button {
                             desk.choose(track)
                         } label: {
                             HStack {
-                                Image(systemName: track == desk.track ? "checkmark.circle.fill" : "circle")
+                                Image(systemName: track == desk.favorite ? "pin.fill" : "circle")
                                 Text(track.rawValue).font(face(16))
                                 Spacer()
                                 Text(track.source).font(face(13,.medium))
@@ -217,7 +221,7 @@ struct Forecast: View {
             Text("\(game.weathertype)  ·  \(game.market.visitors) visitors")
             Text(game.market.headline).font(face(16,.heavy))
             Spacer()
-            Text("Rep \(Int(game.stands[0].reputation)) / 100")
+            Text(game.board.reputation).font(face(14,.bold)).lineLimit(1).minimumScaleFactor(0.8)
             Text(dollars(game.stands[0].cash)).font(face(20,.heavy)).foregroundStyle(Color.lemon)
         }.foregroundStyle(.white).padding(.horizontal,25).frame(height:42)
     }

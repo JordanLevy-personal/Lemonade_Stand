@@ -12,7 +12,8 @@ import {
 import { nextFloat } from '../rng'
 import type { Inventory, Recipe, Weather } from '../types'
 import { flavors } from './types'
-import type { DayResult, Flavor, Market, Perk, Plan, Quote, Resolution, Stand, Visit } from './types'
+import { storeOvernight } from './storage'
+import type { Batch, DayResult, Flavor, Forecast, Market, Perk, Plan, Quote, Resolution, Stand, Visit } from './types'
 
 export const flavorInfo: Record<Flavor, { name: string; cost: number }> = {
   classic: { name: 'Classic', cost: 0 },
@@ -24,7 +25,7 @@ export const perkInfo: Record<Perk, { name: string; description: string }> = {
   press: { name: 'Citrus press', description: 'Use 2.5+ lemons per cup for 15% off lemons bought for this batch.' },
   freezer: { name: 'Ice house', description: 'Use 3+ ice per cup for 40% off ice bought for this batch.' },
   local: { name: 'Local favorite', description: 'Customers will pay up to 12¢ more for Classic.' },
-  special: { name: 'House special', description: 'Repeat your last flavor and customers will pay up to 18¢ more.' },
+  special: { name: 'House special', description: 'Repeat your lead flavor to avoid fatigue and earn up to 18¢ more.' },
   tour: { name: 'Fresh picks', description: 'Switch flavors to get half-price strawberry or mint.' },
   value: { name: 'Happy hour', description: 'Charge $1.85 or less for 20% off sugar bought for this batch.' },
   reserve: { name: 'Small batch', description: 'At $2.40 or more, close taste matches lift budgets by up to 24¢.' },
@@ -50,13 +51,33 @@ function units(n: number) {
 
 // Weather, foot traffic, individual tastes and offer selection use independent streams.
 // Changing a price, closing or rerouting a queue cannot move tomorrow's market.
-function randomStream(seed: number, day: number, salt: number) {
+export function randomStream(seed: number, day: number, salt: number) {
   let rng = { seed: seed ^ Math.imul(day, 0x9e3779b1) ^ salt }
   return () => {
     const [draw, next] = nextFloat(rng)
     rng = next
     return draw
   }
+}
+
+// The original calendar is uniform. A symmetric noisy signal preserves it:
+// with probability p we show the actual weather, otherwise each other
+// weather is equally likely. Conditional on the signal, its accuracy is p.
+export function forecast(seed: number, day: number, stands: number): Forecast {
+  const actual = marketFor(seed, day + 1, stands).weather
+  const draw = randomStream(seed, day, 0x6b4192d3)
+  const chance = [55, 70, 85][Math.floor(draw() * 3)]
+  const likely = draw() * 100 < chance ? actual :
+    weatherTypes.filter(w => w !== actual)[Math.floor(draw() * 3)]
+  const other = (100 - chance) / 3
+  const odds = { sunny: other, hot: other, cloudy: other, raining: other, [likely]: chance }
+  return { likely, odds, visitors: customerCountForWeather(likely, stands) }
+}
+
+export function fatigue(stand: Stand, flavor: Flavor) {
+  const streak = stand.streaks?.[flavor] ?? 0
+  if (stand.perks.includes('special') && stand.lastFlavor === flavor) return 0
+  return money(Math.min(3, Math.max(0, streak - 1)) * 0.15)
 }
 
 export function marketFor(seed: number, day: number, stands: number): Market {
@@ -106,10 +127,29 @@ export function ratePercent(active: Perk[], key: keyof Inventory) {
   return 100
 }
 
+export function splitBatch(plan: Plan, cups: number): Plan {
+  const second = plan.second && cups >= 2 ? { ...plan.second, cups: Math.min(plan.second.cups, cups - 1) } : undefined
+  return { ...plan, cups, second }
+}
+
+export function validSplit(plan: Plan) {
+  const b = plan.second
+  return b === undefined || (plan.edition === 3 && b && flavors.includes(b.flavor) && b.flavor !== plan.flavor &&
+    Number.isSafeInteger(b.cups) && b.cups > 0 && b.cups < plan.cups)
+}
+
+function batchFor(stand: Stand, plan: Plan, flavor: Flavor, cups: number): Batch {
+  const active = activePerks(stand, { ...plan, flavor })
+  const supplement = flavorInfo[flavor].cost * (active.includes('tour') ? 0.5 : 1)
+  return { flavor, cups, active, unitCost: supplement, flavorCost: money(supplement * cups),
+    fatigue: plan.edition === 3 ? fatigue(stand, flavor) : 0 }
+}
+
 export function quote(stand: Stand, market: Market, plan: Plan): Quote {
   const { cups, recipe, price, extra = emptyInventory() } = plan
   const purchases = emptyInventory()
   const empty = { purchases, spend: 0, available: 0, unitCost: 0, flavorCost: 0, active: [] }
+  if (!validSplit(plan) || (plan.second && !stand.pitcher)) return { ...empty, affordable: false }
   if (cups === 0) return { ...empty, affordable: true }
   const normalized = sanitizeRecipe(recipe)
   if (!Number.isSafeInteger(cups) || cups < 0 || !Number.isSafeInteger(Math.round(price * 100)) ||
@@ -119,13 +159,14 @@ export function quote(stand: Stand, market: Market, plan: Plan): Quote {
     return { ...empty, affordable: false }
   }
 
-  const active = activePerks(stand, plan)
-  const supplement = flavorInfo[plan.flavor].cost * (active.includes('tour') ? 0.5 : 1)
+  const batches = [batchFor(stand, plan, plan.flavor, cups - (plan.second?.cups ?? 0))]
+  if (plan.second) batches.push(batchFor(stand, plan, plan.second.flavor, plan.second.cups))
+  const active = batches.length === 1 ? batches[0].active : stand.perks.filter(p => batches.some(b => b.active.includes(p)))
   const stock = emptyInventory()
-  const flavorCost = money(supplement * cups)
+  const flavorCost = money(batches.reduce((total, b) => total + b.flavorCost, 0))
   // Cents × tenths of a unit × integer percentage. Round the whole bill once.
   let spend = Math.round(flavorCost * 100) * 1000
-  let unitCost = Math.round(supplement * 100) * 1000
+  let baseCost = 0
 
   for (const key of ingredients) {
     const cents = Math.round(market.prices[key] * 100)
@@ -135,13 +176,16 @@ export function quote(stand: Stand, market: Market, plan: Plan): Quote {
     stock[key] = units(stand.inventory[key] + purchases[key])
     // Only the shortfall for the chosen batch earns a discount. Extra stock costs full price.
     spend += Math.round(needed * 10) * rate + Math.round(extra[key] * 10) * cents * 100
-    unitCost += Math.round(recipe[key] * 10) * rate
+    baseCost += Math.round(recipe[key] * 10) * rate
   }
 
   spend = Math.round(spend / 1000) / 100
+  for (const b of batches) b.unitCost = Math.round((baseCost + Math.round(b.unitCost * 100) * 1000) / 1000) / 100
+  const unitCost = Math.round((baseCost + Math.round(flavorCost * 100) * 1000 / cups) / 1000) / 100
   const available = Math.min(cups, calculateSellableCups(stock, recipe))
   return {
-    purchases, spend, available, active, flavorCost, unitCost: Math.round(unitCost / 1000) / 100,
+    purchases, spend, available, active, flavorCost, unitCost,
+    ...(plan.edition === 3 ? { batches } : {}),
     affordable: available === cups && spend <= stand.cash,
   }
 }
@@ -150,7 +194,7 @@ export function quote(stand: Stand, market: Market, plan: Plan): Quote {
 // is never counted as a saving or treated as a guaranteed extra sale.
 export function supplySavings(stand: Stand, market: Market, plan: Plan, bill: Quote) {
   if (!bill.active.length) return 0
-  return money(quote({ ...stand, perks: [] }, market, plan).spend - bill.spend)
+  return money(quote({ ...stand, pitcher: stand.pitcher || plan.equipment === 'pitcher', perks: [] }, market, plan).spend - bill.spend)
 }
 
 export function neighborhood(seed: number) {
@@ -159,7 +203,7 @@ export function neighborhood(seed: number) {
   return { lemons: shift(), sugar: shift(), ice: 0 }
 }
 
-function visitorsFor(seed: number, market: Market, stands: number, current: boolean): Visit[] {
+function visitorsFor(seed: number, market: Market, stands: number, current: boolean, count = market.visitors): Visit[] {
   const { day, weather, demand, visitors } = market
   const profile = balance.weatherProfiles[weather]
   const bias = current ? neighborhood(seed) : emptyInventory()
@@ -167,7 +211,7 @@ function visitorsFor(seed: number, market: Market, stands: number, current: bool
   const size = Math.max(visitors, ...weatherTypes.map(w => customerCountForWeather(w, stands)))
   const pool = Array.from({ length: size }, (_, i) => i)
   const visits: Visit[] = []
-  for (let i = 0; i < visitors; i++) {
+  for (let i = 0; i < count; i++) {
     const index = Math.floor(draw() * pool.length)
     const id = pool[index]
     pool[index] = pool[pool.length - 1]
@@ -189,6 +233,10 @@ function visitorsFor(seed: number, market: Market, stands: number, current: bool
   return visits
 }
 
+export function tastePanel(seed: number, market: Market, stands: number) {
+  return visitorsFor(seed, market, stands, true, Math.min(8, market.visitors)).map(v => v.taste)
+}
+
 function tasteError(recipe: Recipe, taste: Recipe) {
   return units(ingredients.reduce((sum, key) => sum + Math.abs(recipe[key] - taste[key]), 0)) / 3
 }
@@ -206,23 +254,27 @@ function matchedPairs(active: Perk[], applied: Perk[]) {
   return pairs.filter(({a,b}) => qualifies(a) && qualifies(b))
 }
 
-function offer(result: DayResult, visitor: Visit, seat: number, roll: number, current: boolean, suppressDemand: boolean) {
+function offer(result: DayResult, visitor: Visit, seat: number, roll: number, current: boolean, suppressDemand: boolean, batch?: Batch) {
   const { plan, stand, quote: bill } = result
   const error = tasteError(plan.recipe, visitor.taste)
-  const match = plan.flavor === visitor.preferred
+  const flavor = batch?.flavor ?? plan.flavor
+  const active = batch?.active ?? bill.active
+  const match = flavor === visitor.preferred
   const returning = !!stand.regulars[visitor.id]
   const boosts: Partial<Record<Perk, number>> = {
     local: 0.12, special: 0.18,
     reserve: error <= 0.5 ? 0.24 : 0, loyalty: returning ? 0.30 : 0,
   }
-  const applied = suppressDemand ? [] : bill.active.filter(perk => boosts[perk])
+  const applied = suppressDemand ? [] : active.filter(perk => boosts[perk])
   const increase = applied.reduce((sum, perk) => sum + (boosts[perk] ?? 0), 0)
   // A good match can earn a small premium. Even a regular won't pay full price for flavored water.
   const quality = Math.max(0.04, Math.min(1.06, 1.14 - (current ? 0.44 : 0.32) * error ** 1.5))
   const base = _effectiveWtp(visitor.budget, stand.reputation)
-  const matches = current && !suppressDemand ? matchedPairs(bill.active, applied) : []
+  const matches = current && !suppressDemand ? matchedPairs(active, applied) : []
   const combo = matches.length * 0.12
-  const limit = money((base + (match ? premium[plan.flavor] : 0)) * quality + (increase + combo) * Math.min(1, quality))
+  const penalty = suppressDemand && batch ? fatigue({ ...stand, perks: [] }, flavor) : batch?.fatigue ?? 0
+  const limit = money((base + (match ? premium[flavor] : 0)) * quality + (increase + combo) * Math.min(1, quality) - penalty)
+  if (limit <= 0) return null
   if (plan.price > limit) return null
 
   const fit = Math.max(0, 1 - error / 5)
@@ -230,7 +282,8 @@ function offer(result: DayResult, visitor: Visit, seat: number, roll: number, cu
   // A weighted random ranking lets a customer try the next stand after a stockout.
   const rank = -Math.log(1 - roll) / Math.exp(appeal)
   const satisfaction = calculateSatisfactionScore(fit, plan.price, limit)
-  return { seat, rank, satisfaction, returning, applied, matches }
+  return { seat, rank, satisfaction, returning, applied, matches, flavor,
+    inStock: batch ? (result.sales?.[flavor] ?? 0) < batch.cups : result.sold < bill.available }
 }
 
 function prepare(stand: Stand, market: Market, plan: Plan): DayResult {
@@ -245,10 +298,12 @@ function prepare(stand: Stand, market: Market, plan: Plan): DayResult {
     const needed = units(bill.purchases[key] - (plan.extra?.[key] ?? 0))
     if (bill.active.includes(perk) && needed > 0) effects[perk] = Math.ceil(Math.round(needed * 10) / Math.round(plan.recipe[key] * 10))
   }
-  if (bill.active.includes('tour')) effects.tour = plan.cups
+  if (bill.active.includes('tour')) effects.tour = bill.batches ?
+    bill.batches.filter(b => b.active.includes('tour')).reduce((n,b) => n + b.cups, 0) : plan.cups
   return {
     plan, quote: bill, sold: 0, revenue: 0, satisfaction: 0, returning: 0,
     soldOut: 0, tooPricey: 0, lostToRival: 0, effects,
+    ...(plan.edition === 3 ? { sales: {} } : {}),
     stand: { ...stand, inventory, regulars: { ...stand.regulars } },
   }
 }
@@ -258,7 +313,14 @@ function serve(visitor: Visit, results: DayResult[], draw: () => number, current
     // Always draw once per seat, including closed or unaffordable offers.
     const roll = draw()
     if (!result.plan.cups) return null
-    const option = offer(result, visitor, seat, roll, current, baseline && seat === 0)
+    // A stand gets one draw. Choose the best affordable in-stock drink at
+    // that stand. If all acceptable drinks are gone, keep its stockout rank.
+    const [lead, second] = result.quote.batches ?? []
+    let option = offer(result, visitor, seat, roll, current, baseline && seat === 0, lead)
+    if (second) {
+      const other = offer(result, visitor, seat, roll, current, baseline && seat === 0, second)
+      if (other && (!option || (option.inStock === other.inStock ? other.rank < option.rank : other.inStock))) option = other
+    }
     if (!option) result.tooPricey++
     return option
   }).filter(option => option !== null).sort((a, b) => a.rank - b.rank)
@@ -267,11 +329,15 @@ function serve(visitor: Visit, results: DayResult[], draw: () => number, current
     const result = results[option.seat]
     if (visitor.winner !== null) {
       result.lostToRival++
-    } else if (result.sold >= result.quote.available) {
+    } else if (!option.inStock) {
       result.soldOut++
       visitor.outOfStock.push(option.seat)
     } else {
       visitor.winner = option.seat
+      if (result.sales) {
+        visitor.served = option.flavor
+        result.sales[option.flavor] = (result.sales[option.flavor] ?? 0) + 1
+      }
       visitor.satisfaction = option.satisfaction
       result.sold++
       result.satisfaction += option.satisfaction
@@ -289,34 +355,51 @@ function serve(visitor: Visit, results: DayResult[], draw: () => number, current
 }
 
 // Both the receipt and the live street use the same rounding and daily decay.
-export function closingReputation(opening: number, satisfaction: number, sold: number) {
+export function closingReputation(opening: number, satisfaction: number, sold: number, edition?: Plan['edition']) {
+  if (edition === 3) {
+    // Ratings have diminishing returns as the sample grows. A busy street
+    // cannot send a stand straight to 100, and one sip has little weight.
+    const change = sold ? Math.round(30 * (satisfaction - 0.75) * sold / (sold + 5) - 0.05 * (opening - 50)) : -1
+    return Math.max(balance.reputationMin, Math.min(balance.reputationMax, opening + change))
+  }
   const delta = _calculateReputationDelta(satisfaction, sold)
   const reputation = _applyReputationDecay(opening + delta)
   return Math.max(balance.reputationMin, Math.min(balance.reputationMax, reputation))
 }
 
-function close(result: DayResult) {
+function close(result: DayResult, nextWeather?: Weather) {
   const { stand, sold, plan, quote: bill } = result
-  if (!plan.cups) return
+  if (plan.edition === 3) {
+    const previous = stand.streaks
+    stand.streaks = {}
+    for (const batch of bill.batches ?? []) stand.streaks[batch.flavor] = (previous?.[batch.flavor] ?? 0) + 1
+    if (!plan.cups) delete stand.lastFlavor
+  }
   result.revenue = money(sold * plan.price)
   result.satisfaction = sold ? Number((result.satisfaction / sold).toFixed(4)) : 0
   stand.cash = money(stand.cash + result.revenue - bill.spend)
-  stand.lastFlavor = plan.flavor
+  if (plan.cups) stand.lastFlavor = plan.flavor
   for (const key of ingredients) {
     stand.inventory[key] = units(stand.inventory[key] - sold * plan.recipe[key])
   }
-  stand.reputation = closingReputation(stand.reputation, result.satisfaction, sold)
+  if (plan.edition === 3 && nextWeather) {
+    const { kept, ...overnight } = storeOvernight(stand.inventory, !!plan.chill, nextWeather)
+    result.overnight = overnight
+    stand.inventory = kept
+  }
+  if (plan.cups) stand.reputation = closingReputation(stand.reputation, result.satisfaction, sold, plan.edition)
 }
 
-export function resolveDay(seed: number, market: Market, stands: Stand[], plans: Plan[], mode: 'normal' | 'withoutPlayerBoosts' = 'normal'): Resolution {
+export function resolveDay(seed: number, market: Market, stands: Stand[], plans: Plan[], mode: 'normal' | 'withoutPlayerBoosts' = 'normal', lastDay = false): Resolution {
   if (stands.length !== plans.length || !stands.length || stands.length > 4) {
     throw new Error('Each stand needs one plan for a one to four stand market.')
   }
   const results = stands.map((stand, i) => prepare(stand, market, plans[i]))
-  const current = plans[0].edition === 2
+  const current = plans[0].edition !== undefined
   const visits = visitorsFor(seed, market, stands.length, current)
   const draw = randomStream(seed, market.day, 4)
   for (const visitor of visits) serve(visitor, results, draw, current, mode === 'withoutPlayerBoosts')
-  for (const result of results) close(result)
+  const nextWeather = !lastDay && plans[0].edition === 3 ? marketFor(seed, market.day + 1, stands.length).weather : undefined
+  for (const result of results) close(result, nextWeather)
   return { results, visits }
 }

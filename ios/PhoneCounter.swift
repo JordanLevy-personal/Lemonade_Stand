@@ -68,6 +68,22 @@ struct PhoneCounter: View {
     private var market: some View {
         VStack(spacing:wide ? 10 : 12) {
             forecast
+            if g.plan.edition == 3 {
+                VStack(alignment:.leading,spacing:5) {
+                    if let tomorrow = g.market.tomorrow {
+                        MarketOutlook(report:tomorrow,loss:g.board.spoilage)
+                    } else if g.stands.count > 1 {
+                        Text("Last day. Rivals may try a small premium batch or a volume sale.")
+                    }
+                    if !g.board.news.isEmpty {
+                        Label(g.board.news,systemImage:"megaphone.fill").fixedSize(horizontal:false,vertical:true)
+                    }
+                    if !g.board.intel.isEmpty {
+                        Label(g.board.intel,systemImage:"binoculars.fill").fixedSize(horizontal:false,vertical:true)
+                    }
+                }.foregroundStyle(.white).font(face(14,.bold)).frame(maxWidth:.infinity,alignment:.leading)
+                    .padding(.horizontal,wide ? 16 : 24)
+            }
             if choosing {
                 offers.id("upgrade")
             }
@@ -94,20 +110,18 @@ struct PhoneCounter: View {
                 Spacer()
                 Text(dollars(g.stands[0].cash)).font(face(24,.heavy)).accessibilityLabel("Cash " + dollars(g.stands[0].cash))
             }.foregroundStyle(Color.lemon)
-            HStack(alignment:.firstTextBaseline) {
-                Text(g.market.headline).font(face(17,.heavy))
-                Spacer()
-                Text("Reputation \(Int(g.stands[0].reputation))")
-            }
+            Text(g.board.reputation).font(face(14,.heavy)).foregroundStyle(Color.mintWash)
+            Text(g.market.headline).font(face(17,.heavy))
             HStack {
-                Text("\(g.weathertype) · \(g.market.visitors) visitors")
+                Label("\(g.weathertype) · \(g.market.visitors) visitors",systemImage:weatherSymbol(g.market.weather))
+                    .symbolRenderingMode(.multicolor)
                 Spacer()
                 if g.config.variant != "classic" || g.stands.count > 1 {
                     Button(g.config.variant == "classic" ? "Scout" : "Gear & scouting") { investments = true }
                         .buttonStyle(Press(compact:true))
                 }
             }
-            if !g.board.intel.isEmpty { Text(g.board.intel).lineLimit(2) }
+            if g.plan.edition != 3 && !g.board.intel.isEmpty { Text(g.board.intel).lineLimit(3) }
             if let item = g.board.gear.first(where: { $0.key == g.plan.equipment }) {
                 Text(item.name + " · " + dollars(item.price) + " in order")
             }
@@ -208,7 +222,7 @@ struct PhoneCounter: View {
     private var flavors: some View {
         VStack(alignment:.leading,spacing:wide ? 6 : 10) {
             HStack {
-                Text("Today’s lemonade").font(face(20,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
+                Text(g.plan.second == nil ? "Today’s lemonade" : "Lead pitcher").font(face(20,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
                 if wide && !choosing && !g.offers.isEmpty {
                     Spacer(minLength:0)
                     changePick.fixedSize()
@@ -219,29 +233,40 @@ struct PhoneCounter: View {
                     let chosen = f == g.plan.flavor
                     let cost = g.costs[f] ?? 0
                     Button {
-                        store.edit { $0.flavor = f }
+                        store.edit { $0.lead(with:f) }
                         store.audio.effect("select")
                     } label: {
                         VStack(alignment:.leading,spacing:wide ? 2 : 4) {
                             HStack {
-                                Image(systemName:"takeoutbag.and.cup.and.straw.fill").font(face(20))
-                                    .foregroundStyle(f == "strawberry" ? Color.berry : f == "mint" ? Color.pine : Color(rgb:0xe99b06))
+                                pitcherArt(f).resizable().scaledToFit().frame(height:30)
                                 Spacer(minLength:0)
                                 if chosen { Image(systemName:"checkmark.circle.fill") }
                             }
                             Text(f.capitalized).font(face(wide ? 15 : 16,.heavy)).minimumScaleFactor(wide ? 0.65 : 0.75)
                             Text("\(g.market.demand[f] ?? 0)% fans")
                             Text(f == "classic" ? "Base" : "+" + dollars(cost))
+                            if let wear = g.board.wear[f], wear > 0 {
+                                Text("Fatigue −\(wear)¢").font(face(13,.heavy)).foregroundStyle(Color.berry)
+                            }
                         }.font(face(14,.semibold)).lineLimit(1).minimumScaleFactor(0.75)
                     }
                     .buttonStyle(Choice(selected:chosen))
                     .accessibilityLabel("\(f.capitalized), \(g.market.demand[f] ?? 0) percent fans, " + (f == "classic" ? "base cost" : dollars(cost) + " extra per cup"))
+                    .accessibilityValue(g.board.wear[f,default:0] > 0 ? "Fatigue, minus \(g.board.wear[f,default:0]) cents" : "")
                     .accessibilityAddTraits(chosen ? [.isButton,.isSelected] : .isButton)
                 }
             }.fixedSize(horizontal:false,vertical:true)
-            Text(wide ? "Fans pay more. Flavoring lasts one day." : "Fans pay more for their favorite. Flavoring expires at close.")
-                .font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+            Text(flavorTip).font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+            if g.board.pitcher { SplitPitcher(store:store,g:g) }
         }.phonePaper(wide:wide)
+    }
+
+    private var flavorTip: String {
+        if g.plan.edition == 3 && g.market.day > 1 {
+            return g.bill.active.contains("special") ? "House special protects yesterday’s lead flavor." :
+                "After two days of the same drink, budgets fall. Rest it for a day to reset."
+        }
+        return "Fans pay more for their favorite. Flavoring expires at close."
     }
 
     private var mix: some View {
@@ -258,12 +283,12 @@ struct PhoneCounter: View {
                 }
             }
             Text(g.hint).fixedSize(horizontal:false,vertical:true)
-            if let last = g.board.recipes.first {
-                Text(g.board.taste).font(face(14,.heavy))
+            if !g.board.taste.isEmpty || !g.board.recipes.isEmpty {
                 Text("Lemons / sugar / ice · " + g.weathertype.lowercased() + " days")
-                Text(last.label).font(face(14,.medium))
+                if !g.board.taste.isEmpty { Text(g.board.taste).font(face(14,.heavy)) }
+                if let last = g.board.recipes.first { Text(last.label).font(face(14,.medium)) }
             } else {
-                Text("After today, compare your mix with local tastes in this weather.").font(face(14,.medium))
+                Text("After today, reuse a mix that worked in this weather.").font(face(14,.medium))
             }
             ForEach(mixParts.indices,id:\.self) { i in
                 let part = mixParts[i]
@@ -319,12 +344,18 @@ struct PhoneCounter: View {
             Text("Stock for \(g.board.coverage) cups · \(g.stands.count) stand\(g.stands.count == 1 ? "" : "s") sharing \(g.market.visitors) visitors")
                 .font(face(14,.semibold))
             adjuster("Cups to stock",String(g.plan.cups),steps:[("−10",-10),("−1",-1),("+1",1),("+10",10)],unit:"cups",empty:g.plan.cups == 0) { n in
-                store.edit { $0.cups = max(0,$0.cups + n) }
+                store.edit { $0.resize(to:max(0,$0.cups + n)) }
             }
             adjuster("Price per cup",dollars(g.plan.price),steps:[("−25¢",-25),("−5¢",-5),("+5¢",5),("+25¢",25)],unit:"cents",empty:g.plan.price <= 0) { n in
                 store.edit { $0.price = max(0,($0.price * 100 + Double(n)).rounded() / 100) }
             }
             if !wide { Text(unitCost).font(face(14,.semibold)) }
+            if g.plan.edition == 3 {
+                DisclosureGroup(g.board.reputation) {
+                    Text("At 50 reputation, aim above 75% satisfaction to grow. More ratings carry more weight. Higher scores take better ratings to keep.")
+                        .font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+                }.font(face(14,.heavy))
+            }
             HStack(alignment:.firstTextBaseline,spacing:6) {
                 if let n = g.board.breakEven {
                     Text(n == 0 ? "No spend to recover" : "Recover spend at \(n) \(n == 1 ? "sale" : "sales")")
@@ -334,11 +365,21 @@ struct PhoneCounter: View {
                 Text(margin).foregroundStyle(earningsColor(g.plan.price - g.bill.unitCost))
                     .accessibilityLabel("Margin " + margin)
             }.font(face(15,.heavy)).lineLimit(1).minimumScaleFactor(0.76)
+            if let batches = g.bill.batches, batches.count > 1 {
+                ForEach(batches,id:\.flavor) { b in
+                    LabeledContent("\(b.cups) \(b.flavor)",value:delta(g.plan.price - b.unitCost) + " per cup")
+                        .font(face(14,.bold)).foregroundStyle(earningsColor(g.plan.price - b.unitCost))
+                }
+            }
+            if !g.board.risk.isEmpty { Text(g.board.risk).font(face(14,.medium)) }
+            ColdStorage(store:store,g:g)
         }.phonePaper(wide:wide)
     }
 
     private var unitCost: String { "Costs " + dollars(g.bill.unitCost) + " a cup" }
-    private var margin: String { g.plan.cups > 0 ? delta(g.plan.price - g.bill.unitCost) + " per cup" : "Closed" }
+    private var margin: String {
+        g.plan.cups > 0 ? delta(g.plan.price - g.bill.unitCost) + (g.plan.second == nil ? " per cup" : " avg / cup") : "Closed"
+    }
 
     @ViewBuilder private func adjuster(_ label: String, _ value: String, steps: [(String,Int)], unit: String, empty: Bool, _ commit: @escaping (Int) -> Void) -> some View {
         let buttons = HStack(spacing:wide ? 5 : 8) {
@@ -347,7 +388,8 @@ struct PhoneCounter: View {
                     Text(step.0).font(face(wide ? 14 : 16,.heavy)).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
                 }
                 .disabled(step.1 < 0 && empty)
-                .accessibilityLabel((step.1 < 0 ? "Decrease" : "Increase") + " by \(abs(step.1)) " + unit)
+                .accessibilityLabel((step.1 < 0 ? "Decrease" : "Increase") + " by \(abs(step.1)) " +
+                    (abs(step.1) == 1 ? String(unit.dropLast()) : unit))
                 .accessibilityValue(value)
             }
         }.buttonStyle(Press(compact: wide)).buttonRepeatBehavior(.enabled)
@@ -377,8 +419,10 @@ struct PhoneCounter: View {
     private var notice: String? {
         if !g.bill.affordable && g.plan.cups == 0 { return "The extras cost more than you have. Clear some in the shopping list." }
         if !g.bill.affordable { return "This batch costs more than you have." }
-        if g.plan.cups == 0 { return "No sales today. Any upgrade still costs cash." }
+        if g.plan.cups == 0 { return "No sales today. Gear, scouting and power still cost cash." }
+        if g.plan.price < g.bill.unitCost { return "This price is below today’s cost per cup." }
         if g.market.day == g.config.days { return "Final day. Unsold stock has no cash value." }
+        if g.plan.cups > g.market.visitors { return "More cups than visitors. Leftovers may spoil." }
         return nil
     }
 

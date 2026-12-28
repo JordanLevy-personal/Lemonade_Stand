@@ -19,7 +19,7 @@
 <use href="#tree" transform="translate(137 226) scale(.67)"/><use href="#tree" transform="translate(704 223) scale(.74)"/>
 <rect x="0" y="214" width="800" height="40" fill="url(#fence)"/><path stroke="#d6a875" stroke-width="13" d="M0 214H800M0 240H800"/><path stroke="#fff3c8" stroke-width="9" d="M0 211H800M0 237H800"/>
 <path fill="#60a639" d="M0 228q14-28 42-19 47-20 60 14 35-15 44 5 21-7 25 6h415q22-27 37-14 27-25 48-5 24-26 70-8 53-9 59 7v42H0Z"/>
-<use href="#tree" transform="translate(36 251) scale(1.28)"/><use href="#tree" transform="translate(772 255) scale(-1.22 1.22)"/>
+<use href="#tree" transform="translate(36 251) scale(1.1)"/><use href="#tree" transform="translate(772 255) scale(-1.12 1.12)"/>
 <path fill="#8ec73a" d="M0 213Q30 196 48 216Q89 207 104 229Q150 218 176 239H591Q622 228 652 230Q675 199 708 216Q758 199 800 221V267H0Z"/>
 <path fill="url(#blooms)" d="M0 225l171 16 127 8v14H0zm800-4-170 14-88 20 258 8Z"/>
 <path stroke="#b6d954" stroke-width="5" d="M0 261H800"/><path fill="#f2cc93" d="M0 264h800v56H0Z"/><path stroke="#ffe8b5" stroke-width="5" d="M0 266H800"/><path d="M0 308h800M93 267v42m175-42v42m302-42v42m144-42v42M146 310v10m270-10v10m226-10v10" stroke="#dda976" fill="none" stroke-width="3"/>

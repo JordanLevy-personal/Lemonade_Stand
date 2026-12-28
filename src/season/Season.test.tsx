@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { storageKey, unpack } from '../game/season/book'
+import { promenade } from '../game/season/street'
 import Season from './Season'
 
 afterEach(() => {
@@ -64,6 +65,13 @@ it('allows solo practice, no upgrades, and replay with different rules', () => {
     if (d < 7) click(/Next day/)
   }
   expect(screen.getByText(/Run complete/)).toBeTruthy()
+  const report = within(screen.getByRole('region',{name:'Market report'}))
+  expect(report.getByRole('button',{name:'Next report day'})).toBeDisabled()
+  click(/^Cups$/)
+  click(/^Previous report day$/)
+  expect(report.getByText(/^Day 6 ·/)).toBeTruthy()
+  click(/^Next report day$/)
+  expect(report.getByText(/^Day 7 ·/)).toBeTruthy()
   click(/Compare runs/)
   click(/Free picks/)
   expect(within(container.querySelector('.scores')!).getByText('No upgrades')).toBeTruthy()
@@ -72,6 +80,57 @@ it('allows solo practice, no upgrades, and replay with different rules', () => {
   const saved = unpack(localStorage.getItem(storageKey)!)
   expect(saved.records[0].config.rivals).toEqual([])
   expect(saved.records[0].config.seed).toEqual(saved.session!.run.config.seed)
+})
+
+it('keeps split edits reversible and hands out the drink actually sold on the service clock', () => {
+  const { container } = render(<Season offline/>)
+  fireEvent.change(screen.getByLabelText('Market number'),{target:{value:'2'}})
+  click(/Start run/)
+  click(/^Pass$/)
+  click(/^Gear & scouting$/)
+  const gear = within(container.querySelectorAll('details.shopping')[1] as HTMLElement)
+  fireEvent.click(gear.getByText(/Second pitcher/))
+  click(/^Split batch$/)
+  click(/^Second pitcher Mint$/)
+  const saved = () => unpack(localStorage.getItem(storageKey)!).session!
+  const split = saved().draft.plan.second
+  const field = screen.getByLabelText('Cups to stock')
+  fireEvent.focus(field)
+  for (const value of ['','1']) fireEvent.change(field,{target:{value}})
+  expect(screen.getByText(/Recover spend at .*only 1 stocked/).classList.contains('loss')).toBe(true)
+  fireEvent.change(field,{target:{value:'10'}})
+  expect(screen.queryByText(/only 1 stocked/)).toBeNull()
+  fireEvent.blur(field)
+  expect(saved().draft.plan.second).toEqual(split)
+  click(/^Mint /)
+  expect(saved().draft.plan.second?.flavor).toBe('classic')
+  expect(container.querySelectorAll('.flavor-margin')).toHaveLength(2)
+  fireEvent.click(gear.getByText(/Refrigerator/))
+  expect(saved().draft.plan.second).toBeUndefined()
+  fireEvent.click(screen.getByLabelText(/Refrigerate tonight/))
+  fireEvent.click(gear.getByText(/Second pitcher/))
+  expect(saved().draft.plan.chill).toBeUndefined()
+  expect(saved().run.stands[0].cash).toBe(20)
+  fireEvent.change(field,{target:{value:'6'}})
+  click(/^Split batch$/)
+  click(/^Open stand$/)
+  const street = promenade(saved().run.history[0])
+  const app = window as Window & { advanceTime?:(ms:number) => void }
+  const advance = (ms:number) => act(() => app.advanceTime!(ms))
+  expect(screen.getByLabelText('Market time 8:00 AM')).toBeTruthy()
+  expect(container.querySelector('.actual-weather')).toHaveTextContent(/^Hot$/)
+  const sale = street.walks.find(w => w.drink)!
+  advance((sale.handoff+0.3)*1000)
+  expect(container.querySelector('.walking [data-cup="'+sale.drink+'"]')).toBeTruthy()
+  click(/^Pause$/)
+  const time = container.querySelector('.clock')!.textContent
+  advance(street.duration*1000)
+  expect(container.querySelector('.clock')!.textContent).toBe(time)
+  click(/^Resume$/)
+  advance(street.duration*1000)
+  expect(screen.getByLabelText('Market time 6:00 PM')).toBeTruthy()
+  expect(container.querySelector('.park')).toHaveAttribute('data-time-of-day','dusk')
+  expect(saved().run.history).toHaveLength(1)
 })
 
 it('leaves unreadable data intact and still allows play', () => {

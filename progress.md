@@ -140,3 +140,19 @@ Original prompt: ok lets add a quick feature for computing the amount of cups th
 - Added a run finale with a result, a highlight, daily rival graphs, day inspection, sales and costs, customer outcomes, flavors and upgrade effects. Kept final receipts available. The trophy opens completed reports for matching local ledgers and preserves summary-only scores.
 - Tested the replay, menu, pause, rotation, graph selection, receipts and archived reports in the simulator. Verified a signed in-place iPhone upgrade, version, background process and identical save, archives and balancing report before and after installation. No player data in Git.
 - Seven iOS tests, 189 shared tests, Mac checks, browser build, targeted lint and bridge typecheck passed. Full lint still reports the existing eight client and server errors. The marketWeekRun catalog already captures all raw inputs for these views.
+
+## 2026-12-28 00:00:46 PST
+
+- Started the Market Week decisions update on the staffed-cart branch. Reproduced the fixed Classic strategy and a crowd-following comparison on the original 200 markets for each length. Keep old orders replayable and both counters on the same rules.
+
+## 2026-12-28 00:14:49 PST
+
+- Added versioned overnight loss, paid cold storage, two-pitcher service, measured taste samples, fatigue, rival announcements and earned reputation. The local ledger includes forecast, commitments, actual flavors, stock movement and equipment.
+- Tested the original replay, calibration, mixed stockouts, pricing, rival intent, archive compatibility and accounting. Kept the original app clock and moved the phone walk schedule into the shared code. First standalone browser render passed.
+
+## 2026-12-28 01:52:37 PST
+
+- Web and iPhone use the same day clock, weather, menu, served drinks, changing daylight, reaction timing and music choices. Landscape service reaches the screen edges. Kept per-cup margin next to recovery and the older Classic route available. The Mac build shares the new engine, graphics and Sound recordings.
+- Final decision suite completed 56,400 games. A separate replay of the adaptive draft study completed 240. See docs/market-week-decisions.md for comparable seeds, results and limitations.
+- Rechecked production and offline web builds, the deployment path, Chromium and WebKit, 96 chart selections, and 42 layout cases. Verified 212 Vitest cases, 11 iOS tests and Mac checks. Replaying two UI games through iOS matched 44 days and 2,826 visitors. Full lint still reports the same eight pre-existing Classic client and socket server diagnostics. New modules pass.
+- Installed signed 1.0 (7) in place over 1.0 (6) and verified the launch, retained settings, active game and archived ledgers. Private copies and audio working material are outside the checkout. The production deployment still follows main.

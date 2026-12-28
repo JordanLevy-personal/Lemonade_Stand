@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import UIKit
 
 // Changing the device's audio route can block. Serialize those changes away
 // from the UI, including when the player quickly locks and unlocks the phone.
@@ -62,12 +63,50 @@ enum PhoneSheet: String, Identifiable {
 private struct PhoneLandscapeKey: EnvironmentKey {
     static let defaultValue = false
 }
+private struct PhoneEdgesKey: EnvironmentKey {
+    static let defaultValue = EdgeInsets()
+}
 
 extension EnvironmentValues {
+    var phoneEdges: EdgeInsets {
+        get { self[PhoneEdgesKey.self] }
+        set { self[PhoneEdgesKey.self] = newValue }
+    }
     var phoneLandscape: Bool {
         get { self[PhoneLandscapeKey.self] }
         set { self[PhoneLandscapeKey.self] = newValue }
     }
+}
+
+// The system reports equal horizontal safe areas even though the camera is
+// on just one edge. Read the scene orientation, including a direct half turn.
+// Device attitude alone can change while rotation lock keeps the UI still.
+private struct CameraEdge: UIViewControllerRepresentable {
+    @Binding var trailing: Bool?
+    final class Reader: UIViewController {
+        var report: ((Bool) -> Void)?
+        func refresh() {
+            guard let scene = view.window?.windowScene else { return }
+            let orientation: UIInterfaceOrientation
+            if #available(iOS 26, *) { orientation = scene.effectiveGeometry.interfaceOrientation }
+            else { orientation = scene.interfaceOrientation }
+            if orientation.isLandscape { report?(orientation == .landscapeLeft) }
+        }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            refresh()
+        }
+        override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+            super.viewWillTransition(to:size, with:coordinator)
+            coordinator.animate(alongsideTransition:nil) { [weak self] _ in self?.refresh() }
+        }
+    }
+    func makeUIViewController(context: Context) -> Reader {
+        let reader = Reader()
+        reader.report = { trailing = $0 }
+        return reader
+    }
+    func updateUIViewController(_ controller: Reader, context: Context) {}
 }
 
 struct PhoneRoot: View {
@@ -75,7 +114,26 @@ struct PhoneRoot: View {
     @ObservedObject var store: Store
     @State private var sheet: PhoneSheet?
     @State private var finalReceipt = false
+    @State private var cameraOnRight: Bool?
     var body: some View {
+        let wide = verticalSize == .compact
+        GeometryReader { geo in
+            let safe = geo.safeAreaInsets
+            let edges = EdgeInsets(top:0,
+                leading:!wide ? 0 : cameraOnRight == true ? min(16,safe.leading) : safe.leading,
+                bottom:0,
+                trailing:!wide ? 0 : cameraOnRight == false ? min(16,safe.trailing) : safe.trailing)
+            content
+                .padding(store.playing ? EdgeInsets() : edges)
+                .environment(\.phoneEdges,edges)
+                .ignoresSafeArea(.container,edges:wide ? .horizontal : [])
+        }
+        .background(CameraEdge(trailing:$cameraOnRight).allowsHitTesting(false))
+        .environment(\.phoneLandscape,wide)
+        .background((store.home && wide ? Color.cream : Color.darkPine).ignoresSafeArea())
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             if store.home || store.game == nil {
                 topBar
@@ -94,7 +152,6 @@ struct PhoneRoot: View {
                 }
             }
         }
-        .environment(\.phoneLandscape, verticalSize == .compact)
         .font(face(15, .semibold)).monospacedDigit()
         .foregroundStyle(Color.darkPine).tint(Color.pine)
         .background(Color.darkPine.ignoresSafeArea())

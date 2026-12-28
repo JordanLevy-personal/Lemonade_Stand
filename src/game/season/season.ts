@@ -1,10 +1,11 @@
 import { defaultBalanceConfig } from '../balance'
 import { emptyInventory } from '../engine'
 import { nextInt } from '../rng'
-import { marketFor, pairs, quote, resolveDay } from './market'
-import { choosePerk, rivalInfo, rivalPlan } from './rivals'
+import { forecast, marketFor, pairs, quote, resolveDay, splitBatch, validSplit } from './market'
+import { prices, storage } from './storage'
+import { choosePerk, rivalInfo, rivalIntent, rivalPlan, rivalSupplies } from './rivals'
 import { flavors, perks } from './types'
-import type { Market, Perk, Plan, Resolution, Stand, Strategy, Variant } from './types'
+import type { Announcement, Equipment, Market, Perk, Plan, Resolution, Stand, Strategy, Variant } from './types'
 
 export const variants = {
   classic: { name: 'No upgrades', description: 'Win on the drink alone.', price: 0 },
@@ -28,6 +29,7 @@ export interface Day extends Resolution {
   starting: Stand[]
   offers: Perk[][]
   picks: (Perk | null)[]
+  announcement?: Announcement
 }
 export interface Season {
   config: Config
@@ -54,7 +56,9 @@ export function createSeason(config: Config): Season {
 }
 
 export function today(run: Season): Market {
-  return marketFor(run.config.seed, run.history.length + 1, run.stands.length)
+  const market = marketFor(run.config.seed, run.history.length + 1, run.stands.length)
+  if (market.day < run.config.days) market.tomorrow = forecast(run.config.seed, market.day, run.stands.length)
+  return market
 }
 
 // First week's two offers never overlap. Later rounds rotate through the
@@ -75,7 +79,7 @@ export function offersFor(run: Season, stand: Stand): Perk[] {
   const offset = round * 3 % deck.length
   const available = [...deck.slice(offset), ...deck.slice(0, offset)].filter(p => !stand.perks.includes(p))
   const hand = available.slice(0, 3)
-  if (run.history.at(-1)?.results[0].plan.edition === 2) {
+  if (run.history.at(-1)?.results[0].plan.edition !== undefined) {
     const match = available.find(p => pairs.some(({ a,b }) =>
       (a === p && stand.perks.includes(b)) || (b === p && stand.perks.includes(a))))
     if (match && !hand.includes(match)) hand[2] = match
@@ -89,47 +93,91 @@ export function applyPick(stand: Stand, pick: Perk | null, fee: number): Stand {
   return { ...stand, cash: Math.round((stand.cash - fee) * 100) / 100, perks: [...stand.perks, pick] }
 }
 
-export const prices = { press: 12, freezer: 6, tasting: 4, scout: 1 }
+export { prices }
+export const shop: Equipment[] = ['cooler', 'pitcher', 'tasting']
+
+export function scoutFee(plan: Plan) {
+  return plan.edition === 3 ? 0.5 : prices.scout
+}
 
 export function purchaseCost(plan: Plan) {
-  return (plan.equipment ? prices[plan.equipment] : 0) + (plan.scout ? prices.scout : 0)
+  return (plan.equipment ? prices[plan.equipment] : 0) + (plan.scout ? scoutFee(plan) : 0) + (plan.chill ? storage.power : 0)
 }
 
 // Preview uses the same transaction as resolution. No debit to the opening
 // stand until commit. Scouting is locked into the saved plan once revealed.
-export function prepareOrder(run: Season, plan: Plan, pick: Perk | null) {
+export function prepareOrder(run: Season, plan: Plan, pick: Perk | null, seat = 0) {
   const { equipment, scout } = plan
-  const stand = applyPick(run.stands[0], pick, variants[run.config.variant].price)
+  const stand = applyPick(run.stands[seat], pick, variants[run.config.variant].price)
   if (scout !== undefined && (!Number.isInteger(scout) || scout < 1 || scout >= run.stands.length)) {
     throw Error('Choose a rival in this market.')
   }
-  if (equipment !== undefined && (run.config.variant === 'classic' ||
-      !['press','freezer','tasting'].includes(equipment) ||
-      (equipment === 'tasting' ? stand.tasting : stand.perks.includes(equipment)))) {
-    throw Error('Equipment unavailable.')
+  const ready = { ...stand }
+  if (equipment !== undefined) {
+    if (run.config.variant === 'classic') throw Error('Equipment unavailable.')
+    if (equipment === 'press' || equipment === 'freezer') {
+      if (plan.edition === 3 || stand.perks.includes(equipment)) throw Error('Equipment unavailable.')
+      ready.perks = [...stand.perks, equipment]
+    } else {
+      if (!shop.includes(equipment) || ready[equipment] || (plan.edition !== 3 && equipment !== 'tasting') ||
+        (equipment === 'cooler' && run.history.length + 1 >= run.config.days)) {
+        throw Error('Equipment unavailable.')
+      }
+      ready[equipment] = true
+    }
   }
+  if (plan.chill && (!ready.cooler || plan.edition !== 3 || run.history.length + 1 >= run.config.days)) {
+    throw Error('Refrigeration needs a cooler and another market day.')
+  }
+  if (plan.second && !ready.pitcher) throw Error('Buy a second pitcher to split the batch.')
   const cost = purchaseCost(plan)
   if (cost > stand.cash) throw Error('Not enough cash for these purchases.')
-  const ready = { ...stand, cash: Math.round((stand.cash - cost) * 100) / 100 }
-  if (equipment === 'tasting') ready.tasting = true
-  else if (equipment) ready.perks = [...ready.perks, equipment]
+  ready.cash = Math.round((stand.cash - cost) * 100) / 100
   return ready
 }
 
-export function rivalOrder(run: Season, seat: number) {
+function speakingSeat(run: Season) {
+  return run.config.rivals.length && run.history.length ?
+    1 + (run.config.seed + run.history.length - 1) % run.config.rivals.length : 0
+}
+
+export function rivalOrder(run: Season, seat: number, edition: Plan['edition'] = 3) {
   const stand = run.stands[seat]
   const market = today(run)
   const strategy = run.config.rivals[seat - 1]
   const fee = variants[run.config.variant].price
   const pick = choosePerk(strategy, stand, market, offersFor(run, stand), fee)
   const ready = applyPick(stand, pick, fee)
-  return { pick, ready, plan: rivalPlan(strategy, ready, market, run.history.at(-1)?.results[seat]) }
+  if (edition === 3) {
+    const intent = rivalIntent(run.config.seed, seat, strategy, ready, market,
+      run.history.at(-1)?.results, seat === speakingSeat(run))
+    const plan = rivalSupplies(run, seat, ready, market, intent.plan)
+    return { pick, ready:prepareOrder(run,plan,pick,seat), plan, move:intent.move }
+  }
+  return { pick, ready, plan: rivalPlan(strategy, ready, market, run.history.at(-1)?.results[seat]), move: undefined }
+}
+
+export function announcement(run: Season) {
+  const seat = speakingSeat(run)
+  return seat && run.history.length < run.config.days ? rivalOrder(run, seat).move : undefined
+}
+
+export function fitPlan(ready: Stand, market: Market, plan: Plan) {
+  let low = 0, high = Math.min(plan.cups, market.visitors)
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2)
+    if (quote(ready, market, splitBatch(plan, mid)).affordable) low = mid
+    else high = mid - 1
+  }
+  return splitBatch(plan, low)
 }
 
 export function validPlan(plan: Plan): boolean {
   const { recipe, cups, price, extra } = plan
   const whole = (n: number) => Number.isSafeInteger(n) && n >= 0
-  return (plan.edition === undefined || plan.edition === 2) && whole(cups) && flavors.includes(plan.flavor) && price >= 0 && Number.isSafeInteger(Math.round(price * 100)) &&
+  return (plan.edition === undefined || plan.edition === 2 || plan.edition === 3) && !!validSplit(plan) &&
+    (plan.chill === undefined || (typeof plan.chill === 'boolean' && plan.edition === 3)) &&
+    whole(cups) && flavors.includes(plan.flavor) && price >= 0 && Number.isSafeInteger(Math.round(price * 100)) &&
     Math.round(price * 100) / 100 === price &&
     (!extra || [extra.lemons, extra.sugar, extra.ice].every(whole)) &&
     [recipe.lemons, recipe.sugar].every(n => n >= 0.1 && n <= 5 && whole(n * 10)) &&
@@ -142,7 +190,7 @@ export function starterPlan(run: Season): Plan {
   const comparable = run.history.slice().reverse().find(d => d.market.weather === market.weather && d.results[0].sold)
   const share = market.visitors / run.stands.length
   const plan: Plan = {
-    edition: 2,
+    edition: 3,
     recipe: last?.recipe ?? { lemons: 2, sugar: 2, ice: 2 },
     price: last?.price ?? 2,
     flavor: last?.flavor ?? 'classic',
@@ -150,25 +198,31 @@ export function starterPlan(run: Season): Plan {
       last?.cups ? Math.min(last.cups, Math.ceil(share * 1.5)) :
       Math.min(Math.ceil(market.visitors / run.stands.length), 10),
   }
-  while (plan.cups > 1 && !quote(run.stands[0], market, plan).affordable) plan.cups--
+  if (last?.second && plan.cups >= 2) {
+    plan.second = { ...last.second, cups: Math.min(plan.cups - 1, Math.max(1, Math.round(last.second.cups * plan.cups / last.cups))) }
+  }
+  if (!quote(run.stands[0], market, plan).affordable) return fitPlan(run.stands[0], market, plan)
   return plan
 }
 
 export function playDay(run: Season, move: Move): Season {
   const { stands, history, config } = run
   if (history.length >= config.days) throw new Error('Season complete.')
-  const market = today(run)
+  const modern = move.plan.edition === 3
+  const market = modern ? today(run) : marketFor(config.seed, history.length + 1, stands.length)
   const offers = stands.map(s => offersFor(run, s))
   if (move.pick !== null && !offers[0].includes(move.pick)) throw Error('Choose an offered upgrade or pass.')
-  const others = config.rivals.map((_, i) => rivalOrder(run, i + 1))
+  const others = config.rivals.map((_, i) => rivalOrder(run, i + 1, modern ? 3 : 2))
   const picks = [move.pick, ...others.map(o => o.pick)]
   const ready = [prepareOrder(run, move.plan, move.pick), ...others.map(o => o.ready)]
   const plans = [move.plan, ...others.map(o => o.plan)]
   plans.forEach((plan, i) => {
     if (!validPlan(plan) || !quote(ready[i], market, plan).affordable) throw new Error('Check the order and available cash.')
   })
-  const resolution = resolveDay(config.seed, market, ready, plans)
-  const day = { market, starting: stands, offers, picks, ...resolution }
+  const resolution = resolveDay(config.seed, market, ready, plans, 'normal', config.days === market.day)
+  const day: Day = { market, starting: stands, offers, picks, ...resolution }
+  const moveToday = others.find(o => o.move)?.move
+  if (moveToday) day.announcement = moveToday
   return { config, history: [...history, day], stands: day.results.map(r => r.stand) }
 }
 

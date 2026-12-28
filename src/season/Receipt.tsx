@@ -1,18 +1,25 @@
-import { accounts, feedback } from '../game/season/insights'
+import { accounts, equipment, feedback } from '../game/season/insights'
 import { exportSheet } from '../game/season/book'
 import type { RecordSheet, Session } from '../game/season/book'
 import { perkInfo, supplySavings } from '../game/season/market'
-import { standings, variants } from '../game/season/season'
+import { announcement, standings, variants } from '../game/season/season'
+import type { Plan } from '../game/season/types'
 import type { Day, Season } from '../game/season/season'
 import { change, fruit, icons, money, pct, weather } from './ui'
 import { Scores } from './Setup'
+import { RunReport } from './RunReport'
+
+function drinks(plan: Plan) {
+  return !plan.cups ? 'Closed' : fruit[plan.flavor] + (plan.second ? ' + ' + fruit[plan.second.flavor] : '')
+}
 
 function advice(day: Day, end: boolean) {
   const { sold, soldOut, tooPricey, lostToRival, plan, quote } = day.results[0]
   if (end && plan.cups > sold) return 'You finished with ' + (plan.cups - sold) + ' unsold cups. Only cash counts in the final standings.'
   if (end && !plan.cups) return 'You stayed closed on the final day.'
-  if (!plan.cups) return 'The stand stayed closed. Your supplies carried over.'
+  if (!plan.cups) return 'The stand stayed closed. Check the pantry before restocking.'
   if (plan.price < quote.unitCost) return 'Each sale brought in less than a fresh cup cost. Try raising your price or trimming the mix.'
+  if (soldOut > 0 && sold < plan.cups) return 'One flavor ran out while the other sat. Try shifting the split.'
   if (soldOut > 0) return 'People were waiting after you sold out. Try a larger batch or a higher price.'
   if (tooPricey > day.market.visitors / 3) return 'Too many customers passed on the price. Try a closer weather mix or charge less.'
   if (lostToRival > sold) return 'Rivals won over the crowd. Compare their flavors and prices below.'
@@ -44,7 +51,7 @@ export function Ledger({ session }: {session: Session}) {
       <tbody>{history.map((day,i) => {
         const r = day.results[0]
         return <tr key={day.market.day}><td>{day.market.day} · {weather[day.market.weather]}</td>
-          <td>{r.plan.cups ? fruit[r.plan.flavor] : 'Closed'}</td><td>{money(r.plan.price)}</td>
+          <td>{drinks(r.plan)}</td><td>{money(r.plan.price)}</td>
           <td>{r.sold}/{r.plan.cups}</td><td className={balances[i].profit < 0 ? 'loss' : 'gain'}>{change(balances[i].profit)}</td>
           <td className={balances[i].change < 0 ? 'loss' : 'gain'}>{change(balances[i].change)}</td></tr>
       })}</tbody>
@@ -64,20 +71,24 @@ export function Receipt({ session, records, advance }: {
   const net = me.stand.cash - day.starting[0].cash
   const rep = Math.round(me.stand.reputation) - Math.round(day.starting[0].reputation)
   const saved = supplySavings(day.starting[0], day.market, me.plan, me.quote)
-  const matching = day.visits.filter(v => v.preferred === me.plan.flavor)
-  const matchedSales = matching.filter(v => v.winner === 0).length
+  const news = announcement(run)
+  const night = me.overnight
+  const power = balance.power ?? 0
   const fee = day.picks[0] ? variants[run.config.variant].price : 0
   return <>
     <div className="news"><b>{end ? outcome(run) : 'Closing time'}</b>
       <span>{me.sold} of {me.plan.cups} sold · {change(net)} cash</span></div>
     <div className="ticket receipt">
+      {end && <RunReport run={run}/>}
       <div className="split">
         <div><h2>Day {day.market.day} receipt</h2>
           <div className="line">Sales <b>{money(me.revenue)}</b></div>
           <div className="line">Supplies <b>{money(-me.quote.spend)}</b></div>
           {!!fee && <div className="line">Upgrade <b>{money(-fee)}</b></div>}
-          {!!balance.purchases && <div className="line">Equipment & scouting <b>{money(-balance.purchases)}</b></div>}
+          {balance.purchases > power && <div className="line">Equipment & scouting <b>{money(power-balance.purchases)}</b></div>}
+          {!!power && <div className="line">Refrigeration <b>{money(-power)}</b></div>}
           <div className="line">Pantry at cost <b>{money(balance.pantry)}</b></div>
+          {!!balance.spoiled && <div className="line">Spoilage & melted ice <b>{money(balance.spoiled)}</b></div>}
           {!!balance.waste && <div className="line">Unused flavoring <b>{money(balance.waste)}</b></div>}
           {!!balance.expired && <div className="line">Stock written off <b>{money(balance.expired)}</b></div>}
           <div className="line sum">Profit <b className={balance.profit < 0 ? 'loss' : 'gain'}>{change(balance.profit)}</b></div>
@@ -93,10 +104,21 @@ export function Receipt({ session, records, advance }: {
           </> : <p>You stayed closed.</p>}
         </div>
       </div>
+      {night && <div className="overnight">
+        <h3>Overnight · {weather[night.weather]} tomorrow</h3>
+        <p>{night.percent}% loss on exposed lemons. Lost {night.lost.lemons} lemons and {night.lost.ice} ice.
+          {!!power && ' Refrigeration saved ' + night.saved.lemons + ' lemons and ' + night.saved.ice + ' ice.'}</p>
+        <b>Kept {me.stand.inventory.lemons} lemons · {me.stand.inventory.sugar} sugar · {me.stand.inventory.ice} ice</b>
+      </div>}
+      {news && <p className="rival-news"><b>Tomorrow</b> · {news.message}</p>}
+      {me.quote.batches?.map(b => <div key={b.flavor} className="line">
+        <b className={'flavor-margin ' + b.flavor}>{fruit[b.flavor]} · {me.sales?.[b.flavor] ?? 0}/{b.cups} sold</b>
+        <span>{day.visits.filter(v => v.winner === 0 && v.served === b.flavor && v.preferred === b.flavor).length} got their favorite</span>
+      </div>)}
       {feedback(run,day).map(note => <p key={note}>{note}</p>)}
       <p className="advice">{advice(day, end)}</p>
       <p>{me.sold ? pct(me.satisfaction) + ' satisfaction · ' : ''}{me.returning} returning buyers · Rep {rep > 0 ? '+' : ''}{rep}</p>
-      {me.plan.cups > 0 && matching.length > 0 && <p>{matchedSales} of {matching.length} visitors who preferred {fruit[me.plan.flavor]} bought from you.</p>}
+      {me.plan.cups > 0 && !me.quote.batches && <p>{day.visits.filter(v => v.winner === 0 && v.preferred === me.plan.flavor).length} buyers got their favorite.</p>}
       {saved > 0 && <p><b>Upgrades saved {money(saved)}</b> on today’s supplies.</p>}
       {!!me.stand.perks.length && <div className="tools">{me.stand.perks.map(perk =>
         <details key={perk} className={me.effects[perk] ? 'active' : ''}>
@@ -110,12 +132,17 @@ export function Receipt({ session, records, advance }: {
           const i = run.stands.indexOf(stand)
           const r = day.results[i]
           return <tr key={stand.name}><td>{stand.name}</td>
-            <td>{r.plan.cups ? fruit[r.plan.flavor] : 'Closed'}</td><td>{money(r.plan.price)}</td>
+            <td>{drinks(r.plan)}</td><td>{money(r.plan.price)}</td>
             <td>{r.sold}/{r.plan.cups}</td><td>{money(stand.cash)}</td></tr>
         })}</tbody>
       </table>}
       {day.picks.slice(1).some(Boolean) && <p>{day.picks.map((pick, i) =>
         i && pick ? day.results[i].stand.name + ' picked ' + perkInfo[pick].name : null).filter(Boolean).join(' · ')}</p>}
+      {day.results.map(({stand,plan}) => {
+        const item = plan.equipment
+        return item && item !== 'press' && item !== 'freezer' &&
+          <p key={stand.name}>{stand.name} bought {equipment[item].name}.</p>
+      })}
       {end && <Scores records={records} config={run.config}/>}
     </div>
     <div className="rail">

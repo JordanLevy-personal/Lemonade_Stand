@@ -42,7 +42,7 @@ struct Counter: View {
                     ForEach(["classic","strawberry","mint"],id:\.self) { f in
                         let chosen = f == g.plan.flavor
                         Button {
-                            store.edit { $0.flavor=f }
+                            store.edit { $0.lead(with:f) }
                             store.audio.effect("select")
                         } label:{
                             HStack(spacing:10) {
@@ -88,7 +88,7 @@ struct Counter: View {
                             Text("Cups to stock")
                             Spacer()
                             Adjuster(value:String(g.plan.cups),label:"cups") { n in
-                                store.edit { $0.cups = max(0,$0.cups + n) }
+                                store.edit { $0.resize(to:max(0,$0.cups + n)) }
                             }
                         }
                         HStack {
@@ -211,16 +211,22 @@ struct Receipt: View {
                         row("Satisfaction",me.sold > 0 ? "\(Int(round(me.satisfaction * 100)))%" : "—")
                         row("Returning buyers",String(me.returning))
                         row("Reputation",String(format:"%+.0f",g.stands[0].reputation - me.repBefore))
-                        row("Flavor fans served",String(day.visits.filter{$0.preferred == me.plan.flavor && $0.winner == 0}.count))
+                        row("Flavor fans served",String(day.visits.filter{$0.preferred == ($0.served ?? me.plan.flavor) && $0.winner == 0}.count))
                     }
                 }.frame(height:96)
                 Divider()
+                if !day.news.isEmpty { Text(day.news).font(face(14,.heavy)) }
+                if let night = me.overnight {
+                    Text("Overnight · \(amount(night.lost.lemons)) lemons spoiled · \(amount(night.lost.ice)) ice melted · Sugar keeps")
+                        .font(face(13,.medium))
+                }
                 ForEach(g.names,id:\.self) { name in
                     let i = g.stands.firstIndex(where:{$0.name == name})!
                     let r = day.results[i]
                     HStack {
                         Text(name).font(face(16,.heavy)).frame(width:65,alignment:.leading)
-                        Text(r.plan.cups == 0 ? "Closed" : r.plan.flavor.capitalized + " at " + dollars(r.plan.price)).frame(width:195,alignment:.leading)
+                        Text(r.plan.cups == 0 ? "Closed" : r.plan.drinkNames + " at " + dollars(r.plan.price))
+                            .lineLimit(1).minimumScaleFactor(0.8).frame(width:228,alignment:.leading)
                         Text("\(r.sold) / \(r.plan.cups) sold")
                         Spacer()
                         if let perk = r.pick { Text("Picked " + store.catalog.perks[perk]!.name) }
@@ -252,7 +258,12 @@ struct DetailPanel: View {
         VStack(alignment:.leading,spacing:18) {
             Text(kind).font(face(24,.heavy))
             if kind == "Supplies", let g = store.game {
-                Text("We buy whatever is missing. Extra base ingredients carry over at full price.")
+                Text("We buy whatever is missing. Extras cost full price.")
+                if let forecast = g.market.tomorrow, g.plan.edition == 3 {
+                    Text("Tomorrow · \(forecast.odds[forecast.likely] ?? 0)% \(forecast.likely) · \(forecast.visitors) visitors if correct.")
+                    Text(g.board.risk)
+                }
+                if !g.board.news.isEmpty { Text(g.board.news).font(face(14,.heavy)) }
                 ForEach(ingredients.indices,id:\.self) { i in
                     let (label,key) = ingredients[i]
                     HStack {
@@ -268,7 +279,8 @@ struct DetailPanel: View {
                                 extra[keyPath:key] = max(0,extra[keyPath:key] + Double(n))
                                 $0.extra = extra
                             }
-                        }
+                        }.disabled(g.plan.edition == 3 && (g.market.tomorrow == nil || g.plan.cups == 0 ||
+                            (i == 2 && g.plan.chill != true)) && (g.plan.extra ?? .empty)[keyPath:key] == 0)
                     }
                 }
                 Text("Flavoring " + dollars(g.bill.flavorCost) + " included   ·   Total supplies " + dollars(g.bill.spend) + "   ·   Left " + dollars(g.left))

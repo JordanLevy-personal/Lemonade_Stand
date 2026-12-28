@@ -52,57 +52,48 @@ struct Walk {
     }
 }
 
+// The JS engine schedules every sip once. Both layouts use the same timing
+// and the actual drink sold, including substitutions when a pitcher runs dry.
+struct ServiceTimeline: Decodable {
+    struct Timing: Decodable {
+        let seat: Int
+        let handoff, direction, speed, target, lane, pause: Double
+        let drink: String?
+        let mood, words: String
+        let firstMiss: Double?
+    }
+    let walks: [Timing]
+    let duration: Double
+    let startMinutes, endMinutes: Int
+}
+
 struct Promenade {
     let walks: [Walk]
     let duration: Double
+    let startMinutes, endMinutes: Int
     init(_ close: Closed) {
-        let count = close.results.count
-        var line: [Walk] = []
-        var next = 0.0
-        var recentAt = [Int:Double]()
-        for (index,v) in close.visits.enumerated() {
-            let trading = close.results.indices.filter { close.results[$0].plan.cups > 0 }
-            let passing = trading.isEmpty ? v.id % count : trading[v.id % trading.count]
-            let seat = v.winner ?? v.outOfStock.first ?? passing
-            let center = station(seat, count:count)
-            let miss = v.winner != nil ? v.outOfStock.first.map { station($0,count:count) } : nil
-            let direction: Double
-            if let miss { direction = miss < center ? 1 : -1 }
-            else if index < 3 { direction = center > 0.5 ? -1 : 1 }
-            else { direction = (v.id + index) % 2 == 0 ? 1 : -1 }
-            let target = center - direction * 0.048
-            let speed = 0.127 + Double(v.id % 5) * 0.006
-            let entryTime = (0.59 + direction * (target - 0.5)) / speed
-            next = max(next, entryTime, (recentAt[seat] ?? -2) + 1.6)
-            let flavor = v.winner.map { close.results[$0].plan.flavor }
-            let reaction: (String,String)
-            if let flavor {
-                if v.satisfaction >= 0.81 {
-                    let favorite = flavor == "strawberry" ? "Love berries!" : flavor == "mint" ? "Minty!" : "So lemony!"
-                    let praise = flavor == v.preferred ? ["My favorite!", favorite, "Just right!", "Yum!"] : ["So good!", "Ahh!", "Perfect!", "Wow!"]
-                    reaction = ("delight", v.regular ? "Still great!" : praise[v.id % praise.count])
-                } else if v.satisfaction >= 0.65 {
-                    reaction = ("happy", ["Mmm!","Nice!","Ahh!","Refreshing!"][v.id % 4])
-                } else { reaction = ("unsure", "Hmm…") }
-            } else if !v.outOfStock.isEmpty { reaction = ("sad", ["All gone!","Sold out?","Too late!","Aw, man!"][v.id % 4]) }
-            else if close.results.allSatisfy({ $0.plan.cups == 0 }) { reaction = ("sad","Closed?") }
-            else { reaction = ("unsure", v.id % 2 == 0 ? "Too pricey!" : "Too much…") }
-            let lane = (Double(index % 3) + (direction == 1 ? 0 : 0.5)) / 2.5
-            line.append(Walk(visit:v, seat:seat, handoff:next, direction:direction, speed:speed,
-                target:target, lane:lane, drink:flavor, mood:reaction.0, words:reaction.1,
-                firstMiss:miss, pause:flavor == nil ? 0.48 : 1.32))
-            recentAt[seat] = next
-            next += 1.05 + 0.08 * Double(v.id % 4)
+        let schedule = close.street
+        walks = zip(close.visits,schedule.walks).map { visit,w in
+            Walk(visit:visit,seat:w.seat,handoff:w.handoff,direction:w.direction,
+                 speed:w.speed,target:w.target,lane:w.lane,drink:w.drink,
+                 mood:w.mood,words:w.words,firstMiss:w.firstMiss,pause:w.pause)
         }
-        walks = line
-        duration = (line.map(\.end).max() ?? 0) + 0.12
+        duration = schedule.duration
+        startMinutes = schedule.startMinutes
+        endMinutes = schedule.endMinutes
+    }
+    func progress(at time: Double) -> Double { min(1,max(0,time / duration)) }
+    func clock(at time: Double) -> String {
+        let minutes = startMinutes + Int(progress(at:time) * Double(endMinutes - startMinutes))
+        let hour = minutes / 60
+        return String(format:"%d:%02d %@",(hour + 11) % 12 + 1,minutes % 60,hour < 12 ? "AM" : "PM")
     }
     func serving(at time: Double, seat: Int) -> Bool {
         walks.contains { $0.visit.winner == seat && (-0.34...0.38).contains(time - $0.handoff) }
     }
     func served(at time: Double) -> Int { walks.prefix { $0.handoff <= time }.count }
-    func sold(at time: Double, seat: Int) -> Int {
-        walks.prefix { $0.handoff <= time }.filter { $0.visit.winner == seat }.count
+    func sold(at time: Double, seat: Int, flavor: String? = nil) -> Int {
+        walks.prefix { $0.handoff <= time }.filter { $0.visit.winner == seat && (flavor == nil || $0.drink == flavor) }.count
     }
     func crowd(at time: Double) -> [Pedestrian] {
         walks.compactMap { $0.at(time) }.sorted { $0.depth < $1.depth }

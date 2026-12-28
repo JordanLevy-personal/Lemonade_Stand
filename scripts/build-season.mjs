@@ -14,7 +14,7 @@ const [bundle] = await build({
 const code = bundle.output.find(item => item.type === 'chunk').code
 const css = bundle.output.find(item => item.fileName.endsWith('.css')).source
 const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
-  '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
   '<title>Market Week · Lemonade Stand</title><style>' + css +
   '</style></head><body><div id="root"></div><script>' +
   code.replaceAll('</script', '<\\/script') + '</script></body></html>'

@@ -20,6 +20,10 @@ struct Ingredients: Codable {
     static let empty = Ingredients(lemons: 0, sugar: 0, ice: 0)
 }
 struct Plan: Codable {
+    struct Split: Codable {
+        var flavor: String
+        var cups: Int
+    }
     var flavor: String
     var recipe: Ingredients
     var price: Double
@@ -28,22 +32,57 @@ struct Plan: Codable {
     var edition: Int?
     var equipment: String?
     var scout: Int?
+    var chill: Bool?
+    var second: Split?
+    var drinkNames: String { menu.map { $0.flavor.capitalized }.joined(separator:" + ") }
+    var menu: [Split] {
+        [Split(flavor:flavor,cups:cups - (second?.cups ?? 0))] + (second.map { [$0] } ?? [])
+    }
+    mutating func resize(to size: Int) {
+        cups = size
+        if size < 2 { second = nil }
+        else if let count = second?.cups, count >= size { second?.cups = size - 1 }
+    }
+    mutating func lead(with drink: String) {
+        if second?.flavor == drink { second?.flavor = flavor }
+        flavor = drink
+    }
+    mutating func equip(_ key: String?) {
+        if equipment == "pitcher" && key != equipment { second = nil }
+        if equipment == "cooler" && key != equipment { chill = nil }
+        equipment = key
+    }
 }
 struct Visit: Decodable {
     let id: Int
     let winner: Int?
     let satisfaction: Double
     let preferred: String
+    let served: String?
     let outOfStock: [Int]
     let regular: Bool
 }
 struct Bill: Decodable {
+    struct Batch: Decodable {
+        let flavor: String
+        let cups: Int
+        let unitCost: Double
+    }
+    let batches: [Batch]?
     let spend, unitCost, flavorCost: Double
     let affordable: Bool
     let purchases: Ingredients
     let active: [String]
 }
 struct Report: Decodable {
+    struct Overnight: Decodable {
+        let weather: String
+        let percent: Int
+        let saved, lost: Ingredients
+        let power: Double
+    }
+    let overnight: Overnight?
+    let sales: [String:Int]?
     let plan: Plan
     let sold, returning, lostToRival, tooPricey, soldOut: Int
     let opening, revenue, satisfaction, repBefore: Double
@@ -63,11 +102,18 @@ struct Board: Decodable {
     let coverage: Int
     let breakEven: Int?
     let taste, intel: String
+    let news, risk, reputation, protection: String
+    let wear, spoilage: [String:Int]
+    let power, protectedValue: Double
+    let cooler, pitcher, tasting: Bool
 }
 struct Balance: Decodable {
     let profit, pantry, waste, expired, purchases: Double
+    let power, spoiled: Double?
 }
 struct Closed: Decodable {
+    let street: ServiceTimeline
+    let news: String
     let feedback: [String]
     let reputation: [Double]
     let visits: [Visit]
@@ -79,10 +125,32 @@ struct Stand: Decodable {
     let inventory: Ingredients
 }
 struct Market: Decodable {
+    struct Forecast: Decodable {
+        let likely: String
+        let odds: [String:Int]
+        let visitors: Int
+    }
+    let tomorrow: Forecast?
     let day, visitors: Int
     let headline, weather, favorite: String
     let demand: [String:Int]
     let prices: Ingredients
+}
+func weatherSymbol(_ weather: String) -> String {
+    switch weather {
+    case "hot": "sun.max.trianglebadge.exclamationmark.fill"
+    case "cloudy": "cloud.fill"
+    case "raining": "cloud.rain.fill"
+    default: "sun.max.fill"
+    }
+}
+func weatherName(_ weather: String) -> String {
+    weather == "raining" ? "Rainy" : weather.capitalized
+}
+
+struct LightFrame: Decodable {
+    let top, base: Int
+    let at, shade, stars: Double
 }
 struct LedgerRow: Decodable {
     let balance: Balance
@@ -106,6 +174,8 @@ struct Catalog: Decodable {
     let perks, variants: [String:LabelInfo]
 }
 struct Game: Decodable {
+    let light: [LightFrame]
+    let soundtrack: Track
     let board: Board
     let config: Setup
     let receipt, decided, tie: Bool
@@ -192,7 +262,7 @@ final class Store: ObservableObject {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             if FileManager.default.fileExists(atPath: saveURL.path) {
                 snapshot = try sim.change("load", String(contentsOf: saveURL, encoding: .utf8))
-                if let game { setup = game.config; home = false }
+                if let game { setup = game.config; home = false; audio.suggest(game.soundtrack) }
             }
         } catch {
             saveProtected = true
@@ -205,6 +275,7 @@ final class Store: ObservableObject {
         do {
             let state = try sim.change(kind, data)
             snapshot = state
+            if let game { audio.suggest(game.soundtrack) }
             if !saveProtected {
                 do {
                     try Data(state.save.utf8).write(to: saveURL, options: .atomic)

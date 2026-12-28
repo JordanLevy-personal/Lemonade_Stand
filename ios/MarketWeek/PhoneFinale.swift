@@ -166,7 +166,7 @@ struct ReportPage<Actions: View, Extras: View>: View {
                     Image(systemName:RaceChart.shapes[i]).foregroundStyle(RaceChart.inks[i])
                         .font(face(12)).frame(width:14)
                     Text(result.stand.name).font(face(16,.heavy))
-                    Text(result.plan.cups == 0 ? "Closed" : "\(result.sold)/\(result.plan.cups) \(result.plan.flavor) · \(dollars(result.plan.price))")
+                    Text(result.plan.cups == 0 ? "Closed" : "\(result.sold)/\(result.plan.cups) \(result.plan.drinkNames) · \(dollars(result.plan.price))")
                         .font(face(14,.medium))
                     Spacer(minLength:1)
                     Text(metric.label(metric.value(result))).font(face(17,.heavy))
@@ -194,8 +194,12 @@ struct ReportPage<Actions: View, Extras: View>: View {
         Text("Your \(report.days) days").font(face(21,.black))
         row("Sales",dollars(sales))
         row("Supplies, gear & fees",dollars(sales - report.profit))
+        let power = days.reduce(0.0) { $0 + ($1.me.balance?.power ?? 0) }
+        let spoilage = days.reduce(0.0) { $0 + ($1.me.balance?.spoiled ?? 0) }
+        if power > 0 { row("Of that, refrigeration",dollars(power)) }
+        if spoilage > 0 { row("Of that, spoiled stock",dollars(spoilage)) }
         row("Net profit",delta(report.profit)).foregroundStyle(earningsColor(report.profit))
-        row("Best cash day","Day \(report.best.market.day) · \(delta(report.best.me.profit))")
+        row("Best cash day","Day \(report.best.market.day) · \(delta(report.best.me.cashChange))")
         row("Customer satisfaction",report.sold == 0 ? "No sales" : "\(Int((report.satisfaction * 100).rounded()))%")
         row("Returning purchases",String(days.reduce(0) { $0 + $1.me.returning }))
         row("Missed after sellout",String(days.reduce(0) { $0 + $1.me.soldOut }))
@@ -204,7 +208,7 @@ struct ReportPage<Actions: View, Extras: View>: View {
         Divider()
         Text("Cups sold by flavor").font(face(19,.heavy))
         ForEach(["classic","strawberry","mint"],id:\.self) { flavor in
-            let count = days.filter { $0.me.plan.flavor == flavor }.reduce(0) { $0 + $1.me.sold }
+            let count = days.reduce(0) { $0 + $1.me.sold(flavor) }
             HStack {
                 Text(flavor.capitalized).frame(width:94,alignment:.leading)
                 ProgressView(value:Double(count),total:Double(max(1,report.sold)))

@@ -17,6 +17,7 @@ struct PhoneService: View {
     @State private var speed = 1.0
     @Environment(\.scenePhase) private var phase
     @Environment(\.phoneLandscape) private var landscape
+    @Environment(\.phoneEdges) private var edges
 
     init(store: Store, g: Game, day: Closed, still: Double? = nil, covered: Bool, menu: @escaping () -> Void) {
         self.covered = covered
@@ -60,13 +61,13 @@ struct PhoneService: View {
             VStack(spacing:0) {
                 if landscape {
                     HStack(spacing:0) {
-                        waterfront(now)
-                        sidebar(now,served:served)
+                        waterfront(now).ignoresSafeArea(.container,edges:.bottom)
+                        sidebar(now).padding(.trailing,edges.trailing)
                     }
                 } else {
                     HStack(spacing:8) {
                         MarketMenuButton(show:menu)
-                        progress(now,served:served)
+                        progress(now)
                         reputation(now)
                     }.padding(.horizontal,10).padding(.vertical,6)
                     waterfront(now)
@@ -86,7 +87,7 @@ struct PhoneService: View {
             }
         }
         .monospacedDigit()
-        .background(Color.pine)
+        .background(Color.pine.ignoresSafeArea())
         .onAppear { sync(Date(),active:phase == .active) }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of:covered) { _,_ in playback() }
@@ -104,8 +105,8 @@ struct PhoneService: View {
             .accessibilityLabel(paused ? "Market street, paused" : "Market street, customers visiting")
     }
 
-    private func sidebar(_ now: Double, served: Int) -> some View {
-        VStack(spacing:8) {
+    private func sidebar(_ now: Double) -> some View {
+        VStack(spacing:5) {
             HStack(spacing:8) {
                 MarketMenuButton(show:menu)
                 reputation(now)
@@ -114,25 +115,21 @@ struct PhoneService: View {
                 HStack {
                     Text("Day \(g.market.day)").foregroundStyle(Color.lemon)
                     Spacer(minLength:4)
-                    if paused {
-                        Label("Paused", systemImage:"pause.fill")
-                    } else {
-                        Text(soldThrough(now) ? "All stock sold" : g.market.headline)
-                    }
+                    conditions
                 }.font(face(16,.heavy))
                 HStack {
                     sales(now)
                     Spacer(minLength:4)
-                    Text("\(served)/\(g.market.visitors) visitors")
+                    clock(now)
                 }.font(face(14))
                 meter(now).frame(height:5)
             }.foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
 
             // Keep the transport pinned even on the shortest screens.
             ScrollView {
-                VStack(spacing:g.stands.count == 4 ? 3 : 8) {
+                VStack(spacing:g.stands.count == 4 ? 2 : 8) {
                     ForEach(g.stands.indices,id:\.self) { stand($0,now) }
-                }.padding(.horizontal,10).padding(.vertical,g.stands.count == 4 ? 5 : 8)
+                }.padding(.horizontal,10).padding(.vertical,g.stands.count == 4 ? 4 : 8)
                     .background(Color.cream,in:RoundedRectangle(cornerRadius:14))
             }.scrollBounceBehavior(.basedOnSize)
 
@@ -182,23 +179,29 @@ struct PhoneService: View {
         }.accessibilityHidden(true)
     }
 
-    private func progress(_ now: Double, served: Int) -> some View {
+    private var conditions: some View {
+        Label(g.weathertype,systemImage:weatherSymbol(g.market.weather))
+            .symbolRenderingMode(.multicolor)
+    }
+    private func clock(_ now: Double) -> some View {
+        HStack(spacing:4) {
+            if paused { Image(systemName:"pause.fill").accessibilityLabel("Paused") }
+            else if soldThrough(now) { Image(systemName:"checkmark.circle.fill").accessibilityLabel("All stock sold") }
+            Text(street.clock(at:now))
+        }
+    }
+
+    private func progress(_ now: Double) -> some View {
         VStack(spacing:7) {
             HStack(spacing:8) {
                 Text("Day \(g.market.day)").foregroundStyle(Color.lemon).fixedSize()
-                if paused {
-                    Label("Paused",systemImage:"pause.fill")
-                } else if soldThrough(now) {
-                    Label("All stock sold",systemImage:"checkmark.circle.fill")
-                } else {
-                    Text(g.market.headline)
-                }
-                Spacer(minLength:4)
+                Spacer(minLength:0)
+                conditions
             }.font(face(16,.heavy)).lineLimit(1).minimumScaleFactor(0.7)
-            HStack(spacing:12) {
+            HStack(spacing:4) {
                 sales(now).font(face(13))
                 Spacer(minLength:0)
-                Text("\(served)/\(g.market.visitors)").font(face(13))
+                clock(now).font(face(14,.heavy))
             }
             meter(now).frame(height:5)
         }.foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.75)
@@ -231,12 +234,17 @@ struct PhoneService: View {
                 Spacer(minLength:2)
                 Text(dollars(cash))
             }.font(face(compact ? 14 : 16,.heavy)).foregroundStyle(Color.darkPine)
-            HStack(spacing:6) {
-                Text(result.plan.flavor.capitalized)
-                Spacer(minLength:2)
-                Text(result.plan.cups == 0 ? "Closed" : empty ? "Sold out" : "\(sold)/\(result.plan.cups) sold")
-                    .foregroundStyle(empty ? Color.berry : .pine)
-            }.font(face(compact ? 12 : 13)).foregroundStyle(Color.pine)
+            ForEach(result.plan.menu,id:\.flavor) { drink in
+                let count = street.sold(at:now,seat:i,flavor:drink.flavor)
+                let gone = empty || count == drink.cups
+                HStack(spacing:4) {
+                    Circle().fill(drinkColor(drink.flavor)).frame(width:9,height:9)
+                    Text(drink.flavor.capitalized)
+                    Spacer(minLength:2)
+                    Text(drink.cups == 0 ? "Closed" : gone ? "Sold out" : "\(count)/\(drink.cups) sold")
+                        .foregroundStyle(gone ? Color.berry : .pine)
+                }.font(face(compact ? 12 : 13)).foregroundStyle(Color.pine)
+            }
         }.lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
             .accessibilityElement(children:.combine)
     }

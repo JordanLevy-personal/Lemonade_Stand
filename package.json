@@ -19,6 +19,7 @@
     "server:start": "tsx server/index.ts",
     "test": "vitest",
     "test:run": "vitest run",
+    "compare:decisions": "tsx scripts/compare-decisions.ts",
     "build:mac": "node mac/build.mjs",
     "test:mac": "node mac/build.mjs --verify",
     "playtests:ios": "tsx scripts/phone-playtests.ts",

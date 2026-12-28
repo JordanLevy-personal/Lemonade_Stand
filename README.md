@@ -15,11 +15,13 @@ Use Node 22.12+ and npm 10+. The project pins the Node 22 line in `.nvmrc`.
 
 Market Week runs offline on iOS 17 or later. **Classic · Online** on the setup screen opens the deployed original game, including solo play and multiplayer rooms. It needs a connection. Its web storage is separate from Safari and the native save. Use the market menu and **Back to setup** to switch without replacing a run.
 
-On iPhone and web, ingredient prices show the market range and the change since yesterday. Tap **Stock up** on the phone to buy extra supplies. **Gear & scouting** lets you reserve equipment until opening or pay to reveal a rival's planned flavor and last recipe. Scouting is final after confirmation. A purchase lasts for the run and cannot duplicate an upgrade you drafted. The no-upgrade comparison excludes equipment.
+Open tomorrow’s forecast to see the odds, expected foot traffic and overnight lemon losses. Tap **Stock up** on the phone or open the web shopping list. Sugar keeps. Unprotected ice melts. Exposed lemons lose 10–25% overnight depending on tomorrow’s weather. Unused stock is written off after the final day.
 
-Compare your recipe to the crowd after service. **Past mixes** brings back your own recipes in that weather. The market number influences local tastes. Drafts still arrive on the usual days, with an available complement included when possible. Receipts compare sales with the same visitors without your demand boosts. Pair counts can overlap. Daily profit includes changes in pantry value at weighted cost, and all stock is written off at the end. Earlier resolved mornings retain their original rules and older archived graphs show cash changes.
+**Gear & scouting** offers one equipment purchase per morning in the two draft modes. Change your mind until opening. Equipment lasts for the run. A $6 refrigerator protects up to 40 lemons and 12 ice cubes on nights you pay 75¢ for power. A $7 second pitcher lets you split a batch between two flavors at one price. A $4 tasting kit measures the closing crowd and samples eight local tastes on future mornings. Confirming a 50¢ scouting report commits the fee for that day. You get the actual menu, price and quantity plus the previous mix when available.
 
-Rotate to either side for landscape play. Turn off Portrait Orientation Lock if it stays upright. Your draft, pause state and playback speed carry across rotation. It shares the Mac version's simulation, music, art, upgrades and rivals. Saves and scores live on each device separately. Music follows Silent mode. Tap the music notes to change tracks or adjust the mix. The speaker toggles mute.
+Read reactions and use **Past mixes** to recall your own recipes in this weather. Only measured days contribute exact taste readings. A drink loses appeal on its third consecutive day. Rest it for a day or draft **House special** to specialize in your lead flavor. Watch for a rival's next move at closing. The receipts also compare sales with the same visitors without your demand boosts. Pair counts can overlap. Daily profit includes changes in pantry value at weighted cost. Earlier orders replay with their original rules.
+
+Rotate either way during service. The street extends to the screen edges and the controls clear the camera. The clock runs from 8 AM to 6 PM through sunshine, heat, cloud or rain. Your draft, pause state and speed carry across rotation. Each device keeps its own saves and scores. In the market menu choose **Automatic** for weather and event music, or select any song to keep it across days and launches. A previous song choice stays pinned. The game respects Silent mode.
 
 Try market **2** with **Free picks** and **Bea**. Choose **Ice house** and **Strawberry**, then try four ice per cup. In portrait, swipe up to set the batch size and price. In landscape, scroll the forecast and recipe columns independently. The bottom bar shows how much cash will remain. After opening, tap pause to read reactions or **See receipt** to skip ahead. The menu pauses service and offers sound settings and a deliberate return to setup. The corner star shows projected closing reputation from ratings so far, with the change since opening. People who buy elsewhere do not rate your lemonade. An open stand that sells nothing takes its usual penalty at close.
 
@@ -47,7 +49,7 @@ On macOS 14 or later with the Xcode command line tools, run `npm ci` and `npm ru
 
 For a quick look, enter market **2**, keep **Free picks** and **Bea**, then pick **Ice house** and **Strawberry** with four ice per cup. Stock three cups for a quick sellout. Watch a customer take a sip and carry the cup away. A customer who misses the last cup may try another stand. Press Space to pause or use **2×**, **4×** or **See receipt**.
 
-Click the song title to switch between **Loose Change** (composed in Cuecraft) and **Penny Pier** (generated with Sound). Use the sliders for separate music and effects levels. Shift-Command-M toggles mute. The two original loops are bundled in `mac/Music`. The five short effects and their synthesizer are in `mac/Effects`.
+Use the music menu to follow weather and events or pin a song. The Mac and iPhone players have separate music and effect levels. Shift-Command-M toggles mute on Mac. **Loose Change** (Cuecraft) and **Penny Pier** (Sound) are in `mac/Music`. The new Sound recordings **Rain Check**, **High Tide**, **Berry Parade** and **Freewheel** share the MP3s in `src/season/music` with the browser player. The five short effects and their synthesizer are in `mac/Effects`.
 
 The app saves the current run and scores under `~/Library/Application Support/Market Week/MarketWeek-v1.json`, independent of the browser. Opening a stand commits the day's results before playback. If you quit mid-sale you return to the receipt. Use **Ledger → Export run data** to save a local JSON copy. Audio settings stay on this Mac.
 
@@ -55,7 +57,7 @@ The app saves the current run and scores under `~/Library/Application Support/Ma
 
 ## Compare the rules
 
-Try **seven days against Bea on market 2**. The first morning is hot with a berry festival. Consider whether to buy an ice house, play for repeat orders or prepare for more expensive lemons later. Pick one flavor each morning. Specialty flavoring is paid upfront for the whole batch. Unused lemons, sugar and ice carry over. The highest final cash wins, with reputation breaking ties.
+Try **market 2 against Bea**. The first morning is hot with a berry festival. Try drafting Ice house or saving cash for a second pitcher. Specialty flavoring is paid upfront for every cup assigned to that flavor. Each pitcher can sell out independently. The highest final cash wins, with reputation breaking ties.
 
 Choose **Compare runs** at the end. Keep the same number, length and rivals to see comparable results. Change only the upgrade rule. Both draft modes offer the same opening choices, available to all stands. Weather, prices and simulated visitors use independent random streams. Competition changes who wins each sale.
 
@@ -65,16 +67,17 @@ Choose **Compare runs** at the end. Keep the same number, length and rivals to s
 | Free picks | Take one of three or pass |
 | Paid picks | Take one of the same three for $2 or pass |
 
-In seven days the offers appear on days 1 and 4. Fourteen days give four offers, and thirty days give six. Picks expire at the end of the run. Select up to three rivals or turn them all off. Pip competes on price, Bea sells specialty drinks and Sol responds to the local favorite. Their orders depend on public conditions, their own stock and previous receipts.
+In seven days the offers appear on days 1 and 4. Fourteen days give four offers, and thirty days give six. Picks expire at the end of the run. Select up to three rivals or turn them all off. Pip competes on price, Bea sells specialty drinks and Sol responds to the local favorite. They can buy gear and react to the last receipt. Changing today's order cannot change the plan they announced.
 
 The browser stores one current run and completed scores under `lemonade.market-week.v1`. Closing during service restores the committed receipt. Storage is separate for each browser and origin and can be unavailable in restricted viewers. Use **Daily ledger → Download run data** before replacing a run to keep its complete JSON record. The export is local and does not contact the room server. See [the playtest catalog](docs/playtest-data-catalog.json).
 
 ## Implementation and checks
 
-Classic sessions run through `src/App.tsx`, `src/game/engine.ts` and the WebSocket room service in `server/`. Market Week uses the same balance data, recipe checks, customer counts, reputation helpers and RNG. The local controller, market rules, rivals and save replay are in `src/game/season/`. The client and standalone entry live in `src/season/`.
+Classic sessions run through `src/App.tsx`, `src/game/engine.ts` and the WebSocket room service in `server/`. Market Week shares the weather profiles, business clock, recipe checks, crowd sizes and RNG. Its local controller, reputation rules, rivals and save replay are in `src/game/season/`. The client and standalone entry live in `src/season/`. See [the design choices and matched games](docs/market-week-decisions.md) for the tradeoffs, limitations and reproduction commands.
 
 - `npm run test:run` runs Vitest.
 - `npm run build` type-checks and bundles the client.
 - `npm run lint` runs ESLint.
+- `npm run compare:decisions -- 31001 200 14 oldClassic,newClassic,oldBasic,newBasic` runs paired 14-day markets with the review strategies and writes newline-delimited results. Omit the last two arguments for the full 7/14/30-day suite.
 - `npm exec -- tsx scripts/compare-seasons.ts` reports seven-day results by style over 100 seeds, with each strategy playing both alternatives.
 - `npm exec -- tsx scripts/compare-picks.ts` compares a single opening perk with passing, holding the same seed and opponent. The test seat passes on day four. Individual perk rows force that one perk even when it was absent from the draw. The policy row uses only choices the rival strategy would make from the actual draw, including passes. These experiments measure outcomes under scripted play.

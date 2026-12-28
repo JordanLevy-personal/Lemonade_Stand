@@ -63,13 +63,16 @@ struct PhonePanel: View {
         .background(Color.cream).tint(Color.pine)
         .foregroundStyle(Color.darkPine)
         .presentationDragIndicator(.visible)
-        .presentationDetents(item == .music && !wide ? [.height(428), .large] : [.large])
+        .presentationDetents([.large])
     }
 
     private func shopping(_ game: Game) -> some View {
         let rowLayout = wide ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 6))
         return VStack(alignment: .leading, spacing: wide ? 8 : 16) {
-            Text("We buy what’s missing for your batch. Stock up at today’s full price. Base ingredients carry over until the final day. Low and high mark the outer thirds of the market range. Changes are since yesterday.").font(face(15, .medium))
+            Text("We buy what’s missing for your batch. Extras cost full price. Low and high mark the outer thirds of the market range. Changes are since yesterday.").font(face(15, .medium))
+            if !game.board.risk.isEmpty { Text(game.board.risk) }
+            if game.market.day == game.config.days { Text("Last day. Unused stock has no cash value.") }
+            ColdStorage(store:store,g:game)
             ForEach(stock.indices, id: \.self) { i in
                 let (name, key) = stock[i]
                 let extra = (game.plan.extra ?? .empty)[keyPath: key]
@@ -93,8 +96,13 @@ struct PhonePanel: View {
                             .disabled(extra == 0).accessibilityLabel("Fewer extra " + name.lowercased())
                         Text(amount(extra)).font(face(18, .heavy)).frame(minWidth: 44)
                         Button { add(key, 1) } label: { Image(systemName: "plus").frame(width: 20) }
+                            .disabled(game.plan.edition == 3 && (game.market.tomorrow == nil || game.plan.cups == 0 ||
+                                (key == \.ice && game.plan.chill != true)))
                             .accessibilityLabel("More extra " + name.lowercased())
                     }.buttonStyle(Press()).buttonRepeatBehavior(.enabled)
+                }
+                if key == \.ice, game.plan.edition == 3, game.market.tomorrow != nil, game.plan.chill != true {
+                    Text("Ice melts tonight. Refrigerate to keep extra ice.").font(face(14,.medium))
                 }
                 Divider()
             }
@@ -156,18 +164,40 @@ struct PhonePanel: View {
 
 private struct SoundPanel: View {
     @ObservedObject var audio: SoundDesk
+    @Environment(\.verticalSizeClass) private var size
     var body: some View {
-        ForEach(Track.allCases, id: \.self) { song in
-            let selected = audio.track == song
-            Button { audio.choose(song) } label: {
-                HStack {
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    Text(song.rawValue).font(face(17, .heavy))
-                    Spacer()
-                    Text(song.source).font(face(14, .medium))
-                }.frame(height: 34)
-            }.buttonStyle(Choice(selected: selected))
-                .accessibilityAddTraits(selected ? .isSelected : [])
+        HStack {
+            Label("Now playing",systemImage:"music.note")
+            Spacer()
+            Text(audio.track.rawValue).font(face(17,.heavy))
+        }
+        Button { audio.choose(nil) } label: {
+            HStack {
+                Image(systemName:audio.favorite == nil ? "checkmark.circle.fill" : "circle")
+                VStack(alignment:.leading,spacing:3) {
+                    Text("Automatic").font(face(17,.heavy))
+                    Text("Follow the weather and daily event.").font(face(14,.medium))
+                }
+                Spacer()
+            }.frame(minHeight:44)
+        }.buttonStyle(Choice(selected:audio.favorite == nil))
+            .accessibilityAddTraits(audio.favorite == nil ? .isSelected : [])
+        Text("Pick a favorite to keep it playing across days.").font(face(14,.medium))
+        LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:9),count:size == .compact ? 3 : 2),spacing:9) {
+            ForEach(Track.allCases, id: \.self) { song in
+                let selected = audio.favorite == song
+                Button { audio.choose(song) } label: {
+                    HStack(spacing:8) {
+                        Image(systemName:selected ? "pin.fill" : "music.note")
+                        VStack(alignment:.leading,spacing:1) {
+                            Text(song.rawValue).font(face(16,.heavy)).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(song.source).font(face(12,.medium))
+                        }
+                        Spacer(minLength:0)
+                    }.frame(height:36)
+                }.buttonStyle(Choice(selected:selected))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+            }
         }
         HStack {
             Text("Music").frame(width: 68, alignment: .leading).accessibilityHidden(true)
