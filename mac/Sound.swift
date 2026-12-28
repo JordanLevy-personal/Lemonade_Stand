@@ -18,6 +18,7 @@ final class SoundDesk: ObservableObject {
     private let defaults: UserDefaults
     private let engine = AVAudioEngine()
     private var players: [String:AVAudioPlayerNode] = [:]
+    private var gains: [Track:Float] = [:]
     private var buffers: [String:AVAudioPCMBuffer] = [:]
     private var observer: NSObjectProtocol?
     private var lastCoin = -1.0
@@ -41,7 +42,17 @@ final class SoundDesk: ObservableObject {
         // A track saved by an earlier build was an explicit selection.
         favorite = Track(rawValue: defaults.string(forKey: "song") ?? "")
         do {
-            for song in Track.allCases { try load(song.file, ext:song.ext) }
+            guard let url = Bundle.main.url(forResource:"mix", withExtension:"json") else {
+                throw GameError("Missing soundtrack mix.")
+            }
+            let trims = try JSONDecoder().decode([String:Float].self, from:Data(contentsOf:url))
+            for song in Track.allCases {
+                guard let db = trims[song.rawValue], db <= 0 else {
+                    throw GameError("Check the mix for " + song.rawValue)
+                }
+                gains[song] = pow(10, db / 20)
+                try load(song.file, ext:song.ext)
+            }
             for name in ["select","coin","pour","pop","paper"] { try load(name, ext: "wav") }
         } catch {
             loadingIssue = error.localizedDescription
@@ -124,14 +135,14 @@ final class SoundDesk: ObservableObject {
         engine.mainMixerNode.outputVolume = muted ? 0 : 1
         fade?.invalidate()
         let previous = Track.allCases.map { players[$0.file]?.volume ?? 0 }
+        let target = Float(music) * (gains[track] ?? 0)
         let startTime = ProcessInfo.processInfo.systemUptime
         fade = Timer.scheduledTimer(withTimeInterval: 1.0/60, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
                 guard let self else { timer.invalidate(); return }
                 let u = Float(min(1, (ProcessInfo.processInfo.systemUptime - startTime) / duration))
                 for (i,song) in Track.allCases.enumerated() {
-                    let target: Float = song == self.track ? Float(self.music) : 0
-                    self.players[song.file]?.volume = previous[i] * (1 - u) + target * u
+                    self.players[song.file]?.volume = previous[i] * (1 - u) + (song == self.track ? target * u : 0)
                     if u >= 1 && song != self.track { self.players[song.file]?.stop() }
                 }
                 if u >= 1 { timer.invalidate() }
@@ -152,6 +163,8 @@ final class SoundDesk: ObservableObject {
     }
 
     #if PLAYTEST
+    var playingVolume: Float { players[track.file]?.volume ?? 0 }
+
     func recordMix(to url: URL) throws {
         let node = engine.mainMixerNode
         let format = node.outputFormat(forBus: 0)

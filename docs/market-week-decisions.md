@@ -60,7 +60,13 @@ The original business clock runs from 8 AM through 6 PM. The sun moves, light ch
 
 Automatic music prioritizes **Rain Check** in rain and **High Tide** in heat. Strawberry events favor **Berry Parade**, mint events **Freewheel**. A Classic gathering or clear sky can bring back **Penny Pier**, and overcast days can bring in **Loose Change**. If yesterday already played the first choice, the other condition or a fallback gets a turn. Reopening the same market reconstructs the same choice. Pinning a favorite overrides the calendar until Automatic is selected. An explicit choice from an older installation carries over.
 
-The four new Sound instrumentals keep the acoustic, lightly syncopated feel of Penny Pier. They have matched levels, short edge fades and a roughly 0.85-second transition between songs. Browser playback starts on interaction. Native playback respects mute and interruption settings. Music and display settings stay on the device and cannot affect sales or randomness.
+The four new Sound instrumentals keep the acoustic, lightly syncopated feel of Penny Pier. The masters have similar integrated loudness, short edge fades and a roughly 0.85-second transition between songs. Browser playback starts on interaction. Native playback respects mute and interruption settings. Music and display settings stay on the device and cannot affect sales or randomness.
+
+### Build 8 mix adjustment
+
+Compare each recording against Penny Pier at a fixed slider setting, especially after a quiet track and during its strongest lead passage. The build 7 masters measured within 0.4 LUFS of each other, yet Berry Parade’s reed and strumming stood out above the gentler tracks. Listening across transitions led to playback trims of −6 dB for Berry Parade, −2.5 dB for Loose Change and −1 dB for High Tide. Penny Pier, Rain Check and Freewheel remain at unity.
+
+Web, iPhone and Mac share `src/season/music/mix.json`. Its values are decibels relative to each master. Apply the trim once to each song’s fade target. Keep the music slider, effects, automatic selection and favorites independent. Recheck the native mixer and both browsers if the masters change.
 
 ## How the decisions held up
 
