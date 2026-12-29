@@ -1,6 +1,6 @@
 # More levers for Market Week
 
-Status: draft for Jordan's approval, December 29, 2026. Nothing here is built. "Call" marks a choice made for them.
+Status: approved by Jordan on December 29, 2026. "Call" marks a choice made for them.
 
 ## Why
 
