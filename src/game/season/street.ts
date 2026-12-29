@@ -1,5 +1,6 @@
 import { BUSINESS_DAY_END_MINUTES, BUSINESS_DAY_START_MINUTES } from '../daylight'
 import type { Weather } from '../types'
+import { morningShare } from './market'
 import type { Day } from './season'
 
 export function station(seat: number, count: number) {
@@ -10,8 +11,13 @@ export function station(seat: number, count: number) {
 
 // One choreography for both players. Handoff order is the ledger order.
 // Leave enough time to reach each counter, sip, react and clear the lane.
+// With a noon call, everybody from the morning is served before the clock
+// stops, and nobody from the afternoon sets out until it starts again. The
+// whole day therefore opens with exactly the street the morning showed.
 export function promenade(day: Day) {
   const { visits, results, starting } = day
+  const pausing = !!results[0].noon || day.waiting !== undefined
+  let noon: number | undefined
   const count = results.length
   const trading = results.flatMap((r,i) => r.plan.cups ? [i] : [])
   const recent: number[] = []
@@ -27,7 +33,8 @@ export function promenade(day: Day) {
     const target = center - direction * 0.048
     const speed = 0.127 + (id % 5) * 0.006
     const entry = (0.59 + direction * (target - 0.5)) / speed
-    const handoff = Math.max(next, entry, (recent[seat] ?? -2) + 1.6)
+    if (pausing && index === day.noon) noon = next + 0.7
+    const handoff = Math.max(next, (noon ?? 0) + entry, (recent[seat] ?? -2) + 1.6)
     const drink = v.winner === null ? null : v.served ?? results[v.winner].plan.flavor
     const regular = v.winner !== null && !!starting[v.winner].regulars[v.id]
     const favorite = drink === 'strawberry' ? 'Love berries!' : drink === 'mint' ? 'Minty!' : 'So lemony!'
@@ -44,11 +51,20 @@ export function promenade(day: Day) {
     const end = handoff + pause + (0.59 - direction * (target - 0.5)) / speed
     return { id,seat,handoff,direction,speed,target,lane,drink,mood,words,firstMiss,pause,start:handoff-entry,end }
   })
-  const duration = Math.max(0,...walks.map(w => w.end)) + 0.12
-  return { walks, duration, startMinutes:BUSINESS_DAY_START_MINUTES, endMinutes:BUSINESS_DAY_END_MINUTES }
+  if (day.waiting !== undefined) noon = next + 0.7
+  const duration = day.waiting === undefined ? Math.max(0,...walks.map(w => w.end)) + 0.12 : noon!
+  return { walks, duration, ...(noon === undefined ? {} : { noon }), startMinutes:BUSINESS_DAY_START_MINUTES, endMinutes:BUSINESS_DAY_END_MINUTES }
 }
 
 export type Street = ReturnType<typeof promenade>
+
+// How far through the business day the street is, from 8 AM to 6 PM. Noon
+// falls 40% of the way in however long each half takes to play.
+export function dayProgress({ duration, noon }: Pick<Street, 'duration' | 'noon'>, time: number) {
+  const at = Math.max(0, Math.min(duration, time))
+  if (noon === undefined) return duration ? at / duration : 0
+  return at <= noon ? morningShare * at / noon : morningShare + (1 - morningShare) * (at - noon) / (duration - noon)
+}
 
 // Only the sky and distant scenery darken. Carts and price boards stay legible.
 export function lightFrames(weather: Weather) {

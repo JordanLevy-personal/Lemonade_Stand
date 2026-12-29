@@ -18,10 +18,10 @@ const closed = { ...order, cups:0 }
 describe('cold storage and the calendar', () => {
   it('keeps dry sugar and charges once per powered night even on days off', () => {
     const left = { lemons:50, sugar:30, ice:20 }
-    expect(storeOvernight(left,false,'hot')).toMatchObject({
+    expect(storeOvernight(left,undefined,'hot')).toMatchObject({
       kept:{ lemons:37.5, sugar:30, ice:0 }, lost:{ lemons:12.5, sugar:0, ice:20 }, power:0,
     })
-    expect(storeOvernight(left,true,'hot')).toMatchObject({
+    expect(storeOvernight(left,'cooler','hot')).toMatchObject({
       kept:{ lemons:47.5, sugar:30, ice:12 }, saved:{ lemons:10, sugar:0, ice:12 }, power:storage.power,
     })
     const run = createSeason(config)

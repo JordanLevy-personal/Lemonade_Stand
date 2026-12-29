@@ -6,7 +6,9 @@ export const perks = ['press', 'freezer', 'local', 'special', 'tour', 'value', '
 export type Perk = (typeof perks)[number]
 export type Variant = 'classic' | 'draft' | 'invest'
 export type Strategy = 'bargain' | 'premium' | 'seasonal'
-export type Equipment = 'cooler' | 'pitcher' | 'tasting'
+// The chest is sold as the Freezer. That key already belongs to a perk.
+export type Cooling = 'cooler' | 'fridge' | 'chest'
+export type Equipment = Cooling | 'jars' | 'pitcher' | 'tasting'
 export const sellers = ['Lou', 'Pip', 'Bea', 'Sol'] as const
 export type Seller = (typeof sellers)[number]
 export interface Forecast {
@@ -42,20 +44,33 @@ export interface Stand {
   tasting?: boolean
   pitcher?: boolean
   cooler?: boolean
+  fridge?: boolean
+  chest?: boolean
+  jars?: boolean
+  // Yesterday's flyers, and the public range of guests they can bring today.
+  invited?: { flavor: Flavor; low: number; high: number }
   streaks?: Partial<Record<Flavor, number>>
   lastFlavor?: Flavor
   // Prior buyers and purchase counts, per persistent customer.
   regulars: Record<string, number>
 }
+// One decision after 40% of the crowd has passed.
+export type NoonCall = { kind: 'hold' } | { kind: 'price'; price: number } | { kind: 'more'; flavor: Flavor; cups: number }
 export interface Plan extends Omit<DailyPlan, 'purchases'> {
   flavor: Flavor
   cups: number
   extra?: Inventory
-  edition?: 2 | 3
+  // A run on rules 4 plays edition 4 orders from its first day to its last.
+  edition?: 2 | 3 | 4
   // Press and freezer were shop purchases only on edition 2 orders.
   equipment?: 'press' | 'freezer' | Equipment
   scout?: number
+  // Edition 3 has one refrigerator to switch on. Edition 4 picks an appliance.
   chill?: boolean
+  cold?: 'fridge' | 'chest'
+  // Printed today for tomorrow's crowd.
+  flyer?: Flavor
+  noon?: NoonCall
   // The second pitcher reserves a portion of the total, not extra cups.
   second?: { flavor: Flavor; cups: number }
 }
@@ -85,9 +100,23 @@ export interface Quote {
   active: Perk[]
   batches?: Batch[]
 }
+export interface Noon {
+  // The morning's takings, what was left to sell and the afternoon's price.
+  sold: number
+  sales: Partial<Record<Flavor, number>>
+  left: number
+  price: number
+  purchases: Inventory
+  spend: number
+}
 export interface DayResult {
+  // The order as placed. The quote covers the whole day, so a noon restock
+  // adds to its bill, its batches and `available`, the cups stocked in all.
   plan: Plan
   quote: Quote
+  noon?: Noon
+  // Guests with your flyer who found you sold out.
+  letDown?: number
   sold: number
   revenue: number
   satisfaction: number
@@ -111,8 +140,14 @@ export interface Visit {
   served?: Flavor
   satisfaction: number
   outOfStock: number[]
+  // The stand whose flyer brought them.
+  flyer?: number
 }
 export interface Resolution {
   visits: Visit[]
   results: DayResult[]
+  // How many had come by at noon. A morning on its own also says how many
+  // are still on their way.
+  noon?: number
+  waiting?: number
 }

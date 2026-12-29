@@ -1,8 +1,8 @@
-import { createSeason, offersFor, playDay, starterPlan, prepareOrder, validPlan, variants } from './season'
-import type { Config, Move, Season } from './season'
+import { createSeason, offersFor, openMorning, playDay, starterPlan, prepareOrder, validPlan, variants } from './season'
+import type { Config, Day, Move, Season } from './season'
 import { accounts } from './insights'
 import { perks } from './types'
-import type { Perk, Plan } from './types'
+import type { NoonCall, Perk, Plan } from './types'
 
 export interface Draft {
   plan: Plan
@@ -12,6 +12,8 @@ export interface Session {
   run: Season
   draft: Draft
   receipt: boolean
+  // The morning so far. The order is committed and waits for a noon call.
+  noon?: Day
 }
 export interface RecordSheet {
   config: Config
@@ -45,14 +47,27 @@ export function recordRun(run: Season): RecordSheet {
 
 export function commitMorning(book: Book): Book {
   const session = book.session
-  if (!session || session.receipt) return book
+  if (!session || session.receipt || session.noon) return book
   const { run, draft } = session
   if (offersFor(run, run.stands[0]).length && draft.pick === undefined) {
     throw new Error('Choose a perk or pass before opening.')
   }
-  const after = playDay(run, { plan: draft.plan, pick: draft.pick ?? null })
+  const move = { plan: draft.plan, pick: draft.pick ?? null }
+  if (run.config.rules === 4 && draft.plan.cups) return { ...book, session: { ...session, noon: openMorning(run, move) } }
+  return settle(book, session, move)
+}
+
+export function callNoon(book: Book, noon: NoonCall): Book {
+  const { session } = book
+  if (!session?.noon) throw new Error('There is no noon call to make.')
+  const { draft } = session
+  return settle(book, session, { plan: { ...draft.plan, noon }, pick: draft.pick ?? null })
+}
+
+function settle(book: Book, { run }: Session, move: Move): Book {
+  const after = playDay(run, move)
   return {
-    session: { run: after, draft, receipt: true },
+    session: { run: after, draft: move, receipt: true },
     records: after.history.length === run.config.days ? [...book.records, recordRun(after)] : book.records,
   }
 }
@@ -65,7 +80,7 @@ export function pack(book: Book): string {
     records: book.records,
     active: s && {
       config: s.run.config, moves: s.run.history.map(day => ({ plan: day.results[0].plan, pick: day.picks[0] })),
-      draft: s.draft, receipt: s.receipt,
+      draft: s.draft, receipt: s.receipt, ...(s.noon ? { noon: true } : {}),
     },
   })
 }
@@ -73,7 +88,7 @@ export function pack(book: Book): string {
 export function unpack(json: string): Book {
   const { records, active } = JSON.parse(json) as {
     records: RecordSheet[]
-    active: null | { config: Config; moves: Move[]; draft: Draft; receipt: boolean }
+    active: null | { config: Config; moves: Move[]; draft: Draft; receipt: boolean; noon?: true }
   }
   if (!Array.isArray(records)) throw new Error('Invalid scorebook.')
   for (const row of records) {
@@ -83,7 +98,7 @@ export function unpack(json: string): Book {
       !row.picks.every(id => perks.includes(id))) throw new Error('Invalid result.')
   }
   if (!active) return { session: null, records }
-  const { moves, config, draft, receipt } = active
+  const { moves, config, draft, receipt, noon } = active
   const run = moves.reduce(playDay, createSeason(config))
   if (typeof receipt !== 'boolean' || (receipt && !moves.length) ||
     (!receipt && moves.length >= config.days) || !validPlan(draft.plan) ||
@@ -92,6 +107,10 @@ export function unpack(json: string): Book {
     throw new Error('Invalid saved morning.')
   }
   if (!receipt) prepareOrder(run, draft.plan, draft.pick ?? null)
+  if (noon) {
+    if (receipt || !draft.plan.cups) throw new Error('Invalid saved morning.')
+    return { records, session: { run, draft, receipt, noon: openMorning(run, { plan: draft.plan, pick: draft.pick ?? null }) } }
+  }
   return { records, session: { run, draft, receipt } }
 }
 
