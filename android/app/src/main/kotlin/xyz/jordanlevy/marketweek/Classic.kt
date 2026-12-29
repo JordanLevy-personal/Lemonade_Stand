@@ -17,6 +17,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,7 +47,7 @@ fun Classic(close: () -> Unit) {
             Words("Classic needs a connection. Your offline run is safe.", align = TextAlign.Center)
             Press("Try again") { loading = true; failed = false }
             Press("Back to Market Week", act = close)
-        } else Page(Modifier.weight(1f).fillMaxWidth().underSystem(), { loading = false }) { failed = true; loading = false }
+        } else Page(Modifier.weight(1f).fillMaxWidth().underSystem().clipToBounds(), { loading = false }) { failed = true; loading = false }
     }
     if (leaving) Ask("Leave Classic?", "Leave Classic", { leaving = false }, "This disconnects any live room.", "Stay", act = close)
 }

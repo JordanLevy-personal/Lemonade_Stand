@@ -10,8 +10,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,6 +40,7 @@ fun Panel(store: Store, sheet: Sheet, view: (RunReport) -> Unit, dismiss: () -> 
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     ModalBottomSheet(dismiss, sheetState = state, sheetMaxWidth = 760.dp, containerColor = Cream, contentColor = DarkPine,
+        properties = ModalBottomSheetProperties(isAppearanceLightStatusBars = false, isAppearanceLightNavigationBars = true),
         dragHandle = null, contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) }) {
         Themed {
             CompositionLocalProvider(LocalWide provides wide) {
@@ -192,7 +193,7 @@ private fun SoundPage() {
     }
     Row(Modifier.fillMaxWidth().toggleable(sound.muted, role = Role.Switch) { sound.muted = it }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Words("Mute all sound", Modifier.weight(1f))
-        Switch(sound.muted, null, colors = SwitchDefaults.colors(checkedTrackColor = Pine))
+        Switch(sound.muted, null, colors = switchColors())
     }
     Words("If your own music is playing when you open the game, ours stays off.", size = 14, weight = MEDIUM)
     sound.issue?.let { Words(it, color = Berry) }

@@ -6,7 +6,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +66,7 @@ fun ColdStorage(store: Store, g: Game) {
         Row(Modifier.fillMaxWidth().toggleable(on, able, Role.Switch) { value -> store.edit { it.copy(chill = value) } }.heightIn(min = 48.dp),
             Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Words("Refrigerate tonight · " + dollars(g.board.power), Modifier.weight(1f), 16, HEAVY)
-            Switch(on, null, enabled = able, colors = SwitchDefaults.colors(checkedTrackColor = Pine))
+            Switch(on, null, enabled = able, colors = switchColors())
         }
         Words(g.board.protection, size = 14, weight = MEDIUM)
     }

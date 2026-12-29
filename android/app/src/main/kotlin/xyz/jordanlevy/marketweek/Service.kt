@@ -1,6 +1,7 @@
 package xyz.jordanlevy.marketweek
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -201,5 +202,6 @@ private fun Takings(g: Game, play: Playback, seat: Int, modifier: Modifier = Mod
 @Composable
 private fun Transport(play: Playback) = Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     Press(if (play.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (play.paused) "Resume" else "Pause", active = play.paused) { play.paused = !play.paused }
-    for (rate in listOf(1, 2, 4)) Press("$rate×", Modifier.widthIn(min = 46.dp), active = play.speed == rate, compact = true, label = "$rate times speed") { play.speed = rate }
+    for (rate in listOf(1, 2, 4)) Press("$rate×", Modifier.widthIn(min = 46.dp).then(if (play.speed == rate) Modifier.border(2.dp, Lemon, RoundedCornerShape(10.dp)) else Modifier),
+        active = play.speed == rate, compact = true, label = "$rate times speed") { play.speed = rate }
 }
