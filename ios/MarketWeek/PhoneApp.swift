@@ -50,6 +50,7 @@ struct MarketWeekPhone: App {
 }
 
 enum PhoneSheet: String, Identifiable {
+    case menu = "Market menu"
     case music = "Sound"
     case ledger = "Daily ledger"
     case scores = "Compare runs"
@@ -72,20 +73,23 @@ struct PhoneRoot: View {
     @Environment(\.verticalSizeClass) private var verticalSize
     @ObservedObject var store: Store
     @State private var sheet: PhoneSheet?
+    @State private var finalReceipt = false
     var body: some View {
         VStack(spacing: 0) {
-            topBar
             if store.home || store.game == nil {
+                topBar
                 PhoneWelcome(store: store)
             } else if let g = store.game {
                 if let day = g.closed {
                     if store.playing {
-                        PhoneService(store: store, g: g, day: day)
+                        PhoneService(store: store, g: g, day: day, covered: sheet != nil) { sheet = .menu }
+                    } else if g.completed && !finalReceipt {
+                        PhoneFinale(store: store, receipt: { finalReceipt = true }, show: { sheet = $0 })
                     } else {
-                        PhoneReceipt(store: store, g: g, day: day) { sheet = .scores }
+                        PhoneReceipt(store: store, g: g, day: day, menu: { sheet = .menu }) { finalReceipt = false }
                     }
                 } else {
-                    PhoneCounter(store: store, g: g) { sheet = .shop }
+                    PhoneCounter(store: store, g: g, menu: { sheet = .menu }) { sheet = .shop }
                 }
             }
         }
@@ -95,6 +99,9 @@ struct PhoneRoot: View {
         .background(Color.darkPine.ignoresSafeArea())
         .environment(\.colorScheme, .light)
         .preferredColorScheme(.dark)
+        .onChange(of: store.home) { _, home in
+            if home { finalReceipt = false }
+        }
         .sheet(item: $sheet) { item in
             PhonePanel(store: store, item: item).preferredColorScheme(.light)
         }
@@ -105,29 +112,14 @@ struct PhoneRoot: View {
 
     private var topBar: some View {
         HStack(spacing: 1) {
-            if store.home {
-                Label("Lemonade Stand", systemImage: "sun.max.fill")
-                    .font(face(18, .heavy)).foregroundStyle(Color.lemon)
-                    .padding(.leading, 8)
-                Spacer()
-                if !(store.snapshot?.records.isEmpty ?? true) {
-                    Button { sheet = .scores } label: {
-                        Image(systemName: "trophy.fill").frame(width: 44, height: 44)
-                    }.accessibilityLabel("Compare runs")
-                }
-            } else if let g = store.game {
-                Button { store.returnHome() } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "chevron.left")
-                        Text("Market #\(String(g.config.seed))")
-                    }.font(face(16, .heavy)).frame(height: 44).padding(.horizontal, 6)
-                }.accessibilityHint("Return to setup. Your run is saved.")
-                Spacer(minLength: 4)
-                if !g.ledger.isEmpty && !store.playing {
-                    Button { sheet = .ledger } label: {
-                        Image(systemName: "book.closed.fill").frame(width: 44, height: 44)
-                    }.accessibilityLabel("Daily ledger")
-                }
+            Label("Lemonade Stand", systemImage: "sun.max.fill")
+                .font(face(18, .heavy)).foregroundStyle(Color.lemon)
+                .padding(.leading, 8)
+            Spacer()
+            if !(store.snapshot?.records.isEmpty ?? true) {
+                Button { sheet = .scores } label: {
+                    Image(systemName: "trophy.fill").frame(width: 44, height: 44)
+                }.accessibilityLabel("Compare runs")
             }
             SoundButtons(audio: store.audio, show: { sheet = .music })
         }
@@ -149,5 +141,17 @@ private struct SoundButtons: View {
             Image(systemName: audio.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 .frame(width: 44, height: 44)
         }.accessibilityLabel(audio.muted ? "Unmute" : "Mute sound")
+    }
+}
+
+struct MarketMenuButton: View {
+    let show: () -> Void
+    var body: some View {
+        Button(action: show) {
+            Image(systemName: "line.3.horizontal")
+                .font(face(18, .heavy)).frame(width: 44, height: 44)
+                .foregroundStyle(Color.cream)
+                .background(Color.darkPine, in: Circle())
+        }.buttonStyle(.plain).accessibilityLabel("Market menu")
     }
 }

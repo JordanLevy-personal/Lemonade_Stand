@@ -22,6 +22,20 @@ struct PhonePanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     switch item {
+                    case .menu:
+                        if let game = store.game {
+                            HStack {
+                                Text("Market #\(String(game.config.seed)) · Day \(game.market.day)").font(face(18, .heavy))
+                                Spacer()
+                                Button("Back to setup") { store.returnHome(); dismiss() }.buttonStyle(Press())
+                            }
+                            Text(store.playing ? "Leaving ends the animation. Your receipt is saved." : "Your progress is saved on this phone.")
+                            if !store.playing && !game.ledger.isEmpty {
+                                DisclosureGroup("Daily ledger") { ledger(game).padding(.top, 8) }
+                            }
+                            Divider()
+                        }
+                        SoundPanel(audio: store.audio)
                     case .music:
                         SoundPanel(audio: store.audio)
                     case .shop:
@@ -29,7 +43,7 @@ struct PhonePanel: View {
                     case .ledger:
                         if let game = store.game { ledger(game) }
                     case .scores:
-                        scores
+                        RunHistory(store: store)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18).padding(.bottom, 24)
@@ -124,35 +138,6 @@ struct PhonePanel: View {
         }
     }
 
-    private var scores: some View {
-        let records = (store.snapshot?.records ?? []).filter { $0.config.matches(store.setup) }
-        return VStack(alignment: .leading, spacing: 14) {
-            Text("Market #\(String(store.setup.seed)) · \(store.setup.days) days").font(face(20, .heavy))
-            Text("Keep the same number, length and rivals to compare upgrade rules.").font(face(15, .medium))
-            if records.isEmpty {
-                Text("No finished runs with these settings yet.")
-            }
-            ForEach(records.indices.reversed(), id: \.self) { index in
-                let record = records[index]
-                Divider()
-                HStack {
-                    Text(store.catalog.variants[record.config.variant]!.name)
-                    Spacer()
-                    Text(dollars(record.cash))
-                }.font(face(19, .heavy))
-                HStack {
-                    Text("\(record.sales) sold")
-                    Spacer()
-                    if let lead = record.margin {
-                        Text(lead == 0 ? "Tied on cash" : dollars(abs(lead)) + (lead > 0 ? " ahead" : " behind"))
-                    }
-                }
-                if !record.picks.isEmpty {
-                    Text(record.picks.map { store.catalog.perks[$0]?.name ?? $0 }.joined(separator: " · ")).font(face(14, .medium))
-                }
-            }
-        }
-    }
 }
 
 private struct SoundPanel: View {

@@ -261,6 +261,13 @@ function serve(visitor: Visit, results: DayResult[], draw: () => number) {
   }
 }
 
+// Both the receipt and the live street use the same rounding and daily decay.
+export function closingReputation(opening: number, satisfaction: number, sold: number) {
+  const delta = _calculateReputationDelta(satisfaction, sold)
+  const reputation = _applyReputationDecay(opening + delta)
+  return Math.max(balance.reputationMin, Math.min(balance.reputationMax, reputation))
+}
+
 function close(result: DayResult) {
   const { stand, sold, plan, quote: bill } = result
   if (!plan.cups) return
@@ -271,9 +278,7 @@ function close(result: DayResult) {
   for (const key of ingredients) {
     stand.inventory[key] = units(stand.inventory[key] - sold * plan.recipe[key])
   }
-  const delta = _calculateReputationDelta(result.satisfaction, sold)
-  const reputation = _applyReputationDecay(stand.reputation + delta)
-  stand.reputation = Math.max(balance.reputationMin, Math.min(balance.reputationMax, reputation))
+  stand.reputation = closingReputation(stand.reputation, result.satisfaction, sold)
 }
 
 export function resolveDay(seed: number, market: Market, stands: Stand[], plans: Plan[]): Resolution {

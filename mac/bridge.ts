@@ -2,8 +2,8 @@
 import { commitMorning, exportSheet, pack, planMorning, unpack } from '../src/game/season/book'
 import type { Book, Draft } from '../src/game/season/book'
 import { applyPick, createSeason, offersFor, standings, today, validPlan, variants } from '../src/game/season/season'
-import type { Config } from '../src/game/season/season'
-import { flavorInfo, perkInfo, quote, supplySavings } from '../src/game/season/market'
+import type { Config, Day } from '../src/game/season/season'
+import { closingReputation, flavorInfo, perkInfo, quote, supplySavings } from '../src/game/season/market'
 import { defaultBalanceConfig } from '../src/game/balance'
 import { emptyInventory } from '../src/game/engine'
 import { tip, weather } from '../src/season/ui'
@@ -45,6 +45,21 @@ function update(action: Action): Book {
   return { ...book, session: { ...s, draft: { ...draft, plan } } }
 }
 
+// Project the closing score from the sips seen so far. Always recompute
+// from opening reputation so decay is applied once, never once per cup.
+function reputationTrail(day: Day) {
+  const opening = day.starting[0].reputation
+  let total = 0, sold = 0
+  return day.visits.map((v, i) => {
+    if (v.winner === 0) {
+      total += v.satisfaction
+      sold++
+    }
+    if (i === day.visits.length - 1) return day.results[0].stand.reputation
+    return sold ? closingReputation(opening, Number((total / sold).toFixed(4)), sold) : opening
+  })
+}
+
 function snapshot(candidate: Book) {
   const s = candidate.session
   const base = { records: candidate.records, save: pack(candidate) }
@@ -77,6 +92,7 @@ function snapshot(candidate: Book) {
         change:r.stand.cash-day.starting[0].cash, pick:day.picks[0] }
     }),
     closed: receipt ? {
+      reputation: reputationTrail(last!),
       visits: last!.visits.map(v => ({
         id: Number(v.id.substring(9)), winner:v.winner, preferred:v.preferred, satisfaction:v.satisfaction,
         outOfStock:v.outOfStock, regular:v.winner !== null && !!last!.starting[v.winner].regulars[v.id]

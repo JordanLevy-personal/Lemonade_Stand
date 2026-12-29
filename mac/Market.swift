@@ -48,6 +48,7 @@ struct Report: Decodable {
     let pick: String?
 }
 struct Closed: Decodable {
+    let reputation: [Double]
     let visits: [Visit]
     let results: [Report]
 }
@@ -74,6 +75,7 @@ struct Score: Decodable {
     let margin: Double?
     let picks: [String]
     let sales: Int
+    let rep, satisfaction: Double
 }
 struct LabelInfo: Decodable {
     let name, description: String
@@ -254,6 +256,11 @@ final class Store: ObservableObject {
         if game?.completed == true { returnHome() }
         else if send("continue") { audio.effect("select") }
     }
+    #if os(iOS)
+    func finalReport() throws -> RunReport {
+        try RunReport.read(Data(sim.call("exportRun").utf8))
+    }
+    #endif
     func writeLedger(to url: URL) throws {
         try sim.call("exportRun").write(to: url, atomically: true, encoding: .utf8)
     }

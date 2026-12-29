@@ -133,3 +133,10 @@ Original prompt: ok lets add a quick feature for computing the amount of cups th
 - Added both landscape orientations to Market Week for iPhone. Checked rotation while changing a batch and during active and paused service. The layout keeps the price, stock and budget available and puts the live totals beside a single waterfront row for up to four stands.
 - Preserved the v1 save. Replacing a played iPhone run keeps its full local JSON ledger. Added a paired-device and offline report for comparing choices, active perks, effects, customer outcomes and rivals. Existing marketWeekRun fields cover the balancing questions. Updated the catalog to explain retention. No uploads or economy changes.
 - Verified a signed in-place update, background launch and save continuity on a paired iPhone. Tested 5 iOS cases, 189 shared tests, the Mac harness, web build, report typecheck and targeted lint. Eight existing lint errors remain in the classic client and server.
+
+## 2026-12-26 15:20:58 PST
+
+- Replaced the permanent iPhone gameplay bar with a menu that pauses service. The reputation star projects the existing closing formula from the ratings revealed so far and displays the change from opening.
+- Added a run finale with a result, a highlight, daily rival graphs, day inspection, sales and costs, customer outcomes, flavors and upgrade effects. Kept final receipts available. The trophy opens completed reports for matching local ledgers and preserves summary-only scores.
+- Tested the replay, menu, pause, rotation, graph selection, receipts and archived reports in the simulator. Verified a signed in-place iPhone upgrade, version, background process and identical save, archives and balancing report before and after installation. No player data in Git.
+- Seven iOS tests, 189 shared tests, Mac checks, browser build, targeted lint and bridge typecheck passed. Full lint still reports the existing eight client and server errors. The marketWeekRun catalog already captures all raw inputs for these views.
