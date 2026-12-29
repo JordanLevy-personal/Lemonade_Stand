@@ -39,9 +39,9 @@ fun Panel(store: Store, sheet: Sheet, view: (RunReport) -> Unit, dismiss: () -> 
     val wide = LocalWide.current
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(dismiss, sheetState = state, sheetMaxWidth = 760.dp, containerColor = Cream, contentColor = DarkPine,
+    ModalBottomSheet(dismiss, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)), state, sheetMaxWidth = 760.dp, containerColor = Cream, contentColor = DarkPine,
         properties = ModalBottomSheetProperties(isAppearanceLightStatusBars = false, isAppearanceLightNavigationBars = true),
-        dragHandle = null, contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) }) {
+        dragHandle = null, contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal) }) {
         Themed {
             CompositionLocalProvider(LocalWide provides wide) {
                 Row(Modifier.padding(horizontal = 18.dp, vertical = if (wide) 8.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {

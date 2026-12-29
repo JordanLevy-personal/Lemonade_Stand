@@ -38,8 +38,8 @@ Jordan approved the design and asked to go ahead, so this is built directly in o
 - `open class Store(files: File, settings: Settings, engine: Engine, audio: Audio, scope: CoroutineScope)` with `snapshot`, `setup`, `home`, `playing`, `error`, and `edit`, `choose`, `scout`, `open`, `finish`, `next`, `start`, `returnHome`, `finalReport`.
 - `interface Audio { suggest(track); effect(name) }`, `interface Settings { get(key); set(key, value) }`
 
-- [ ] Write tests: a full seven-day run survives reopening the store, a damaged save is preserved, 60 queued edits all land, starting again archives one ledger. Run `./gradlew testDebugUnitTest` and see them fail
-- [ ] Implement until they pass, then commit
+- [x] Write tests: a full seven-day run survives reopening the store, a damaged save is preserved, 60 queued edits all land, starting again archives one ledger. Run `./gradlew testDebugUnitTest` and see them fail
+- [x] Implement until they pass, then commit
 
 ### Task 2: The boardwalk
 
@@ -47,15 +47,15 @@ Jordan approved the design and asked to go ahead, so this is built directly in o
 
 **Interfaces, produces:** `@Composable fun Park(game: Game?, modifier, street: Promenade? = null, time: () -> Double)`, `class Stage(width, height, count, live, landscape, leading, longestName)` in dp with `signWidth(seat)`.
 
-- [ ] Test that equal signs in one row never overlap for 1 to 4 stands on 360, 412 and 800 dp screens, and that the clock runs 8:00 AM to 6:00 PM
-- [ ] Port the drawing, compare with the iPhone in both orientations, commit
+- [x] Test that equal signs in one row never overlap for 1 to 4 stands on 360, 412 and 800 dp screens, and that the clock runs 8:00 AM to 6:00 PM
+- [x] Port the drawing, compare with the iPhone in both orientations, commit
 
 ### Task 3: Solo screens and sound
 
 **Files:** Create `MainActivity.kt`, `Style.kt`, `Sound.kt`, `Welcome.kt`, `Counter.kt`, `Investments.kt`, `Service.kt`, `Receipt.kt`, `Panel.kt`, `Report.kt`, `Finale.kt`, `History.kt`, `Classic.kt`, `ReportTest.kt`.
 
-- [ ] Test report totals and that old scores match their archived ledgers
-- [ ] Port the screens, play a week in the emulator, compare pictures, commit
+- [x] Test report totals and that old scores match their archived ledgers
+- [x] Port the screens, play a week in the emulator, compare pictures, commit
 
 ### Task 4: Online rooms
 
@@ -63,12 +63,12 @@ Jordan approved the design and asked to go ahead, so this is built directly in o
 
 **Interfaces, produces:** `class RoomLink(url, arrive, hear, status, scope)`, `class OnlineStore(...) : Store`, `fun roomCode(text: String): String`.
 
-- [ ] Port all five tests in `ios/Tests/OnlineTests.swift` against the same `rooms.json`, plus one for a silent connection
-- [ ] Implement, play a full week against the iPhone simulator with a server restart, commit
+- [x] Port all five tests in `ios/Tests/OnlineTests.swift` against the same `rooms.json`, plus one for a silent connection
+- [x] Implement, play a full week against the iPhone simulator with a server restart, commit
 
 ### Task 5: Release
 
 **Files:** Modify `android/app/build.gradle.kts`, `README.md`, `AGENTS.md`, `docs/playtest-data-catalog.json` if the telemetry review asks for it.
 
-- [ ] Create the signing key outside the repository. Build, install and play the shrunken release APK, then install it again over itself and confirm the save is unchanged
-- [ ] Run the telemetry review and the full web suite once, update the documents, open the PR
+- [x] Create the signing key outside the repository. Build, install and play the shrunken release APK, then install it again over itself and confirm the save is unchanged
+- [x] Run the telemetry review and the full web suite once, update the documents, open the PR
