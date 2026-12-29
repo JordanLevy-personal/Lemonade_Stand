@@ -22,6 +22,9 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        // A test build can use another room service: -ProomServer=ws://10.0.2.2:3111/ws/market
+        val rooms = providers.gradleProperty("roomServer").getOrElse("wss://jordanlevy.xyz/ws/market")
+        buildConfigField("String", "ROOM_SERVER", "\"$rooms\"")
     }
     signingConfigs {
         if (signing.containsKey("storeFile")) create("release") {
@@ -77,6 +80,7 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
+    maxParallelForks = 4
     systemProperty("engine", generated.resolve("assets/engine.js").path)
     systemProperty("rooms", rootDir.resolve("../ios/Tests/rooms.json").path)
     inputs.file(generated.resolve("assets/engine.js"))
