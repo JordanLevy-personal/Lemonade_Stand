@@ -11,6 +11,18 @@ Use Node 22.12+ and npm 10+. The project pins the Node 22 line in `.nvmrc`.
 - `npm run dev` is sufficient for Market Week. Select **Try Market Week** in the lobby or add `?play=market` to the client URL.
 - `npm run build:season` creates a self-contained `output/market-week.html` that plays offline. Open that file in a browser.
 
+## Market Week for Mac
+
+On macOS 14 or later with the Xcode command line tools, run `npm ci` and `npm run build:mac`. Open **output/Market Week.app**. The build targets the Mac running Node and is locally signed. It runs offline. The app uses SwiftUI and Canvas for the window and animation, AVAudioEngine for playback and JavaScriptCore for the shared Market Week rules. Classic rooms and multiplayer remain in the web game.
+
+For a quick look, enter market **2**, keep **Free picks** and **Bea**, then pick **Ice house**, **Weather mix** and **Strawberry**. Stock three cups for a quick sellout. Watch a customer take a sip and carry the cup away. A customer who misses the last cup may try another stand. Press Space to pause or use **2×**, **4×** or **See receipt**.
+
+Click the song title to switch between **Loose Change** (composed in Cuecraft) and **Penny Pier** (generated with Sound). Use the sliders for separate music and effects levels. Shift-Command-M toggles mute. The two original loops are bundled in `mac/Music`. The five short effects and their synthesizer are in `mac/Effects`.
+
+The app saves the current run and scores under `~/Library/Application Support/Market Week/MarketWeek-v1.json`, independent of the browser. Opening a stand commits the day's results before playback. If you quit mid-sale you return to the receipt. Use **Ledger → Export run data** to save a local JSON copy. Audio settings stay on this Mac.
+
+`npm run test:mac` builds an isolated test app, exercises the shared rules, save recovery, visitor paths, ledger and audio, and writes stills and a short mixer capture to `output/verification`. This check plays sound through the current output device.
+
 ## Compare the rules
 
 Try **seven days against Bea on market 2**. The first morning is hot with a berry festival. Consider whether to buy an ice house, play for repeat orders or prepare for more expensive lemons later. Pick one flavor each morning. Specialty flavoring is paid upfront for the whole batch. Unused lemons, sugar and ice carry over. The highest final cash wins, with reputation breaking ties.

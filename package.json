@@ -18,7 +18,9 @@
     "preview": "vite preview",
     "server:start": "tsx server/index.ts",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "build:mac": "node mac/build.mjs",
+    "test:mac": "node mac/build.mjs --verify"
   },
   "dependencies": {
     "react": "^19.2.4",

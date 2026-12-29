@@ -114,3 +114,10 @@ Original prompt: ok lets add a quick feature for computing the amount of cups th
 - Kept stock, recipe and price central. Added daily flavor forecasts, three computer rivals, optional persistent picks and matched market replays. Paired opening-pick runs exposed the cost of tying up cash on day one. The pilot fee fell from four dollars to two. Fixed rival funding when a price increase cancels a sugar discount.
 - Node 22 verification passed 187 tests, the production build and the standalone build. Verified seven days under each rule, 14 days solo and 30 days with three rivals in Chromium. Checked mobile layouts, controls, receipts, local export, reload and the return path to the lobby. The eight full-project ESLint findings match main.
 - Future playtests should check whether the day-four draw changes a plan and whether the longer seasons over-reward early purchases.
+
+## 2026-12-26 13:41:43 PST
+
+- Added an offline Mac app for Market Week. SwiftUI presents the existing local simulation through JavaScriptCore. The app uses its own save and exports the same ledger. Customer strolls, sips, expressions and exit paths follow the recorded visits and stockouts.
+- Bundled two original loops, Loose Change from Cuecraft and Penny Pier from Sound, and five synthesized effects. Track selection, independent levels and mute persist on the Mac.
+- Checked three complete seven-day variants, 100 visitors over four stands, solo refusals, an interrupted draft and service, export parity and the native mixer. In a live isolated game, verified pause, 4× speed, a mid-service soundtrack change, an automatic receipt, the following day and quit/relaunch during service. Clarified the missed-sales heading and the cue to skip the remaining crowd when everyone sells out.
+- All 187 shared tests and the web build passed. The bridge passes strict TypeScript and ESLint. Full-project lint still reports the eight errors in the existing client and server. Playtest telemetry stays unchanged. The local export already records all the customer outcomes used for playback.

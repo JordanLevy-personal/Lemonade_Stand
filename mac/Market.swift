@@ -1,0 +1,249 @@
+import Foundation
+import JavaScriptCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct Setup: Codable, Equatable {
+    var seed = Int.random(in: 1...999999)
+    var variant = "draft"
+    var days = 7
+    var rivals = ["premium"]
+    func matches(_ other: Setup) -> Bool {
+        seed == other.seed && days == other.days && rivals == other.rivals
+    }
+}
+
+struct Ingredients: Codable {
+    var lemons: Double
+    var sugar: Double
+    var ice: Double
+    static let empty = Ingredients(lemons: 0, sugar: 0, ice: 0)
+}
+struct Plan: Codable {
+    var flavor: String
+    var recipe: Ingredients
+    var price: Double
+    var cups: Int
+    var extra: Ingredients?
+}
+struct Visit: Decodable {
+    let id: Int
+    let winner: Int?
+    let satisfaction: Double
+    let preferred: String
+    let outOfStock: [Int]
+    let regular: Bool
+}
+struct Bill: Decodable {
+    let spend, unitCost, flavorCost: Double
+    let affordable: Bool
+    let purchases: Ingredients
+    let active: [String]
+}
+struct Report: Decodable {
+    let plan: Plan
+    let sold, returning, lostToRival, tooPricey, soldOut: Int
+    let opening, revenue, satisfaction, repBefore: Double
+    let effects: [String:Int]
+    let pick: String?
+}
+struct Closed: Decodable {
+    let visits: [Visit]
+    let results: [Report]
+}
+struct Stand: Decodable {
+    let name: String
+    let cash, reputation: Double
+    let inventory: Ingredients
+}
+struct Market: Decodable {
+    let day, visitors: Int
+    let headline, weather, favorite: String
+    let demand: [String:Int]
+    let prices: Ingredients
+}
+struct LedgerRow: Decodable {
+    let day, sold, cups: Int
+    let weather, flavor: String
+    let price, cash, change: Double
+    let pick: String?
+}
+struct Score: Decodable {
+    let config: Setup
+    let cash: Double
+    let margin: Double?
+    let picks: [String]
+    let sales: Int
+}
+struct LabelInfo: Decodable {
+    let name, description: String
+}
+struct Catalog: Decodable {
+    let perks, variants: [String:LabelInfo]
+}
+struct Game: Decodable {
+    let config: Setup
+    let receipt, decided, tie: Bool
+    let market: Market
+    let weathertype, hint: String
+    var plan: Plan
+    let pick: String?
+    let offers, perks, names: [String]
+    let fee, available, saved: Double
+    let bill: Bill
+    let stands: [Stand]
+    let costs: [String:Double]
+    let closed: Closed?
+    let ledger: [LedgerRow]
+    var completed: Bool { receipt && market.day == config.days }
+    var left: Double { available - bill.spend }
+    var canOpen: Bool { !receipt && decided && bill.affordable }
+}
+
+struct Snapshot: Decodable {
+    let game: Game?
+    let records: [Score]
+    let save: String
+}
+
+struct GameError: LocalizedError {
+    let errorDescription: String?
+    init(_ text: String) { errorDescription = text }
+}
+
+final class Simulation {
+    private let js = JSContext()!
+    init() {
+        let url = Bundle.main.url(forResource: "engine", withExtension: "js")!
+        js.evaluateScript(try! String(contentsOf: url, encoding: .utf8))
+    }
+    func call(_ name: String, _ input: [String:Any]? = nil) throws -> String {
+        js.exception = nil
+        let api = js.objectForKeyedSubscript("MarketEngine")!
+        var parameters = [String]()
+        if let input {
+            parameters.append(String(decoding: try JSONSerialization.data(withJSONObject: input), as: UTF8.self))
+        }
+        let value = api.invokeMethod(name, withArguments: parameters)
+        if let exception = js.exception { throw GameError(exception.toString()) }
+        guard let result = value?.toString() else { throw GameError("Market data unavailable.") }
+        return result
+    }
+    func change(_ kind: String, _ data: Any = NSNull()) throws -> Snapshot {
+        let json = try call("dispatch", ["kind":kind, "data":data])
+        return try JSONDecoder().decode(Snapshot.self, from: Data(json.utf8))
+    }
+    func catalogs() throws -> Catalog {
+        try JSONDecoder().decode(Catalog.self, from: Data(call("catalogs").utf8))
+    }
+}
+
+extension Encodable {
+    func dictionary() -> [String:Any] {
+        try! JSONSerialization.jsonObject(with: JSONEncoder().encode(self)) as! [String:Any]
+    }
+}
+
+@MainActor
+final class Store: ObservableObject {
+    private let sim = Simulation()
+    let saveURL: URL
+    let audio: SoundDesk
+    let catalog: Catalog
+    @Published var snapshot: Snapshot?
+    @Published var setup = Setup()
+    @Published var home = true
+    @Published var playing = false
+    @Published var error: String?
+    private var saveProtected = false
+    var game: Game? { snapshot?.game }
+
+    init(folder: URL, defaults: UserDefaults = .standard) {
+        self.saveURL = folder.appendingPathComponent("MarketWeek-v1.json")
+        self.audio = SoundDesk(defaults: defaults)
+        catalog = try! sim.catalogs()
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if FileManager.default.fileExists(atPath: saveURL.path) {
+                snapshot = try sim.change("load", String(contentsOf: saveURL, encoding: .utf8))
+                if let game { setup = game.config; home = false }
+            }
+        } catch {
+            saveProtected = true
+            self.error = "Couldn’t load the last market. Original save preserved. Play continues without saving.\n\(error.localizedDescription)"
+        }
+    }
+
+    @discardableResult
+    func send(_ kind: String, _ data: Any = NSNull()) -> Bool {
+        do {
+            let state = try sim.change(kind, data)
+            snapshot = state
+            if !saveProtected {
+                do {
+                    try Data(state.save.utf8).write(to: saveURL, options: .atomic)
+                } catch {
+                    self.error = "Couldn’t save this change. Keep the app open. \(error.localizedDescription)"
+                }
+            }
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+    }
+    func start() {
+        if send("start", setup.dictionary()) {
+            playing = false
+            home = false
+            audio.effect("pop")
+        }
+    }
+    func returnHome() {
+        if let game { setup = game.config }
+        playing = false
+        home = true
+    }
+    func edit(_ change: (inout Plan) -> Void) {
+        guard let g = game, !g.receipt else { return }
+        var plan = g.plan
+        change(&plan)
+        var data: [String:Any] = ["plan":plan.dictionary()]
+        if g.decided { data["pick"] = g.pick as Any? ?? NSNull() }
+        send("draft", data)
+    }
+    func choose(_ perk: String?) {
+        guard let g = game, !g.receipt else { return }
+        let data: [String:Any] = ["plan":g.plan.dictionary(), "pick":perk as Any? ?? NSNull()]
+        if send("draft", data) { audio.effect("pop") }
+    }
+    func open() {
+        guard game?.canOpen == true else { return }
+        if send("open") {
+            playing = true
+            audio.effect((game?.plan.cups ?? 0) > 0 ? "pour" : "select")
+        }
+    }
+    func finish() {
+        guard playing else { return }
+        playing = false
+        audio.effect("paper")
+    }
+    func next() {
+        if game?.completed == true { returnHome() }
+        else if send("continue") { audio.effect("select") }
+    }
+    func writeLedger(to url: URL) throws {
+        try sim.call("exportRun").write(to: url, atomically: true, encoding: .utf8)
+    }
+    func exportLedger() {
+        guard let config = game?.config else { return }
+        let dialog = NSSavePanel()
+        dialog.allowedContentTypes = [.json]
+        dialog.nameFieldStringValue = "Market-\(config.seed)-\(config.variant).json"
+        if dialog.runModal() == .OK, let url = dialog.url {
+            do { try writeLedger(to: url) }
+            catch { self.error = error.localizedDescription }
+        }
+    }
+}
