@@ -53,6 +53,12 @@
 ## Market Week Rooms
 
 - `src/game/season/online.ts` holds the protocol and `sealSeason`, which decides what each player may see. Check it whenever a day result, stand or market gains a field, so nothing private reaches another player.
-- Raise `PROTOCOL` there, and `OnlineStore.version` in `ios/MarketWeek/Online.swift`, only when an older app could no longer follow a room. Phone apps are updated by hand.
+- Raise `PROTOCOL` there, `OnlineStore.version` in `ios/MarketWeek/Online.swift` and its twin in `android/.../Online.kt`, only when an older app could no longer follow a room. Phone apps are updated by hand.
 - The server alone resolves room days. Keep solo play offline and its results unchanged. `golden.test.ts` guards them.
-- `bridge.test.ts` checks `ios/Tests/rooms.json`, which the iPhone tests read. After an intended change run `npx vitest run src/game/season/bridge.test.ts --update`, then the iPhone tests.
+- `bridge.test.ts` checks `ios/Tests/rooms.json`, which the iPhone and Android tests read. After an intended change run `npx vitest run src/game/season/bridge.test.ts --update`, then the iPhone and Android tests.
+
+## Market Week for Android
+
+- `android/` is a Kotlin and Compose port of the iPhone app. Both run `engine.js` from `mac/bridge.ts`. Put rules in the shared engine, and make a screen change in Swift and Kotlin together.
+- Run `npm run test:android` after changing the engine, the bridge or the room protocol.
+- Raise `versionCode` for each APK handed out. The signing key lives in `~/.marketweek`, never in Git.

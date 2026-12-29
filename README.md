@@ -1,6 +1,6 @@
 # Roguelike Lemonade Stand
 
-Run a lemonade stand, adjust your recipe for the weather, stock ingredients and set a price before the crowd arrives. Play Market Week alone or live with friends on the web and iPhone, or play the classic game.
+Run a lemonade stand, adjust your recipe for the weather, stock ingredients and set a price before the crowd arrives. Play Market Week alone or live with friends on the web, iPhone and Android, or play the classic game.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ Use Node 22.12+ and npm 10+. The project pins the Node 22 line in `.nvmrc`.
 
 ## Play Market Week online
 
-Two to four people can share a market on the web and iPhone. Choose **Play online**, then **Create a room**, and send the code or link. Everyone plans in private and locks in an order. The day opens when the last order is in, and everyone watches it on the same clock. The next day starts when everyone is ready.
+Two to four people can share a market on the web, iPhone and Android. Choose **Play online**, then **Create a room**, and send the code or link. Everyone plans in private and locks in an order. The day opens when the last order is in, and everyone watches it on the same clock. The next day starts when everyone is ready.
 
 - Leaving, losing signal or closing the app keeps your seat. The game waits. Reopen the app or link, or pick the game under **Your rooms**.
 - On a new device, enter the code and choose **I’m <name>**. This works while that seat is away, and it moves the seat.
@@ -23,7 +23,7 @@ Two to four people can share a market on the web and iPhone. Choose **Play onlin
 
 The room service checks and resolves every order. A device receives only what its player may see. The solo run is separate and still works offline.
 
-To test locally, run `npm run dev:lan`. A debug iPhone build connects to a local service with the launch arguments `-roomServer ws://127.0.0.1:3001/ws/market`.
+To test locally, run `npm run dev:lan`. A debug iPhone build connects to a local service with the launch arguments `-roomServer ws://127.0.0.1:3001/ws/market`. For Android, run `adb reverse tcp:3001 tcp:3001` and build with `./gradlew assembleDebug -ProomServer=ws://127.0.0.1:3001/ws/market`.
 
 ## Market Week for iPhone
 
@@ -56,6 +56,21 @@ With Xcode, the iOS SDK and XcodeGen installed, run `npm ci` and `npm run prepar
 - `npm run build:ios` builds the simulator app.
 - In Xcode, choose the **MarketWeek** scheme and an iPhone simulator, then use **Product → Test** for the native scenarios. They exercise save recovery, 7/14/30-day runs, visitor outcomes and the packaged audio.
 - For a device, choose your development team and an attached iPhone, then use **Product → Run**. Reinstall over the same bundle identifier to retain the local run. A development installation depends on its provisioning profile.
+
+## Market Week for Android
+
+The Android app matches the iPhone app: solo play offline, live rooms, Classic, both orientations, the same rules, art and music. It needs Android 8 or later. Saves, scores and ledgers stay on the phone. Share a ledger from the market menu or the report. It is distributed as an APK, not through Google Play, so the phone asks to allow installs from wherever the file was opened.
+
+### Building the Android app
+
+Install JDK 21 and the Android SDK with platform 37.2. Set `JAVA_HOME`, and put `sdk.dir` in `android/local.properties` or set `ANDROID_HOME`.
+
+- `npm run test:android` prepares the shared engine, art and sound, then runs the native tests against the same engine file and room fixture as the iPhone.
+- `npm run build:android` builds `android/app/build/outputs/apk/release/app-release.apk`. Without a signing key it is unsigned and will not install.
+- Raise `versionCode` in `android/app/build.gradle.kts` for every version you hand out. Use the same signing key each time. Android refuses an update signed with another key, and removing the app first deletes its saves.
+- The key is read from `~/.marketweek/signing.properties`, with `storeFile`, `password` and `alias`. Keep that folder backed up and out of Git.
+
+Some emulators draw icons as flat squares with their OpenGL driver. `adb shell setprop debug.hwui.renderer skiavk` and restarting the app fixes that.
 
 ## Market Week for Mac
 

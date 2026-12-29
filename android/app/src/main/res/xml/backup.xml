@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A seat in a room belongs to one phone, so its key is never copied. -->
+<data-extraction-rules>
+    <cloud-backup><exclude domain="sharedpref" path="rooms.xml" /></cloud-backup>
+    <device-transfer><exclude domain="sharedpref" path="rooms.xml" /></device-transfer>
+</data-extraction-rules>

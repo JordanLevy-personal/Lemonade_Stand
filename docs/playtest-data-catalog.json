@@ -443,8 +443,8 @@
     },
     {
       "name": "marketWeekRun",
-      "source": "Market Week ledger from src/game/season/book.ts, exported locally or retained in the iPhone app’s MarketWeek-History folder",
-      "rationale": "Compare management strategies, lemonade flavors, upgrades and computer rivals under matching conditions. On iPhone, replacing a run keeps its played days on the device. The active run can be replayed from the save. Manual exports remain available. No uploads or room database writes.",
+      "source": "Market Week ledger from src/game/season/book.ts, exported locally or retained in the phone apps’ MarketWeek-History folder",
+      "rationale": "Compare management strategies, lemonade flavors, upgrades and computer rivals under matching conditions. On iPhone and Android, replacing a run keeps its played days on the device. The active run can be replayed from the save. Manual exports remain available. No uploads or room database writes.",
       "implemented": true,
       "fields": [
         {
