@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -23,11 +24,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,14 +45,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -139,21 +149,26 @@ fun Words(text: String, modifier: Modifier = Modifier, size: Int = 15, weight: I
 
 /** One line that shrinks to the space it has. */
 @Composable
-fun Fit(text: String, modifier: Modifier = Modifier, size: Int = 15, weight: Int = 600, color: Color = Color.Unspecified, least: Float = 0.6f) =
-    Text(text, modifier.layout { words, space ->
-        val whole = words.measure(Constraints())
-        val scale = if (space.hasBoundedWidth && whole.width > space.maxWidth) max(least, space.maxWidth.toFloat() / whole.width) else 1f
-        val width = (whole.width * scale).roundToInt().coerceIn(space.minWidth, space.maxWidth)
-        val height = (whole.height * scale).roundToInt().coerceIn(space.minHeight, space.maxHeight)
-        layout(width, height) {
-            whole.placeWithLayer(0, 0) {
-                scaleX = scale
-                scaleY = scale
-                transformOrigin = TransformOrigin(0f, 0f)
-            }
+fun Fit(text: String, modifier: Modifier = Modifier, size: Int = 15, weight: Int = 600, color: Color = Color.Unspecified) =
+    Text(text, modifier.then(Shrink), color = color, softWrap = false, maxLines = 1, style = lettering(size, weight, 1.2))
+
+private const val SMALLEST = 0.6f
+private object Shrink : LayoutModifier {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val whole = measurable.measure(Constraints())
+        val scale = if (constraints.hasBoundedWidth && whole.width > constraints.maxWidth) max(SMALLEST, constraints.maxWidth.toFloat() / whole.width) else 1f
+        val width = (whole.width * scale).roundToInt().coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = (whole.height * scale).roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)
+        return layout(width, height) {
+            whole.placeWithLayer(0, 0) { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f) }
         }
-    }, color = color, softWrap = false, maxLines = 1,
-        style = lettering(size, weight, 1.2))
+    }
+    // The height never depends on the width, because the line never wraps.
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = (measurable.maxIntrinsicWidth(height) * SMALLEST).roundToInt()
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = measurable.maxIntrinsicWidth(height)
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.maxIntrinsicHeight(Constraints.Infinity)
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.maxIntrinsicHeight(Constraints.Infinity)
+}
 
 @Composable
 fun Glyph(icon: ImageVector, label: String? = null, size: Dp = 20.dp, tint: Color = LocalContentColor.current, modifier: Modifier = Modifier) =
@@ -170,6 +185,9 @@ fun Note(icon: ImageVector, text: String, modifier: Modifier = Modifier, size: I
         Glyph(icon, null, (size + 4).dp, tint)
         Words(text, size = size, weight = weight)
     }
+
+/** Fade each color instead of a flattened copy, which would crop the raised edge. */
+fun Modifier.faded(amount: Float) = graphicsLayer { alpha = amount; compositingStrategy = CompositingStrategy.ModulateAlpha }
 
 /** The chunky button used everywhere. Holding a repeating button keeps going. */
 @Composable
@@ -198,11 +216,11 @@ fun Press(act: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = fal
             if (value != null) stateDescription = value
             if (active != null) selected = active
         }.clickable(touch, null, enabled, role = Role.Button) { if (repeated) repeated = false else act() }
-            .alpha(if (enabled) 1f else 0.5f)
+            .faded(if (enabled) 1f else 0.5f)
             .offset(y = if (down) 2.dp else 0.dp)
             .drawBehind {
                 val round = CornerRadius((if (primary) 14.dp else 10.dp).toPx())
-                if (!down) drawRoundRect(edge, Offset(0f, depth.toPx()), cornerRadius = round)
+                if (!down) drawRoundRect(edge, Offset(0f, depth.toPx()), size, round)
                 drawRoundRect(fill, cornerRadius = round)
             }
             .heightIn(min = if (primary) 50.dp else 46.dp).padding(horizontal = if (compact) 7.dp else 12.dp),
@@ -234,9 +252,9 @@ fun Choice(chosen: Boolean, act: () -> Unit, modifier: Modifier = Modifier, enab
             if (label != null) contentDescription = label
             if (value != null) stateDescription = value
             selected = chosen
-        }.alpha(if (enabled) 1f else 0.6f)
+        }.faded(if (enabled) 1f else 0.6f)
             .drawBehind {
-                drawRoundRect((if (chosen) Pine else rgb(0xc8ae70)).copy(alpha = 0.35f), Offset(0f, 2.dp.toPx()), cornerRadius = CornerRadius(14.dp.toPx()))
+                drawRoundRect((if (chosen) Pine else rgb(0xc8ae70)).copy(alpha = 0.35f), Offset(0f, 2.dp.toPx()), size, CornerRadius(14.dp.toPx()))
             }
             .background(if (chosen) MintWash else rgb(0xfffef6), shape)
             .border(2.dp, if (chosen) rgb(0x188064) else Sand, shape)
@@ -245,6 +263,10 @@ fun Choice(chosen: Boolean, act: () -> Unit, modifier: Modifier = Modifier, enab
         content = content,
     )
 }
+
+@Composable
+fun switchColors() = SwitchDefaults.colors(checkedTrackColor = Pine, checkedThumbColor = Cream,
+    uncheckedTrackColor = rgb(0xd9d2b8), uncheckedThumbColor = Cream, uncheckedBorderColor = rgb(0xb9b092))
 
 @Composable
 fun MenuButton(show: () -> Unit) = Box(
@@ -324,6 +346,7 @@ fun Fold(title: String, size: Int = 14, icon: ImageVector? = null, open: Boolean
 }
 
 /** Follows the finger at once while the rules catch up. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Dial(value: Double, range: ClosedFloatingPointRange<Double>, step: Double?, label: String, words: String, modifier: Modifier = Modifier,
          done: () -> Unit = {}, change: (Double) -> Unit) {
@@ -334,18 +357,24 @@ fun Dial(value: Double, range: ClosedFloatingPointRange<Double>, step: Double?, 
         if (value != held) delay(400)
         held = null
     }
+    val colors = SliderDefaults.colors(thumbColor = Pine, activeTrackColor = Pine, inactiveTrackColor = rgb(0xd9d2b8),
+        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
+    val state = remember(range, step) {
+        SliderState(value.toFloat(), step?.let { ((range.endInclusive - range.start) / it).roundToInt() - 1 }?.coerceAtLeast(0) ?: 0,
+            range.start.toFloat()..range.endInclusive.toFloat())
+    }
+    state.value = (held ?: value).toFloat()
     Slider(
-        (held ?: value).toFloat(), { n ->
+        state, { n ->
             val next = if (step == null) n.toDouble() else tenth(n.toDouble())
             dragging = true
             if (next != (held ?: value)) { held = next; change(next) }
         },
         modifier.semantics { contentDescription = label; stateDescription = words },
-        valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
-        steps = step?.let { ((range.endInclusive - range.start) / it).roundToInt() - 1 }?.coerceAtLeast(0) ?: 0,
         onValueChangeFinished = { dragging = false; done() },
-        colors = SliderDefaults.colors(thumbColor = Pine, activeTrackColor = Pine, inactiveTrackColor = rgb(0xd9d2b8),
-            activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+        colors = colors,
+        thumb = { Box(Modifier.size(26.dp).background(Cream, CircleShape).padding(2.dp).background(Pine, CircleShape)) },
+        track = { SliderDefaults.Track(it, Modifier.height(8.dp), colors = colors, thumbTrackGapSize = 0.dp, drawStopIndicator = null, trackInsideCornerSize = 0.dp) },
     )
 }
 

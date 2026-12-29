@@ -21,7 +21,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -246,7 +245,7 @@ fun Seats(people: List<Person>, status: (Person) -> String) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         for (row in people.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             for (person in row) Row(
-                Modifier.weight(1f).alpha(if (person.here) 1f else 0.6f).background(MintWash, RoundedCornerShape(12.dp)).semantics(mergeDescendants = true) {}.padding(8.dp),
+                Modifier.weight(1f).faded(if (person.here) 1f else 0.6f).background(MintWash, RoundedCornerShape(12.dp)).semantics(mergeDescendants = true) {}.padding(8.dp),
                 Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
             ) {
                 Image(art.seller(person.seller), null, Modifier.height(42.dp))
