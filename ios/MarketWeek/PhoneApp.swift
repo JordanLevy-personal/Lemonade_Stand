@@ -26,7 +26,7 @@ struct MarketWeekPhone: App {
 
     var body: some Scene {
         WindowGroup {
-            PhoneRoot(store: store)
+            PhoneHome(store: store)
                 .task(id: phase) {
                     if phase == .active {
                         do {
@@ -109,9 +109,38 @@ private struct CameraEdge: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: Reader, context: Context) {}
 }
 
+/// The solo market, or a room beside it.
+private struct PhoneHome: View {
+    @ObservedObject var store: Store
+    @State private var online: OnlineStore?
+    @Environment(\.scenePhase) private var phase
+    var body: some View {
+        Group {
+            if let online {
+                PhoneRoot(store: online) {
+                    online.quit()
+                    self.online = nil
+                    if let game = store.game { store.audio.suggest(game.soundtrack) }
+                }
+            } else {
+                PhoneRoot(store: store) { online = OnlineStore(sharing: store) }
+            }
+        }
+        .onAppear {
+            // Closing the app in the middle of a game reopens on that game.
+            if online == nil && OnlineStore.seated() != nil { online = OnlineStore(sharing: store) }
+        }
+        .onChange(of: phase) { _, phase in
+            if phase == .active { online?.wake() }
+        }
+    }
+}
+
 struct PhoneRoot: View {
     @Environment(\.verticalSizeClass) private var verticalSize
     @ObservedObject var store: Store
+    /// Go to the rooms, or back from them.
+    let cross: () -> Void
     @State private var sheet: PhoneSheet?
     @State private var finalReceipt = false
     @State private var cameraOnRight: Bool?
@@ -135,7 +164,11 @@ struct PhoneRoot: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            if store.home || store.game == nil {
+            if let online = store.online { RoomStatus(store: online) }
+            if let online = store.online, online.game == nil || online.room == nil || online.room?.phase == "lobby" {
+                topBar
+                PhoneOnline(store: online, exit: cross)
+            } else if store.online == nil && (store.home || store.game == nil) {
                 topBar
                 PhoneWelcome(store: store)
             } else if let g = store.game {
@@ -147,6 +180,8 @@ struct PhoneRoot: View {
                     } else {
                         PhoneReceipt(store: store, g: g, day: day, menu: { sheet = .menu }) { finalReceipt = false }
                     }
+                } else if let online = store.online, let room = online.room, room.order != nil {
+                    PhoneLocked(store: online, g: g, room: room) { sheet = .menu }
                 } else {
                     PhoneCounter(store: store, g: g, menu: { sheet = .menu }) { sheet = .shop }
                 }
@@ -160,6 +195,7 @@ struct PhoneRoot: View {
         .onChange(of: store.home) { _, home in
             if home { finalReceipt = false }
         }
+        .onChange(of: store.online?.room?.code) { _, _ in finalReceipt = false }
         .fullScreenCover(isPresented:$store.classic,onDismiss:{ store.audio.start() }) { Classic() }
         .sheet(item: $sheet) { item in
             PhonePanel(store: store, item: item).preferredColorScheme(.light)
@@ -171,14 +207,22 @@ struct PhoneRoot: View {
 
     private var topBar: some View {
         HStack(spacing: 1) {
-            Button {
-                store.audio.suspend()
-                store.classic = true
-            } label: {
-                Label("Classic · Online", systemImage:"person.2.fill")
-                    .font(face(16,.heavy)).foregroundStyle(Color.lemon)
-                    .frame(minHeight:44).padding(.leading,8)
-            }.accessibilityHint("Original web game with single player and multiplayer rooms")
+            if store.online != nil {
+                Text("Play online").font(face(18,.heavy)).foregroundStyle(Color.lemon)
+                    .padding(.leading,8).accessibilityAddTraits(.isHeader)
+            } else {
+                Button(action: cross) {
+                    Label("Play online", systemImage:"person.2.fill")
+                        .font(face(16,.heavy)).foregroundStyle(Color.lemon)
+                        .frame(minHeight:44).padding(.horizontal,8)
+                }.accessibilityHint("Live Market Week rooms for two to four people")
+                Button("Classic") {
+                    store.audio.suspend()
+                    store.classic = true
+                }
+                .font(face(15,.semibold)).frame(minHeight:44).padding(.horizontal,8)
+                .accessibilityHint("Original web game with single player and multiplayer rooms")
+            }
             Spacer()
             if !(store.snapshot?.records.isEmpty ?? true) {
                 Button { sheet = .scores } label: {

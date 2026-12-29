@@ -204,7 +204,7 @@ struct ParkView: View {
                 let sign = game.stands[i].name + "  " + (depleted ? "Sold out" : price)
                 let height = min((live ? 0.53 : 0.67)*h, 0.237*w, h * 0.88 - 38)
                 cart(&ctx,x:x,ground:h*(live ? 0.696 : 0.88),height:height,seat:i,sign:sign,
-                     name:game.stands[i].name,time:reduced ? 0 : t,serving:!reduced && street?.serving(at:t,seat:i) == true,drinks:drinks(game,i,t))
+                     name:game.stands[i].portrait,time:reduced ? 0 : t,serving:!reduced && street?.serving(at:t,seat:i) == true,drinks:drinks(game,i,t))
             }
         } else {
             cart(&ctx,x:w*0.694,ground:h*0.888,height:min(w*0.29,h*0.826),seat:0,sign:nil)
@@ -541,7 +541,7 @@ private extension ParkView {
             if let street { service(&ctx,stage,game,street,t) }
             else {
                 for i in game.stands.indices {
-                    phoneCart(&ctx,x:stage.x(i),ground:stage.front,height:stage.cartHeight,seat:i,name:game.stands[i].name,time:motion,drinks:drinks(game,i,t))
+                    phoneCart(&ctx,x:stage.x(i),ground:stage.front,height:stage.cartHeight,seat:i,name:game.stands[i].portrait,time:motion,drinks:drinks(game,i,t))
                 }
                 strollers(&ctx,size,t,height:min(110,stage.h*0.42))
                 if weather == "raining" { drawRain(&ctx,size:size,time:motion) }
@@ -604,7 +604,7 @@ private extension ParkView {
         for rear in [true,false] {
             for i in game.stands.indices where stage.rear(i) == rear {
                 phoneCart(&ctx,x:stage.x(i),ground:stage.ground(i),height:stage.cartHeight,seat:i,
-                          name:game.stands[i].name,time:reduced ? 0 : t,serving:!reduced && street.serving(at:t,seat:i),drinks:drinks(game,i,t))
+                          name:game.stands[i].portrait,time:reduced ? 0 : t,serving:!reduced && street.serving(at:t,seat:i),drinks:drinks(game,i,t))
             }
             for item in figures.filter({ $0.rear == rear }).sorted(by:{ $0.figure.foot.y < $1.figure.foot.y }) {
                 item.figure.draw(&ctx,reduced:reduced)

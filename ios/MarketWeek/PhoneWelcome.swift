@@ -15,7 +15,7 @@ struct PhoneWelcome: View {
             if wide {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
-                        title.clipped()
+                        MarketTitle().clipped()
                         VStack(spacing: 7) { marketOptions }
                             .padding(.horizontal, 14).padding(.vertical, 10)
                     }
@@ -37,7 +37,7 @@ struct PhoneWelcome: View {
             } else {
                 ScrollView {
                     VStack(spacing: 0) {
-                        title.frame(height: max(174, min(265, geo.size.height - 492)))
+                        MarketTitle().frame(height: max(174, min(265, geo.size.height - 492)))
                         VStack(alignment: .leading, spacing: 12) {
                             marketOptions
                             upgrades
@@ -111,28 +111,6 @@ struct PhoneWelcome: View {
             .font(face(13, .semibold)).frame(maxWidth: .infinity)
     }
 
-    private var title: some View {
-        GeometryReader { geo in
-            ZStack {
-                ParkView(game: nil).accessibilityHidden(true)
-                VStack(spacing: -10) {
-                    Text("Market")
-                    Text("Week")
-                }
-                .font(face(min(geo.size.width * 0.127, geo.size.height * 0.233), .black))
-                .tracking(-2).foregroundStyle(Color.lemon)
-                .shadow(color: .darkPine, radius: 0, x: 2, y: 3)
-                .shadow(color: .darkPine, radius: 0, x: -2, y: 1)
-                .shadow(color: .darkPine, radius: 0, x: 0, y: -2)
-                .shadow(color: .cream, radius: 0, x: 0, y: 3)
-                .rotationEffect(.degrees(-6))
-                .position(x: geo.size.width * 0.286, y: geo.size.height * 0.285)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-            }
-        }
-    }
-
     private func selection<T: Hashable>(_ values: [T], selected: Binding<T>, name: @escaping (T) -> String) -> some View {
         HStack(spacing: 7) {
             ForEach(values, id: \.self) { value in
@@ -193,5 +171,29 @@ struct PhoneWelcome: View {
                       systemImage: "play.fill").frame(maxWidth: .infinity)
             }.buttonStyle(Press(primary: true))
         }.phoneCheckout(wide: wide)
+    }
+}
+
+struct MarketTitle: View {
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                ParkView(game: nil).accessibilityHidden(true)
+                VStack(spacing: -10) {
+                    Text("Market")
+                    Text("Week")
+                }
+                .font(face(min(geo.size.width * 0.127, geo.size.height * 0.233), .black))
+                .tracking(-2).foregroundStyle(Color.lemon)
+                .shadow(color: .darkPine, radius: 0, x: 2, y: 3)
+                .shadow(color: .darkPine, radius: 0, x: -2, y: 1)
+                .shadow(color: .darkPine, radius: 0, x: 0, y: -2)
+                .shadow(color: .cream, radius: 0, x: 0, y: 3)
+                .rotationEffect(.degrees(-6))
+                .position(x: geo.size.width * 0.286, y: geo.size.height * 0.285)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
+        }
     }
 }

@@ -79,10 +79,12 @@ struct RunReport: Decodable {
 
     static func read(_ data: Data) throws -> RunReport {
         let report = try JSONDecoder().decode(Self.self, from:data)
-        guard report.version == 1, [7,14,30].contains(report.days),
-              report.daysPlayed.count == report.days, report.rivals.count <= 3,
+        // People in a room are not listed as rivals, so a room has more stands.
+        let stands = report.daysPlayed.first?.stands.count ?? 0
+        guard report.version == 1, [7,14,30].contains(report.days), report.daysPlayed.count == report.days,
+              (1...4).contains(stands), report.rivals.isEmpty || stands == report.rivals.count + 1,
               report.daysPlayed.enumerated().allSatisfy({ index, day in
-                  day.market.day == index + 1 && day.stands.count == report.rivals.count + 1
+                  day.market.day == index + 1 && day.stands.count == stands
               }) else { throw GameError("This ledger is incomplete.") }
         return report
     }
