@@ -1,6 +1,7 @@
 declare module 'ws' {
   import type { IncomingMessage, Server as HttpServer } from 'node:http'
   import { EventEmitter } from 'node:events'
+  import type { Duplex } from 'node:stream'
 
   export type RawData = string | Buffer | ArrayBuffer | Buffer[]
 
@@ -11,6 +12,7 @@ declare module 'ws' {
     send(data: string): void
     ping(data?: RawData): void
     close(code?: number, data?: string): void
+    terminate(): void
     on(event: 'open', listener: () => void): this
     on(event: 'message', listener: (data: RawData) => void): this
     on(event: 'ping', listener: (data: Buffer) => void): this
@@ -28,7 +30,8 @@ declare module 'ws' {
   export { WebSocket }
 
   export class WebSocketServer extends EventEmitter {
-    constructor(options: { server: HttpServer; path?: string })
+    constructor(options: { server: HttpServer; path?: string } | { noServer: true; maxPayload?: number })
+    handleUpgrade(request: IncomingMessage, socket: Duplex, head: Buffer, callback: (client: WebSocket) => void): void
     close(callback?: (error?: Error) => void): void
     on(event: 'connection', listener: (socket: WebSocket, request: IncomingMessage) => void): this
   }
