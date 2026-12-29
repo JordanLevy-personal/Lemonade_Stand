@@ -156,3 +156,7 @@ Original prompt: ok lets add a quick feature for computing the amount of cups th
 - Final decision suite completed 56,400 games. A separate replay of the adaptive draft study completed 240. See docs/market-week-decisions.md for comparable seeds, results and limitations.
 - Rechecked production and offline web builds, the deployment path, Chromium and WebKit, 96 chart selections, and 42 layout cases. Verified 212 Vitest cases, 11 iOS tests and Mac checks. Replaying two UI games through iOS matched 44 days and 2,826 visitors. Full lint still reports the same eight pre-existing Classic client and socket server diagnostics. New modules pass.
 - Installed signed 1.0 (7) in place over 1.0 (6) and verified the launch, retained settings, active game and archived ledgers. Private copies and audio working material are outside the checkout. The production deployment still follows main.
+
+## 2026-12-28 02:16:53 PST
+
+- Balanced the six tracks by listening at fixed gain and comparing prominent sections. Share per-song playback trims across browser and native. Preserve the source recordings, game engine, effects and user preferences. Verified native output, browser gain ramps, pause, automatic and pinned choices, and the signed in-place iPhone build 8 upgrade.

@@ -41,6 +41,7 @@ export async function buildAssets(res) {
   // Preserve the two shipped native masters. The other four scores use the
   // same gapless MP3 exports as the browser, with one copy in the bundle.
   const native = await readdir('mac/Music')
+  await copyFile('src/season/music/mix.json',res+'/mix.json')
   for (const file of await readdir('src/season/music')) {
     if (file.endsWith('.mp3') && !native.includes(file.replace('.mp3','.m4a'))) {
       await copyFile('src/season/music/'+file,res+'/'+file)

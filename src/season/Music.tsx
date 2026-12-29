@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { tracks } from '../game/season/soundtrack'
 import type { Track } from '../game/season/soundtrack'
+import trimDB from './music/mix.json'
 
 // Vite emits asset URLs for the site and embeds the same six recordings
 // in the offline build. Only decode the recording that's about to play.
@@ -73,7 +74,9 @@ class Player {
       }
       const now = ctx.currentTime
       const end = now + (this.current ? 0.85 : 0.32)
-      gain.gain.setValueAtTime(0,now).linearRampToValueAtTime(1,end)
+      // Each side of a crossfade keeps its own trim. The master belongs to the player.
+      const target = 10 ** (trimDB[song] / 20)
+      gain.gain.setValueAtTime(0,now).linearRampToValueAtTime(target,end)
       source.start(now)
       if (this.current) {
         // Tapping through the favorites should not leave a stack of older

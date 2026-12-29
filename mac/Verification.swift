@@ -139,11 +139,25 @@ struct Verification {
         desk.effect("paper")
         wait(1)
         desk.choose(nil)
+        let expected: [Track:Float] = [.sound:1, .cuecraft:0.74989, .rain:1, .heat:0.89125, .festival:0.50119, .outing:1]
         for song in Track.allCases {
             desk.suggest(song)
             wait(1.7)
             precondition(desk.track == song && desk.running && desk.issue == nil)
+            precondition(abs(desk.playingVolume - Float(desk.music) * expected[song]!) < 0.001)
         }
+        desk.choose(.festival)
+        desk.suggest(.sound)
+        wait(1)
+        precondition(desk.track == .festival && abs(desk.playingVolume - Float(desk.music) * 0.50119) < 0.001)
+        let volume = desk.music
+        desk.music = 0.2
+        wait(0.5)
+        precondition(abs(desk.playingVolume - 0.10024) < 0.001)
+        desk.music = volume
+        desk.choose(nil)
+        wait(1)
+        precondition(desk.track == .sound && abs(desk.playingVolume - Float(volume)) < 0.001)
         desk.muted = true
         wait(1)
         desk.muted = false
