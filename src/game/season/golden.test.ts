@@ -31,8 +31,8 @@ function play(config: Config) {
       plan.second = { flavor: plan.flavor === 'mint' ? 'classic' : 'mint', cups: 2 }
     }
     const order = fitPlan(prepareOrder(run, plan, pick), today(run), plan)
-    // The wording around scouting is presentation, added for rooms.
-    notes.push({ ...morning(run, order, pick), scouting: undefined })
+    // Counter wording is presentation. It can change without changing a run.
+    notes.push({ ...morning(run, order, pick), scouting: undefined, limit: undefined, limitReason: undefined })
     run = playDay(run, { plan: order, pick })
     notes.push(feedback(run, run.history.at(-1)!))
   }
@@ -40,12 +40,12 @@ function play(config: Config) {
 }
 
 it.each<[number, Config['days'], Variant, Strategy[], string]>([
-  [2, 7, 'draft', ['premium'], '18f21a9e'],
-  [7, 7, 'classic', [], 'c120b361'],
-  [31, 14, 'invest', ['bargain', 'premium', 'seasonal'], '75e27b3e'],
-  [404, 14, 'draft', ['bargain', 'seasonal'], '94b4a184'],
-  [5150, 7, 'invest', ['seasonal'], 'b3422ed6'],
-  [90210, 14, 'draft', [], 'a4b8abb7'],
+  [2, 7, 'draft', ['premium'], 'b449f212'],
+  [7, 7, 'classic', [], '40ca0ffb'],
+  [31, 14, 'invest', ['bargain', 'premium', 'seasonal'], '21e6271c'],
+  [404, 14, 'draft', ['bargain', 'seasonal'], '87a0273'],
+  [5150, 7, 'invest', ['seasonal'], '3b1fd51e'],
+  [90210, 14, 'draft', [], '73e43bb'],
 ])('replays solo market %i exactly as before', (seed, days, variant, rivals, expected) => {
   expect(play({ seed, days, variant, rivals })).toBe(expected)
 })

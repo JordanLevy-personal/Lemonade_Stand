@@ -315,7 +315,11 @@ private fun Shop(store: Store, g: Game, show: (Sheet) -> Unit) = Paper(gap = if 
             Fit(supply.band + supply.trend, size = 12, weight = BOLD)
         }
     }
-    Words("Stock for ${g.board.coverage} cups · ${g.stands.size} stand${if (g.stands.size == 1) "" else "s"} sharing ${g.market.visitors} visitors", size = 14)
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Words("${g.stands.size} stand${if (g.stands.size == 1) "" else "s"} sharing ${g.market.visitors} visitors", size = 14)
+        Words(g.board.limit, size = 14, weight = HEAVY)
+        if (g.board.limitReason.isNotEmpty()) Words(g.board.limitReason, size = 14, weight = MEDIUM)
+    }
     Adjuster("Cups to stock", g.plan.cups.toString(), listOf("−10" to -10, "−1" to -1, "+1" to 1, "+10" to 10), "cups", g.plan.cups == 0) { n ->
         store.edit { it.resized(max(0, it.cups + n)) }
     }

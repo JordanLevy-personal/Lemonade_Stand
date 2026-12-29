@@ -50,6 +50,7 @@ struct Verification {
         precondition(!s.playing && !s.game!.bill.affordable)
         s.send("fit")
         precondition(s.game!.canOpen)
+        precondition(s.game!.board.limit == "You can stock up to \(s.game!.plan.cups) cups")
         try capture(s,"planning")
         let staged = Store(folder:folder,defaults:defaults)
         precondition(staged.game?.pick == "freezer" && staged.game?.plan.price == 2.45)
@@ -117,6 +118,21 @@ struct Verification {
         precondition(s.game!.closed!.visits.allSatisfy{$0.winner == nil})
         let single = Promenade(s.game!.closed!)
         try capture(s,"expensive",at:single.walks[3].handoff+0.1)
+        // Plenty in the pantry, but only pennies left for flavoring.
+        s.returnHome()
+        s.start()
+        s.choose(nil)
+        s.edit { $0.price = 99; $0.cups = 1; $0.recipe = Ingredients(lemons:3,sugar:3,ice:0); $0.extra = Ingredients(lemons:20,sugar:20,ice:0) }
+        while s.game!.left >= s.game!.market.prices.sugar { s.edit { $0.extra?.sugar += 1 } }
+        s.open()
+        s.finish()
+        s.next()
+        s.edit { $0.lead(with:"strawberry") }
+        s.send("fit")
+        precondition(s.game!.board.limitReason.contains("Strawberry flavoring costs 18¢"))
+        try capture(s,"limited",compact:true)
+        s.edit { $0.lead(with:"classic") }
+        precondition(s.game!.board.limitReason.isEmpty)
         precondition(s.error == nil)
         print("Passed UI, interruption, queue and comparison checks")
         let desk = s.audio

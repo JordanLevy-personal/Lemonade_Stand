@@ -101,7 +101,7 @@ struct Board: Decodable {
     let combos: [Combo]
     let supplies: [Supply]
     let cost, scoutPrice: Double
-    let coverage: Int
+    let limit, limitReason: String
     let breakEven: Int?
     let taste, intel: String
     let news, risk, reputation, protection: String

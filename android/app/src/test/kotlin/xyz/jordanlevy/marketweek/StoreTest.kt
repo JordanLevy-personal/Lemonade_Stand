@@ -77,6 +77,12 @@ class StoreTest {
         store.settled()
         assertEquals(cups + 60, store.game!!.plan.cups)
         assertEquals(cups + 60, store().game!!.plan.cups)
+        // The counter's limit is the last batch the stand can pay for.
+        val limit = store.game!!.board.limit.filter(Char::isDigit).toInt()
+        store.edit { it.resized(limit) }; store.settled()
+        assertTrue(store.game!!.bill.affordable)
+        store.edit { it.resized(limit + 1) }; store.settled()
+        assertFalse(store.game!!.bill.affordable)
     }
 
     @Test fun aNewRunKeepsTheOldLedgerOnce() = runBlocking {

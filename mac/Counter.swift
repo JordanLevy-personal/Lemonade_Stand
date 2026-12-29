@@ -36,7 +36,8 @@ struct Counter: View {
                 HStack {
                     Text("Today’s lemonade").font(face(19,.heavy))
                     Spacer()
-                    Text("Fans pay more for their favorite. Flavoring expires at close.").font(face(13,.medium))
+                    Text(g.board.limitReason.isEmpty ? "Fans pay more for their favorite. Flavoring expires at close." : g.board.limitReason)
+                        .font(face(13,.medium))
                 }
                 HStack(spacing:12) {
                     ForEach(["classic","strawberry","mint"],id:\.self) { f in
@@ -87,9 +88,10 @@ struct Counter: View {
                         HStack {
                             Text("Cups to stock")
                             Spacer()
+                            Text(g.board.limit).font(face(13,.medium)).lineLimit(1).minimumScaleFactor(0.8).help(g.board.limitReason)
                             Adjuster(value:String(g.plan.cups),label:"cups") { n in
                                 store.edit { $0.resize(to:max(0,$0.cups + n)) }
-                            }
+                            }.fixedSize()
                         }
                         HStack {
                             Text("Price per cup")

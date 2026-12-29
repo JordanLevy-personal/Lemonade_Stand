@@ -341,8 +341,13 @@ struct PhoneCounter: View {
                     }
                 }
             }.buttonStyle(.plain)
-            Text("Stock for \(g.board.coverage) cups · \(g.stands.count) stand\(g.stands.count == 1 ? "" : "s") sharing \(g.market.visitors) visitors")
-                .font(face(14,.semibold))
+            VStack(alignment:.leading,spacing:2) {
+                Text("\(g.stands.count) stand\(g.stands.count == 1 ? "" : "s") sharing \(g.market.visitors) visitors").font(face(14,.semibold))
+                Text(g.board.limit).font(face(14,.heavy))
+                if !g.board.limitReason.isEmpty {
+                    Text(g.board.limitReason).font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+                }
+            }
             adjuster("Cups to stock",String(g.plan.cups),steps:[("−10",-10),("−1",-1),("+1",1),("+10",10)],unit:"cups",empty:g.plan.cups == 0) { n in
                 store.edit { $0.resize(to:max(0,$0.cups + n)) }
             }

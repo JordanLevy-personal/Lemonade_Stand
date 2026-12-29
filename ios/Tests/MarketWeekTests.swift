@@ -64,6 +64,20 @@ final class MarketWeekTests: XCTestCase {
     }
 
     @MainActor
+    func testCounterPromisesTheBatchThatFitsTheBudget() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:folder) }
+        let store = Store(folder:folder,defaults:UserDefaults(suiteName:UUID().uuidString)!)
+        store.setup = Setup(seed:2,variant:"draft",days:7,rivals:["bargain"])
+        store.start()
+        store.choose(nil)
+        store.edit { $0.lead(with:"strawberry"); $0.resize(to:99) }
+        let limit = try XCTUnwrap(store.game?.board.limit)
+        store.send("fit")
+        XCTAssertEqual(limit,"You can stock up to \(try XCTUnwrap(store.game).plan.cups) cups")
+    }
+
+    @MainActor
     func testStorageCostsForecastAndGearRemoval() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:folder) }

@@ -14,6 +14,8 @@ The forecast shows tomorrow's four chances, the likely crowd size and how much f
 
 Loss rounds to a tenth of a lemon with a minimum of one tenth on a positive exposed balance. Sugar keeps. Exposed ice melts. That makes sugar a straightforward bulk buy when there is cash to spare. The forecast matters most when extra lemons are cheap but tomorrow may be hot. The same storage rules apply to every stand and to days off.
 
+The counter shows the largest batch you can stock for the selected flavor. It counts pantry, cash and flavoring, so it always agrees with Fit budget. If flavoring is the limit, a second line gives its cost. Discounts from upgrades apply to supplies for the current batch. Extras cost full price.
+
 The refrigerator costs **$6 for the run**. Each morning, decide whether to spend **75¢ that night**. Power protects up to 40 lemons and 12 ice cubes. The limits let an ordinary batch fit while leaving a cost to overbuying. The counter estimates the value protected at today's prices if you sell out and the forecast holds. The receipt uses actual unsold supplies and the weather that arrived. There is no final-night power bill or refrigerator purchase. The final report writes off leftover inventory.
 
 The earlier $8 purchase and $1 nightly bill made the appliance a poor bet through most two-week trials. The lower price still asks the player to give up opening stock, especially in a short run. Power is an explicit daily choice to avoid a surprise deduction from a tight budget.
