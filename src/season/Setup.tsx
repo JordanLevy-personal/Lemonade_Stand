@@ -38,9 +38,9 @@ export function Setup({ book, resume, start, online }: {
   const previous = book.session?.run
   const unfinished = previous && previous.history.length < previous.config.days
   const [replace, setReplace] = useState(false)
-  const [config, setConfig] = useState<Config>(() => previous?.config ?? {
-    seed: shuffle(), variant: 'draft', rivals: ['premium'], days: 7,
-  })
+  const [config, setConfig] = useState<Config>(() => ({
+    seed: shuffle(), variant: 'draft', rivals: ['premium'], days: 7, ...previous?.config, rules: 4,
+  }))
   const { days, variant, rivals, seed } = config
   function update(patch: Partial<Config>) {
     setConfig({ ...config, ...patch })

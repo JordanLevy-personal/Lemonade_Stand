@@ -115,7 +115,7 @@ export function Rain() {
 }
 
 function Walker({ walk, now, scale }: { walk: Street['walks'][number]; now: number; scale:number }) {
-  const { handoff,direction,speed,target,drink,pause,lane,id } = walk
+  const { handoff,direction,speed,target,drink,pause,lane,id,flyer } = walk
   const age = now - handoff
   const distance = Math.min(age,0) + Math.max(age-pause,0)
   const x = target + direction*distance*speed
@@ -127,6 +127,9 @@ function Walker({ walk, now, scale }: { walk: Street['walks'][number]; now: numb
   return <g transform={'translate(' + x*800 + ' ' + y + ') scale(' + (direction*scale) + ' ' + scale + ')'}>
     <svg x="-36" width="72" height={height} viewBox="0 0 72 128">
       <Neighbor index={id}/>
+      {flyer && age < 0 && <g data-flyer transform="translate(56 62) rotate(9)" stroke="#452d38" strokeWidth="2" strokeLinejoin="round">
+        <path d="M-9-13H9V12H-9Z" fill="#ffdf4c"/><path d="M-5-6H5M-5 0H5M-5 6H1" fill="none" strokeWidth="1.8"/>
+      </g>}
       {drink && age >= 0 && <g data-cup={drink} transform={'translate(57 ' + (66-13*sip) + ') rotate(' + (-sip*12) + ')'}
         stroke="#452d38" strokeWidth="2" strokeLinejoin="round">
         <path d="M-8-17h6l5 11" fill="none" strokeWidth="5"/>

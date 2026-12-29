@@ -1,16 +1,16 @@
 import { useRef, useState } from 'react'
 import { RangeSliderField } from '../RangeSliderField'
-import { Outlook } from './Weather'
+import { Outlook, WeatherMark } from './Weather'
 import { morning } from '../game/season/insights'
 import { emptyInventory } from '../game/engine'
 import { prepareOrder, drawDays, fitPlan, offersFor, today, variants } from '../game/season/season'
-import { perkInfo, quote, splitBatch, supplySavings } from '../game/season/market'
+import { modern as isModern, perkInfo, quote, splitBatch, supplySavings } from '../game/season/market'
 import type { Draft, Session } from '../game/season/book'
 import { flavors } from '../game/season/types'
 import type { Flavor, Perk, Plan } from '../game/season/types'
-import { change, fruit, icons, ingredients, money, tip } from './ui'
+import { change, fruit, icons, ingredients, money, tip, weather } from './ui'
 
-function Stepper({ label, value, edit, step = 1, onFocus, onBlur }: {
+export function Stepper({ label, value, edit, step = 1, onFocus, onBlur }: {
   label: string; value: number; edit: (value: number) => void; step?: number
   onFocus?: () => void; onBlur?: () => void
 }) {
@@ -69,10 +69,14 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
     !cups ? 'Closed today. Gear, scouting and power still cost cash.' :
     price < bill.unitCost ? 'This price is below today’s cost per cup.' :
     market.day === run.config.days ? 'Final day. Unused supplies have no cash value.' :
-    cups > market.visitors ? 'More cups than visitors. Leftovers may spoil.' : ''
-  const modern = plan.edition === 3
+    cups > market.visitors + (stand.invited?.high ?? 0) ? 'More cups than visitors. Leftovers may spoil.' : ''
+  const modern = isModern(plan)
+  const { levers } = board
+  const keepsIce = !!plan.chill || plan.cold === 'chest'
+  const cooled = plan.equipment && plan.equipment === (plan.cold ?? (plan.chill ? 'cooler' : ''))
+  const refund = cooled ? levers?.cold.find(c => c.key === plan.cold)?.power ?? board.power : 0
   function changeGear(equipment: Plan['equipment']) {
-    edit({ equipment, chill:plan.equipment === 'cooler' ? undefined : plan.chill,
+    edit({ equipment, chill:cooled ? undefined : plan.chill, cold:cooled ? undefined : plan.cold,
       second: plan.equipment === 'pitcher' ? undefined : second })
   }
   const chooseFlavor = (flavor: Flavor) => edit({flavor,second:
@@ -101,6 +105,7 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
       {modern && !market.tomorrow && !!run.config.rivals.length &&
         <p>Rivals may try a small premium batch or a volume sale.</p>}
       {board.news && <p className="rival-news">{board.news}</p>}
+      {levers?.guests && <p className="rival-news guests">{levers.guests}</p>}
       {choosing && <div className="draft">
         <div className="line">
           <h2>Pick an upgrade · {fee ? money(fee) : 'Free'}</h2>
@@ -199,19 +204,39 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
           onChange={e => edit({chill:e.target.checked})}/> Refrigerate tonight · {money(board.power)}</label>
         <p>{board.protection}</p>
       </div>}
+      {!!levers?.cold.length && <div className="cooler">
+        <div className="line"><b>Tonight</b><div className="segments" role="group" aria-label="Overnight storage">
+          <button aria-pressed={!plan.cold} onClick={() => edit({cold:undefined})}>Off</button>
+          {levers.cold.map(c => <button key={c.key} aria-pressed={plan.cold === c.key}
+            disabled={plan.cold !== c.key && stand.cash + (levers.cold.find(o => o.key === plan.cold)?.power ?? 0) < c.power}
+            onClick={() => edit({cold:c.key})}>{c.name} {money(c.power)}</button>)}
+        </div></div>
+        {levers.cold.map(c => <p key={c.key}><b>{c.name}</b> {c.detail}</p>)}
+      </div>}
+      {levers?.flyer && <div className="flyers">
+        <div className="line"><b>Flyers for tomorrow · {money(levers.flyer.price)}</b><div className="segments" role="group" aria-label="Flyers">
+          <button aria-pressed={!plan.flyer} onClick={() => edit({flyer:undefined})}>None</button>
+          {flavors.map(f => <button key={f} aria-label={'Print ' + fruit[f] + ' flyers'} aria-pressed={plan.flyer === f} disabled={!plan.flyer && stand.cash < levers.flyer!.price}
+            onClick={() => edit({flyer:f})}>{fruit[f]}</button>)}
+        </div></div>
+        <p>Brings extra people who prefer the drink you print. They try you first. If you’ve sold out, they leave an unhappy rating.</p>
+        <ul>{levers.flyer.ranges.map(r => <li key={r.weather}><WeatherMark kind={r.weather}/>{weather[r.weather]} {r.odds}%
+          <b>{r.low} to {r.high}</b></li>)}</ul>
+      </div>}
       <details className="shopping">
         <summary>Shopping list · {money(bill.spend)} {pick && fee > 0 && '+ ' + money(fee) + ' upgrade'}</summary>
         <p>Buy includes the shortfall and extras. Extras cost full price. Low and high mark the outer thirds of the price range. Flavoring expires at close.</p>
         <table><thead><tr><th>Supply</th><th>Each</th><th>Owned</th><th>Buy</th><th>Extra</th></tr></thead>
           <tbody>{ingredients.map(key => <tr key={key}><td>{key}</td>
             <td>{money(market.prices[key])}</td><td>{stand.inventory[key]}</td>
-            <td>{bill.purchases[key]}</td><td>{modern && !extra[key] && (!market.tomorrow || !cups || (key === 'ice' && !plan.chill))
+            <td>{bill.purchases[key]}</td><td>{modern && !extra[key] && (!market.tomorrow || !cups || (key === 'ice' && !keepsIce))
               ? (!market.tomorrow ? 'Last day' : !cups ? 'Closed' : 'Melts tonight')
               : <Stepper label={'Extra ' + key} value={extra[key]}
                 edit={n => edit({extra: {...extra, [key]: n}})}/>}</td></tr>)}</tbody>
         </table>
         {bill.flavorCost > 0 && <p>Flavoring · {money(bill.flavorCost)} included</p>}
-        {modern && !!extra.ice && !plan.chill && <p className="loss">Extra ice will melt. Switch on refrigeration or clear extras.</p>}
+        {modern && !!extra.ice && !keepsIce && <p className="loss">Extra ice will melt. {levers ? 'Only a freezer keeps it.' : 'Switch on refrigeration or clear extras.'}</p>}
+        {levers?.sugar && <p className={levers.sugar.includes('chance') ? 'loss' : undefined}>{levers.sugar}</p>}
         <button onClick={() => edit({extra: emptyInventory()})}>Clear extras</button>
       </details>
       {canShop && <details className="shopping" ref={gearShop}>
@@ -220,7 +245,7 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
         <div className="choices">{board.gear.map(g => <button key={g.key}
           aria-pressed={g.key === plan.equipment}
           disabled={g.owned || (plan.equipment !== g.key && (g.price > stand.cash + (gearbox?.price ?? 0) +
-            (plan.chill && plan.equipment === 'cooler' ? board.power : 0) || (g.key === 'cooler' && !market.tomorrow)))}
+            refund || (!market.tomorrow && ['cooler','fridge','chest','jars'].includes(g.key))))}
           onClick={() => changeGear(g.key === plan.equipment ? undefined : g.key)}>
           <b>{g.name} · {g.owned ? 'Owned' : plan.equipment === g.key ? 'Remove' : money(g.price)}</b>
           {g.description}</button>)}</div>

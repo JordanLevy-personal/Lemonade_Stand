@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { formatBusinessClock } from '../game/daylight'
+import { noonView } from '../game/season/insights'
+import { onSale } from '../game/season/market'
+import { dayProgress } from '../game/season/street'
+import type { NoonCall } from '../game/season/types'
 import { soundtrack } from '../game/season/soundtrack'
-import { commitMorning, pack, planMorning, storageKey, unpack } from '../game/season/book'
+import { callNoon, commitMorning, pack, planMorning, storageKey, unpack } from '../game/season/book'
 import type { Book, Session } from '../game/season/book'
 import { createSeason, offersFor, today, variants } from '../game/season/season'
 import type { RoomPhase } from '../game/types'
@@ -10,6 +14,7 @@ import { Music } from './Music'
 import { Counter } from './Counter'
 import { MarketDay } from './MarketDay'
 import { useService } from './service'
+import { Noon } from './Noon'
 import { Receipt } from './Receipt'
 import { Online } from './online/Online'
 import { invitation } from './online/rooms'
@@ -33,8 +38,9 @@ export default function Season({ offline = false }: {offline?: boolean}) {
     <Solo offline={offline} online={offline ? undefined : () => setOnline(true)}/>
 }
 
-// Purchases and every sale are committed once, before playback. Reloading
-// during service restores the receipt, without repeating a transaction.
+// Orders are committed once, before playback. Reloading during the morning
+// comes back to the noon call, and during the afternoon to the receipt. Neither
+// repeats a transaction.
 function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
   const [initial] = useState(load)
   const [book, setBook] = useState(initial.book)
@@ -47,9 +53,9 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
   const frozen = paused || musicOpen
   const s = book.session
   const run = s?.run
-  const service = useService(run, !!s?.receipt, elapsed)
-  const { last, duration, visits, sold, stands } = service
-  const phase: RoomPhase = home || !s ? 'lobby' : !s.receipt ? 'planning' :
+  const service = useService(run, !!s?.receipt, elapsed, s?.noon)
+  const { last, street, duration, calling, now, visits, sold, stands } = service
+  const phase: RoomPhase = home || !s ? 'lobby' : s.noon ? 'simulating' : !s.receipt ? 'planning' :
     elapsed < duration ? 'simulating' : 'results'
   const live = service.live && phase === 'simulating'
   const market = run && (s.receipt ? last!.market : today(run))
@@ -58,7 +64,7 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
     if (run && !s?.receipt) days.push(today(run))
     return soundtrack(days)
   }, [run,s?.receipt])
-  const plans = s && (s.receipt ? last!.results.map(r => r.plan) : [s.draft.plan])
+  const plans = s && (s.receipt || s.noon ? last!.results.map(onSale) : [s.draft.plan])
 
   function store(next: Book) {
     setBook(next)
@@ -79,9 +85,15 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
     setPaused(false)
     setElapsed(0)
   }
+  // The afternoon carries on from the moment the street stopped.
+  function answer(call: NoonCall) {
+    store(callNoon(book, call))
+    setPaused(false)
+    setElapsed(duration)
+  }
 
   useEffect(() => {
-    if (!live || frozen) return
+    if (!live || calling || frozen) return
     let previous = performance.now()
     const interval = window.setInterval(() => {
       const now = performance.now()
@@ -95,11 +107,11 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
       window.clearInterval(interval)
       document.removeEventListener('visibilitychange',hide)
     }
-  }, [live, speed, frozen, duration])
+  }, [live, calling, speed, frozen, duration])
 
   useEffect(() => {
     document.querySelector('.season')?.scrollIntoView?.({ block: 'start' })
-  }, [phase])
+  }, [phase, calling])
 
   useEffect(() => {
     const app = window as Window & { render_game_to_text?: () => string; advanceTime?: (ms: number) => void }
@@ -108,11 +120,12 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
     }
     app.render_game_to_text = () => JSON.stringify({
       phase, coordinates: 'Carts left to right in stand order. Counter below the park.',
-      playback: live ? { time: formatBusinessClock(elapsed/duration), paused:frozen, speed, seconds:elapsed, duration,
+      playback: live ? { time: formatBusinessClock(dayProgress(street!,now)), paused:frozen || calling, speed, seconds:now, duration,
         lastSale:visits?.findLast(v => v.winner !== null)?.served } : undefined,
       market: home ? undefined : market, config: run?.config,
       stands: home ? undefined : stands?.map(({name, cash, reputation}, i) =>
         ({ name, cash: Math.round(cash * 100) / 100, reputation, plan: plans?.[i], sold: visits && sold(i) })),
+      noon: calling ? noonView(s!.noon!) : undefined,
       offers: phase === 'planning' && run ? offersFor(run, run.stands[0]) : undefined,
       draft: phase === 'planning' ? s?.draft : undefined,
       receipt: phase === 'results' ? last?.results[0] : undefined,
@@ -132,21 +145,22 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
     }
   })
 
-  return <main className="season" data-phase={phase} data-paused={live && frozen}>
+  return <main className="season" data-phase={phase} data-paused={live && (frozen || calling)} data-calling={calling || undefined}>
     <Music suggestion={suggestion} open={musicOpen} show={setMusicOpen}/>
     {warning && <p className="notice" role="status">{warning}</p>}
     {home || !s || !run
-      ? <Setup book={book} online={online} resume={() => setHome(false)} start={config => setSession(planMorning(createSeason(config)))}/>
+      ? <Setup book={book} online={online} resume={() => setHome(false)} start={config => setSession(planMorning(createSeason({ ...config, rules:4 })))}/>
       : <>
-        <MarketDay session={s} service={service} elapsed={elapsed} title={frozen ? 'Paused' : 'Open for business'}
+        <MarketDay session={s} service={service} title={frozen ? 'Paused' : 'Open for business'}
           openMenu={() => setHome(true)} description={variants[run.config.variant].name + ' · #' + run.config.seed}
           counter={<Counter session={s} open={open} update={draft => setSession({ ...s, draft })}/>}
           transport={<>
             <button onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}</button>
             <div className="segments">{[1,2,4].map(n =>
               <button key={n} aria-pressed={n === speed} onClick={() => setSpeed(n)}>{n}×</button>)}</div>
-            <button className="gold" onClick={() => setElapsed(duration)}>See receipt</button>
+            <button className="gold" onClick={() => setElapsed(duration)}>{s.noon ? 'Skip to noon' : 'See receipt'}</button>
           </>}
+          noon={s.noon && <Noon half={s.noon} call={answer}/>}
           receipt={<Receipt session={s} records={book.records} advance={() =>
             run.history.length === run.config.days ? setHome(true) : setSession(planMorning(run))}/>}/>
       </>}

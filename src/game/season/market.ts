@@ -454,8 +454,18 @@ function answerNoon(result: DayResult, market: Market, waiting: number, call: No
   }
 }
 
-export function takings({ plan, noon, sold }: DayResult) {
-  return money(noon ? noon.sold * plan.price + (sold - noon.sold) * noon.price : sold * plan.price)
+// What the first so many sales brought in. The price can change at noon.
+export function takingsAt({ plan, noon }: DayResult, sold: number) {
+  const early = noon ? Math.min(sold, noon.sold) : sold
+  return money(early * plan.price + (sold - early) * (noon?.price ?? plan.price))
+}
+
+// The price and cups on the cart after noon. Earlier it is just the order.
+export function onSale({ plan, noon, quote: bill }: DayResult): Plan {
+  if (!noon) return plan
+  const { batches } = bill
+  return { ...plan, price: noon.price, cups: bill.available,
+    ...(plan.second && batches?.[1] ? { second: { ...plan.second, cups: batches[1].cups } } : {}) }
 }
 
 // Somebody you invited who found nothing left rates the visit at zero.
@@ -474,7 +484,7 @@ function close(result: DayResult, seat: number, night: Night) {
     for (const batch of bill.batches ?? []) stand.streaks[batch.flavor] = (previous?.[batch.flavor] ?? 0) + 1
     if (!plan.cups) delete stand.lastFlavor
   }
-  result.revenue = takings(result)
+  result.revenue = takingsAt(result, sold)
   const rated = rating(result.satisfaction, sold, letDown)
   result.satisfaction = rating(result.satisfaction, sold)
   stand.cash = money(stand.cash + result.revenue - bill.spend)
@@ -535,7 +545,7 @@ export function resolveMorning(seed: number, market: Market, stands: Stand[], pl
   const { results, line, noon = line.length } = trade(seed, market, stands, plans, null, true)
   for (const result of results) {
     const { stand, sold, quote: bill } = result
-    result.revenue = takings(result)
+    result.revenue = takingsAt(result, sold)
     result.satisfaction = rating(result.satisfaction, sold)
     stand.cash = money(stand.cash - bill.spend + result.revenue)
   }

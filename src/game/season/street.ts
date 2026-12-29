@@ -49,7 +49,8 @@ export function promenade(day: Day) {
     next = handoff + 1.05 + 0.08 * (id%4)
     const pause = drink ? 1.32 : 0.48
     const end = handoff + pause + (0.59 - direction * (target - 0.5)) / speed
-    return { id,seat,handoff,direction,speed,target,lane,drink,mood,words,firstMiss,pause,start:handoff-entry,end }
+    return { id,seat,handoff,direction,speed,target,lane,drink,mood,words,firstMiss,pause,start:handoff-entry,end,
+      ...(v.flyer === undefined ? {} : { flyer:true }) }
   })
   if (day.waiting !== undefined) noon = next + 0.7
   const duration = day.waiting === undefined ? Math.max(0,...walks.map(w => w.end)) + 0.12 : noon!

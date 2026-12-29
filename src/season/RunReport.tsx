@@ -1,39 +1,76 @@
 import { useRef, useState } from 'react'
-import type { Ref } from 'react'
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, usePlotArea, XAxis, YAxis } from 'recharts'
+import type { KeyboardEvent, PointerEvent, ReactNode, Ref } from 'react'
+import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, usePlotArea, XAxis, YAxis } from 'recharts'
 import { accounts } from '../game/season/insights'
 import { recordRun } from '../game/season/book'
 import { perkInfo } from '../game/season/market'
 import type { Season } from '../game/season/season'
 import { flavors } from '../game/season/types'
-import { change, fruit, money, pct, weather } from './ui'
+import { change, drinks, fruit, money, pct, postedPrice, weather } from './ui'
 
-const metrics = ['Cash', 'Profit', 'Cups', 'Rep'] as const
-type Metric = typeof metrics[number]
+const panels = ['Cash', 'Price & cost', 'Profit', 'Reputation'] as const
+type Panel = typeof panels[number]
+const panelKey = 'lemonade.report-panels'
 const inks = ['#04644f','#bd3054','#275bc6','#874803']
 const lines = ['','5 3','2 3','8 3 2 3']
 
-// activeLabel can reflect the previous hover, and WebKit snaps click to
-// nearby paths. Use the finger's release point and the actual plot bounds.
-function PlotBounds({ marker }: { marker:Ref<SVGRectElement> }) {
-  const area = usePlotArea()
-  return area ? <rect {...area} ref={marker} fill="none" aria-hidden="true"/> : null
+function remembered(): Panel[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(panelKey) ?? '[]') as string[]
+    const shown = panels.filter(p => saved.includes(p))
+    if (shown.length) return shown
+  } catch { /* Any other value means the default. */ }
+  return [...panels]
 }
 
-// A day on the chart selects a row in the resolved ledger. No speculative
+// activeLabel can reflect the previous hover, and WebKit snaps click to
+// nearby paths. Use the pointer's own position and the actual plot bounds.
+function PlotBounds({ marker }: { marker?:Ref<SVGRectElement> }) {
+  const area = usePlotArea()
+  return area && marker ? <rect {...area} ref={marker} fill="none" aria-hidden="true"/> : null
+}
+
+// One panel of the stack. Every panel has the same days in the same places
+// and its own single scale, so one line reads them all.
+function Chart({ title, note, data, height, day, last, domain, ticks, tick, marker, children }: {
+  title:string; note:string; data:object[]; height:number; day:number; last:boolean
+  domain?:[number|'auto',number|'auto']; ticks?:number[]; tick:(n:number)=>string; marker?:Ref<SVGRectElement>; children:ReactNode
+}) {
+  return <figure aria-label={title}>
+    <figcaption><b>{title}</b> {note}</figcaption>
+    <ResponsiveContainer width="100%" height={height + (last ? 20 : 0)} initialDimension={{ width:340, height }}>
+      <ComposedChart data={data} margin={{ top:6,right:8,left:0,bottom:2 }} accessibilityLayer={false}>
+        <CartesianGrid vertical={false} stroke="#dcd8bc"/>
+        <XAxis dataKey="day" scale="band" hide={!last} height={20} tickLine={false} tick={{fontSize:11}} minTickGap={10}/>
+        <YAxis width={44} tickLine={false} axisLine={false} tick={{fontSize:11}} tickCount={4} ticks={ticks}
+          domain={domain ?? ['auto','auto']} tickFormatter={tick}/>
+        <ReferenceLine x={day} stroke="#826344" strokeDasharray="3 2"/>
+        {children}
+        <PlotBounds marker={marker}/>
+      </ComposedChart>
+    </ResponsiveContainer>
+  </figure>
+}
+
+// A day on the charts selects a row in the resolved ledger. No speculative
 // replay, and both pitchers count toward the same sales and cash totals.
 export function RunReport({ run }: { run:Season }) {
   const { stands, history } = run
-  const [metric,setMetric] = useState<Metric>('Cash')
+  const [shown,setShown] = useState(remembered)
   const [index,setIndex] = useState(history.length-1)
   const plot = useRef<SVGRectElement>(null)
+  const dragging = useRef(false)
   const day = history[index]
   const balances = stands.map((_,seat) => accounts(run,seat))
-  const data = history.map((d,i) => ({
-    day:i+1,
-    values:d.results.map((r,seat) => metric === 'Cash' ? r.stand.cash :
-      metric === 'Profit' ? balances[seat][i].profit : metric === 'Rep' ? r.stand.reputation : r.sold),
-  }))
+  const data = history.map((d,i) => {
+    const { plan, quote, stand, sold, revenue } = d.results[0]
+    // What a cup really went for, across both halves of the day.
+    const price = !plan.cups ? null : sold ? revenue / sold : plan.price
+    return { day:i+1, cash:d.results.map(r => r.stand.cash), rep:d.results.map(r => r.stand.reputation),
+      profit:balances[0][i].profit, price, cost:plan.cups ? quote.unitCost : null, stand,
+      margin:price === null ? null : [Math.min(price,quote.unitCost),Math.max(price,quote.unitCost)] }
+  })
+  const now = data[index]
   const report = recordRun(run)
   const receipts = history.map(d => d.results[0])
   const total = (f: (r:typeof receipts[number]) => number) => receipts.reduce((sum,r) => sum+f(r),0)
@@ -41,44 +78,78 @@ export function RunReport({ run }: { run:Season }) {
   const profit = report.cash-history[0].starting[0].cash
   const power = balances[0].reduce((n,d) => n+(d.power ?? 0),0)
   const spoiled = balances[0].reduce((n,d) => n+(d.spoiled ?? 0),0)
-  const label = metric === 'Profit' ? change : metric === 'Cash' ? money : String
+  const step = (by:number) => setIndex(i => Math.max(0,Math.min(history.length-1,i+by)))
+  function toggle(panel:Panel) {
+    const next = panels.filter(p => p === panel ? !shown.includes(p) : shown.includes(p))
+    if (!next.length) return
+    setShown(next)
+    try { localStorage.setItem(panelKey,JSON.stringify(next)) } catch { /* The choice lasts until reload. */ }
+  }
+  function read(event:PointerEvent) {
+    const bounds = plot.current?.getBoundingClientRect()
+    if (!event.isPrimary || !bounds?.width) return
+    const fraction = (event.clientX - bounds.left) / bounds.width
+    setIndex(Math.max(0,Math.min(history.length-1,Math.floor(fraction * history.length))))
+  }
+  function key(event:KeyboardEvent) {
+    const by = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
+    if (!by) return
+    event.preventDefault()
+    step(by)
+  }
+  const everyone = (field:'cash'|'rep') => stands.map(({name},i) =>
+    <Line key={name} dataKey={field+'['+i+']'} stroke={inks[i]} strokeDasharray={lines[i]} strokeWidth={i ? 1.6 : 3}
+      dot={false} isAnimationActive={false}/>).reverse()
+  const dollars = (n:number) => (n < 0 ? '−$' : '$') + Number(Math.abs(n).toFixed(2))
+  const chart = (panel:Panel) => {
+    const common = { data, day:index+1, last:panel === shown.at(-1), marker:panel === shown[0] ? plot : undefined }
+    switch (panel) {
+      case 'Cash': return <Chart key={panel} {...common} title="Cash" note={stands.length > 1 ? 'every stand' : 'at closing'} height={130} tick={dollars}>
+        {everyone('cash')}</Chart>
+      case 'Price & cost': return <Chart key={panel} {...common} title="Price and cost per cup" note="the gap is your margin" height={96} tick={dollars}>
+        <Area dataKey="margin" stroke="none" fill="#04644f" fillOpacity={0.16} isAnimationActive={false}/>
+        <Line dataKey="cost" stroke="#874803" strokeWidth={1.8} strokeDasharray="5 3" dot={{ r:1.5 }} isAnimationActive={false}/>
+        <Line dataKey="price" stroke="#04644f" strokeWidth={3} dot={{ r:1.5 }} isAnimationActive={false}/></Chart>
+      case 'Profit': return <Chart key={panel} {...common} title="Profit" note="each day, after waste and gear" height={84} tick={dollars}>
+        <ReferenceLine y={0} stroke="#826344"/>
+        <Bar dataKey="profit" maxBarSize={22} isAnimationActive={false}>{data.map(d =>
+          <Cell key={d.day} fill={d.profit < 0 ? '#b02b43' : '#04644f'} fillOpacity={d.day === index+1 ? 1 : 0.55}/>)}</Bar></Chart>
+      case 'Reputation': return <Chart key={panel} {...common} title="Reputation" note="out of 100" height={84}
+        domain={[0,100]} ticks={[0,50,100]} tick={String}>{everyone('rep')}</Chart>
+    }
+  }
   return <section className="run-report" aria-label="Market report">
+    <div className="line"><h2>Your {history.length} days</h2></div>
+    <div className="segments panels" role="group" aria-label="Charts">{panels.map(p =>
+      <button key={p} aria-pressed={shown.includes(p)} onClick={() => toggle(p)}>{p}</button>)}</div>
     <div className="line">
-      <h2>Your {history.length} days</h2>
-      <div className="segments">{metrics.map(m =>
-        <button key={m} aria-pressed={metric===m} onClick={() => setMetric(m)}>{m}</button>)}</div>
-    </div>
-    <div className="results-chart" onPointerUp={event => {
-      if (!event.isPrimary || event.button !== 0) return
-      const bounds = plot.current?.getBoundingClientRect()
-      if (!bounds?.width) return
-      const fraction = (event.clientX - bounds.left) / bounds.width
-      setIndex(Math.round(Math.max(0,Math.min(1,fraction)) * (history.length-1)))
-    }}>
-      <ResponsiveContainer width="100%" height={174} initialDimension={{ width:340, height:174 }}>
-        <LineChart data={data} margin={{ top:9,right:16,left:0,bottom:0 }}>
-          <CartesianGrid vertical={false} stroke="#dcd8bc"/>
-          <XAxis dataKey="day" tickLine={false} tick={{fontSize:11}} minTickGap={10}/>
-          <YAxis width={50} tickLine={false} tick={{fontSize:11}}
-            domain={metric === 'Rep' ? [0,100] : ['auto','auto']}
-            tickFormatter={n => metric === 'Cash' || metric === 'Profit' ? '$'+n : String(n)}/>
-          <ReferenceLine x={index+1} stroke="#826344" strokeDasharray="3 2"/>
-          {stands.map(({name},i) => <Line key={name} name={name} dataKey={'values['+i+']'} stroke={inks[i]}
-            strokeDasharray={lines[i]} strokeWidth={i ? 2 : 3} dot={false} isAnimationActive={false}/>)}
-          <PlotBounds marker={plot}/>
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-    <div className="line">
-      <button aria-label="Previous report day" disabled={!index} onClick={() => setIndex(index-1)}>‹</button>
+      <button aria-label="Previous report day" disabled={!index} onClick={() => step(-1)}>‹</button>
       <b aria-live="polite">Day {index+1} · {day.market.headline} · {weather[day.market.weather]}</b>
-      <button aria-label="Next report day" disabled={index===history.length-1} onClick={() => setIndex(index+1)}>›</button>
+      <button aria-label="Next report day" disabled={index===history.length-1} onClick={() => step(1)}>›</button>
     </div>
-    {day.results.map(({plan,sold,stand},i) => <div className="day-result" key={stand.name}>
-      <b><svg width="15" height="8" aria-hidden="true"><path d="M0 4h15" stroke={inks[i]} strokeWidth="4" strokeDasharray={lines[i]}/></svg> {stand.name}</b>
-      <span>{plan.cups ? sold+'/'+plan.cups+' '+fruit[plan.flavor]+(plan.second ? ' + '+fruit[plan.second.flavor] : '')+
-        ' · '+money(plan.price) : 'Closed'}</span>
-      <b>{label(data[index].values[i])}</b>
+    <dl className="readout">
+      <div><dt>Cash</dt><dd>{money(now.cash[0])}</dd></div>
+      <div><dt>Price</dt><dd>{now.price === null ? 'Closed' : money(now.price)}</dd></div>
+      <div><dt>Cost</dt><dd>{now.cost === null ? '—' : money(now.cost)}</dd></div>
+      <div><dt>Margin</dt><dd>{now.price === null || now.cost === null ? '—' : change(now.price-now.cost)}</dd></div>
+      <div><dt>Profit</dt><dd className={now.profit < 0 ? 'loss' : 'gain'}>{change(now.profit)}</dd></div>
+      <div><dt>Rep</dt><dd>{now.rep[0]}</dd></div>
+    </dl>
+    <div className="results-chart" role="slider" tabIndex={0} aria-label="Report day" aria-valuemin={1} aria-valuemax={history.length}
+      aria-valuenow={index+1} aria-valuetext={'Day '+(index+1)+', cash '+money(now.cash[0])+', profit '+change(now.profit)}
+      onKeyDown={key} onPointerDown={event => {
+        if (event.button !== 0) return
+        dragging.current = true
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+        read(event)
+      }} onPointerMove={event => { if (dragging.current) read(event) }}
+      onPointerUp={() => { dragging.current = false }} onPointerCancel={() => { dragging.current = false }}>
+      {shown.map(chart)}
+    </div>
+    {day.results.map((r,i) => <div className="day-result" key={r.stand.name}>
+      <b><svg width="15" height="8" aria-hidden="true"><path d="M0 4h15" stroke={inks[i]} strokeWidth="4" strokeDasharray={lines[i]}/></svg> {r.stand.name}</b>
+      <span>{r.plan.cups ? r.sold+'/'+r.quote.available+' '+drinks(r.plan)+' · '+postedPrice(r) : 'Closed'}</span>
+      <b>{money(r.stand.cash)} <span className={balances[i][index].profit < 0 ? 'loss' : 'gain'}>{change(balances[i][index].profit)}</span></b>
     </div>)}
     <div className="split totals">
       <div>
