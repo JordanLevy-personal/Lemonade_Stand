@@ -18,6 +18,7 @@ struct Pedestrian {
 
 struct Walk {
     let visit: Visit
+    let seat: Int
     let handoff, direction, speed, target, lane: Double
     let drink: String?
     let mood, words: String
@@ -87,7 +88,7 @@ struct Promenade {
             else if close.results.allSatisfy({ $0.plan.cups == 0 }) { reaction = ("sad","Closed?") }
             else { reaction = ("unsure", v.id % 2 == 0 ? "Too pricey!" : "Too much…") }
             let lane = (Double(index % 3) + (direction == 1 ? 0 : 0.5)) / 2.5
-            line.append(Walk(visit:v, handoff:next, direction:direction, speed:speed,
+            line.append(Walk(visit:v, seat:seat, handoff:next, direction:direction, speed:speed,
                 target:target, lane:lane, drink:flavor, mood:reaction.0, words:reaction.1,
                 firstMiss:miss, pause:flavor == nil ? 0.48 : 1.32))
             recentAt[seat] = next

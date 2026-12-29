@@ -236,6 +236,7 @@ final class Store: ObservableObject {
     func writeLedger(to url: URL) throws {
         try sim.call("exportRun").write(to: url, atomically: true, encoding: .utf8)
     }
+    #if os(macOS)
     func exportLedger() {
         guard let config = game?.config else { return }
         let dialog = NSSavePanel()
@@ -246,4 +247,5 @@ final class Store: ObservableObject {
             catch { self.error = error.localizedDescription }
         }
     }
+    #endif
 }

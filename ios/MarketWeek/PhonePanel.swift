@@ -1,0 +1,182 @@
+import SwiftUI
+
+struct PhonePanel: View {
+    @ObservedObject var store: Store
+    let item: PhoneSheet
+    @Environment(\.dismiss) private var dismiss
+    @State private var exportURL: URL?
+    @State private var exportError: String?
+    private let stock: [(String, WritableKeyPath<Ingredients, Double>)] = [
+        ("Lemons", \.lemons), ("Sugar", \.sugar), ("Ice", \.ice)
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(item.rawValue).font(face(24, .heavy))
+                Spacer()
+                Button("Done") { dismiss() }.buttonStyle(Press())
+            }.padding(.horizontal, 18).padding(.vertical, 14)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    switch item {
+                    case .music:
+                        SoundPanel(audio: store.audio)
+                    case .shop:
+                        if let game = store.game { shopping(game) }
+                    case .ledger:
+                        if let game = store.game { ledger(game) }
+                    case .scores:
+                        scores
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18).padding(.bottom, 24)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .font(face(15, .semibold)).monospacedDigit()
+        .background(Color.cream).tint(Color.pine)
+        .foregroundStyle(Color.darkPine)
+        .presentationDragIndicator(.visible)
+        .presentationDetents(item == .music ? [.height(428), .large] : [.large])
+    }
+
+    private func shopping(_ game: Game) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("We buy what’s missing for your batch. Extra ingredients carry over to tomorrow.").font(face(15, .medium))
+            ForEach(stock.indices, id: \.self) { i in
+                let (name, key) = stock[i]
+                let extra = (game.plan.extra ?? .empty)[keyPath: key]
+                VStack(spacing: 6) {
+                    HStack {
+                        Text(name).font(face(19, .heavy))
+                        Spacer()
+                        Text(dollars(game.market.prices[keyPath: key]) + " each")
+                    }
+                    HStack {
+                        Text(amount(game.stands[0].inventory[keyPath: key]) + " in stock")
+                        Spacer()
+                        Text("Buying " + amount(game.bill.purchases[keyPath: key]))
+                    }.font(face(14, .medium))
+                    HStack {
+                        Text("Extra")
+                        Spacer()
+                        Button { add(key, -1) } label: { Image(systemName: "minus").frame(width: 20) }
+                            .disabled(extra == 0).accessibilityLabel("Fewer extra " + name.lowercased())
+                        Text(amount(extra)).font(face(18, .heavy)).frame(minWidth: 44)
+                        Button { add(key, 1) } label: { Image(systemName: "plus").frame(width: 20) }
+                            .accessibilityLabel("More extra " + name.lowercased())
+                    }.buttonStyle(Press()).buttonRepeatBehavior(.enabled)
+                }
+                Divider()
+            }
+            LabeledContent("Flavoring included", value: dollars(game.bill.flavorCost))
+            LabeledContent("Total supplies", value: dollars(game.bill.spend))
+            LabeledContent(game.left < 0 ? "Over budget" : "Cash left", value: dollars(abs(game.left)))
+                .font(face(20, .heavy)).foregroundStyle(game.left < 0 ? Color.berry : .pine)
+            Button("Clear extras") { store.edit { $0.extra = .empty } }.buttonStyle(Press())
+        }
+    }
+
+    private func add(_ key: WritableKeyPath<Ingredients, Double>, _ n: Double) {
+        store.edit {
+            var extras = $0.extra ?? .empty
+            extras[keyPath: key] = max(0, extras[keyPath: key] + n)
+            $0.extra = extras
+        }
+    }
+
+    private func ledger(_ game: Game) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let url = exportURL {
+                ShareLink(item: url) { Label("Export run data", systemImage: "square.and.arrow.up") }
+                    .buttonStyle(Press())
+            }
+            if let error = exportError { Text(error).foregroundStyle(Color.berry) }
+            ForEach(game.ledger.reversed(), id: \.day) { row in
+                Divider()
+                HStack {
+                    Text("Day \(row.day) · \(row.weather)").font(face(18, .heavy))
+                    Spacer()
+                    Text(delta(row.change)).foregroundStyle(row.change < 0 ? Color.berry : Color.pine)
+                }
+                HStack {
+                    Text("\(row.sold)/\(row.cups) \(row.flavor) at \(dollars(row.price))")
+                    Spacer()
+                    Text(dollars(row.cash)).bold()
+                }
+                if let pick = row.pick, let perk = store.catalog.perks[pick] {
+                    Label(perk.name, systemImage: "star.fill").font(face(13))
+                }
+            }
+        }.onAppear {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("Market-\(game.config.seed)-\(game.config.variant).json")
+            do {
+                try store.writeLedger(to: url)
+                exportURL = url
+            } catch { exportError = error.localizedDescription }
+        }
+    }
+
+    private var scores: some View {
+        let records = (store.snapshot?.records ?? []).filter { $0.config.matches(store.setup) }
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("Market #\(String(store.setup.seed)) · \(store.setup.days) days").font(face(20, .heavy))
+            Text("Keep the same number, length and rivals to compare upgrade rules.").font(face(15, .medium))
+            if records.isEmpty {
+                Text("No finished runs with these settings yet.")
+            }
+            ForEach(records.indices.reversed(), id: \.self) { index in
+                let record = records[index]
+                Divider()
+                HStack {
+                    Text(store.catalog.variants[record.config.variant]!.name)
+                    Spacer()
+                    Text(dollars(record.cash))
+                }.font(face(19, .heavy))
+                HStack {
+                    Text("\(record.sales) sold")
+                    Spacer()
+                    if let lead = record.margin {
+                        Text(lead == 0 ? "Tied on cash" : dollars(abs(lead)) + (lead > 0 ? " ahead" : " behind"))
+                    }
+                }
+                if !record.picks.isEmpty {
+                    Text(record.picks.map { store.catalog.perks[$0]?.name ?? $0 }.joined(separator: " · ")).font(face(14, .medium))
+                }
+            }
+        }
+    }
+}
+
+private struct SoundPanel: View {
+    @ObservedObject var audio: SoundDesk
+    var body: some View {
+        ForEach(Track.allCases, id: \.self) { song in
+            let selected = audio.track == song
+            Button { audio.choose(song) } label: {
+                HStack {
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    Text(song.rawValue).font(face(17, .heavy))
+                    Spacer()
+                    Text(song.source).font(face(14, .medium))
+                }.frame(height: 34)
+            }.buttonStyle(Choice(selected: selected))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+        }
+        HStack {
+            Text("Music").frame(width: 68, alignment: .leading).accessibilityHidden(true)
+            Slider(value: $audio.music, in: 0...0.72).accessibilityLabel("Music")
+        }
+        HStack {
+            Text("Effects").frame(width: 68, alignment: .leading).accessibilityHidden(true)
+            Slider(value: $audio.effects, in: 0...1, onEditingChanged: { editing in
+                if !editing { audio.effect("coin") }
+            }).accessibilityLabel("Effects")
+        }
+        Toggle("Mute all sound", isOn: $audio.muted)
+        Text("The game follows your iPhone’s Silent mode.").font(face(14, .medium))
+        if let issue = audio.issue { Text(issue).foregroundStyle(Color.berry) }
+    }
+}

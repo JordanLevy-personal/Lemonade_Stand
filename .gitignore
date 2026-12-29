@@ -24,3 +24,6 @@ output/
 *.njsproj
 *.sln
 *.sw?
+
+# Generated from ios/project.yml
+/ios/MarketWeek.xcodeproj/

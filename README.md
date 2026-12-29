@@ -11,6 +11,20 @@ Use Node 22.12+ and npm 10+. The project pins the Node 22 line in `.nvmrc`.
 - `npm run dev` is sufficient for Market Week. Select **Try Market Week** in the lobby or add `?play=market` to the client URL.
 - `npm run build:season` creates a self-contained `output/market-week.html` that plays offline. Open that file in a browser.
 
+## Market Week for iPhone
+
+The standalone iPhone version runs offline in portrait on iOS 17 or later. It shares the Mac version's simulation, music, art, upgrades and rivals. Saves and scores live on each device separately. Music follows Silent mode. Tap the music notes to change tracks or adjust the mix. The speaker toggles mute.
+
+Try market **2** with **Free picks** and **Bea**. Choose **Ice house**, **Strawberry** and **Weather mix**. Swipe up to set the batch size and price. The bottom bar shows how much cash will remain. After opening, tap pause to read reactions or **See receipt** to skip ahead. Closing during service restores the receipt. Tap the book to share the daily ledger as JSON. To compare strategies, finish a run and keep the number, length and rivals unchanged when you replay.
+
+### Building the iPhone app
+
+With Xcode, the iOS SDK and XcodeGen installed, run `npm ci` and `npm run prepare:ios`. This generates `ios/MarketWeek.xcodeproj` and bundles the rules, images and audio. Regenerate after changes to project membership, assets or the TypeScript simulation. Keep signing settings local.
+
+- `npm run build:ios` builds the simulator app.
+- In Xcode, choose the **MarketWeek** scheme and an iPhone simulator, then use **Product → Test** for the native scenarios. They exercise save recovery, 7/14/30-day runs, visitor outcomes and the packaged audio.
+- For a device, choose your development team and an attached iPhone, then use **Product → Run**. Reinstall over the same bundle identifier to retain the local run. A development installation depends on its provisioning profile.
+
 ## Market Week for Mac
 
 On macOS 14 or later with the Xcode command line tools, run `npm ci` and `npm run build:mac`. Open **output/Market Week.app**. The build targets the Mac running Node and is locally signed. It runs offline. The app uses SwiftUI and Canvas for the window and animation, AVAudioEngine for playback and JavaScriptCore for the shared Market Week rules. Classic rooms and multiplayer remain in the web game.
