@@ -8,10 +8,10 @@ import { change, fruit, money } from './ui'
 
 // One day at the park, shared by solo runs and rooms. What the player can do
 // about it (order, pause, move on) comes from whoever runs the clock.
-export function MarketDay({ session, service, elapsed, title, description, openMenu, counter, transport, receipt }: {
+export function MarketDay({ session, service, elapsed, title, description, openMenu, note, counter, transport, receipt }: {
   session: Session; service: ReturnType<typeof useService>; elapsed: number; title: string
   description: string; openMenu: () => void
-  counter: ReactNode; transport: ReactNode; receipt: ReactNode
+  note?: ReactNode; counter: ReactNode; transport: ReactNode; receipt: ReactNode
 }) {
   const { run, draft } = session
   const { last, street, duration, live, visits, sold } = service
@@ -22,6 +22,7 @@ export function MarketDay({ session, service, elapsed, title, description, openM
     <Park market={market} days={run.config.days} stands={stands} plans={plans}
       openMenu={openMenu} description={description}
       visits={visits} ended={session.receipt && !live} now={elapsed} street={live ? street : undefined}/>
+    {note}
     {!session.receipt ? counter : live ? <>
       <div className="news"><b>{title}</b><span>Closing at 6 PM</span></div>
       <div className="ticket service">

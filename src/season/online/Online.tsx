@@ -96,16 +96,16 @@ export function Online({ leave }: { leave: () => void }) {
     if (!room || room.phase === 'finished' ||
       window.confirm('Step away from this game? Your seat is saved. The others wait for you to come back.')) online.leave()
   }
-  const banner = stopped ? null : !connected && (room || ticket) ? 'Reconnecting. Everything you locked in is safe.' :
+  const line = stopped ? null : !connected && (room || ticket) ? 'Reconnecting. Everything you locked in is safe.' :
     !connected ? 'Connecting…' : room && room.phase !== 'finished' && !live ? waitingLine(room) : ''
+  const banner = line && <p className="room-banner" role="status">{line}</p>
 
   return <main className="season online" data-phase={phase}>
     <Music suggestion={suggestion} open={musicOpen} show={setMusicOpen}/>
     {notice && <p className="notice" role="alert">{notice}{stopped &&
       <button onClick={online.again}>Try again here</button>}</p>}
-    {banner && <p className="room-banner" role="status">{banner}</p>}
     {room && session && run ? <MarketDay session={session} service={service} elapsed={elapsed} title="Open for business"
-      openMenu={menu} description={'Room ' + room.code}
+      note={banner} openMenu={menu} description={'Room ' + room.code}
       counter={room.order ? <Locked session={session} room={room} connected={connected} takeBack={() => {
         edit(session.draft)
         send({ type: 'unlock', day })
@@ -116,9 +116,10 @@ export function Online({ leave }: { leave: () => void }) {
       receipt={<Receipt session={session} records={[]} advance={exit} action={
         room.phase === 'finished' ? <button className="gold" onClick={online.leave}>Back to rooms →</button> :
         <button className="gold" disabled={busy || room.people[0].ready} onClick={() => send({ type: 'ready', day })}>
-          {room.people[0].ready ? 'Waiting' : 'Ready for tomorrow →'}</button>}/>}/> :
+          {room.people[0].ready ? 'Waiting for ' + holdouts(room) : 'Ready for tomorrow →'}</button>}/>}/> :
       <>
         <Welcome/>
+        {banner}
         {room ? <Lobby room={room} busy={busy} leave={online.leave} start={() => send({ type: 'start' })}/> :
           ticket ? <div className="ticket setup"><p>Finding room {ticket.code}…</p>
             <button onClick={online.leave}>Back</button></div> :
@@ -129,6 +130,11 @@ export function Online({ leave }: { leave: () => void }) {
             take={seat => ask({ type: 'join', code: online.door!.code, seat })}/>}
       </>}
   </main>
+}
+
+function holdouts(room: RoomView) {
+  const left = room.people.filter(p => !p.ready || !p.here)
+  return left.length === 1 ? left[0].name : left.length + ' more'
 }
 
 function waitingLine(room: RoomView) {

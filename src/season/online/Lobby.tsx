@@ -25,6 +25,7 @@ function PlayerFields({ player, taken, edit }: { player: Player; taken: SellerNa
   </>
 }
 
+const finished = (ticket: Ticket) => ticket.label.endsWith('Finished')
 const usable = (name: string, others: string[] = []) => {
   const plain = name.trim().toLowerCase()
   return !!plain && plain !== 'you' && !others.some(o => o.toLowerCase() === plain)
@@ -99,7 +100,8 @@ export function Entrance({ door, busy, look, create, join, take, resume, closeDo
         <h2>Your rooms</h2>
         {tickets.map(t => <div className="line" key={t.code}>
           <span><b>{t.code}</b> {t.label}</span>
-          <button disabled={busy} aria-label={'Resume room ' + t.code} onClick={() => resume(t)}>Resume</button>
+          <button disabled={busy} aria-label={(finished(t) ? 'See results for room ' : 'Resume room ') + t.code}
+            onClick={() => resume(t)}>{finished(t) ? 'Results' : 'Resume'}</button>
         </div>)}
       </>}
       <h2>Join a friend</h2>
