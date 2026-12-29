@@ -13,9 +13,17 @@ Use Node 22.12+ and npm 10+. The project pins the Node 22 line in `.nvmrc`.
 
 ## Market Week for iPhone
 
-The standalone iPhone version runs offline in portrait on iOS 17 or later. It shares the Mac version's simulation, music, art, upgrades and rivals. Saves and scores live on each device separately. Music follows Silent mode. Tap the music notes to change tracks or adjust the mix. The speaker toggles mute.
+The standalone iPhone version runs offline on iOS 17 or later. Rotate to either side for landscape play. Turn off Portrait Orientation Lock if it stays upright. Your draft, pause state and playback speed carry across rotation. It shares the Mac version's simulation, music, art, upgrades and rivals. Saves and scores live on each device separately. Music follows Silent mode. Tap the music notes to change tracks or adjust the mix. The speaker toggles mute.
 
-Try market **2** with **Free picks** and **Bea**. Choose **Ice house**, **Strawberry** and **Weather mix**. Swipe up to set the batch size and price. The bottom bar shows how much cash will remain. After opening, tap pause to read reactions or **See receipt** to skip ahead. Closing during service restores the receipt. Tap the book to share the daily ledger as JSON. To compare strategies, finish a run and keep the number, length and rivals unchanged when you replay.
+Try market **2** with **Free picks** and **Bea**. Choose **Ice house**, **Strawberry** and **Weather mix**. In portrait, swipe up to set the batch size and price. In landscape, scroll the forecast and recipe columns independently. The bottom bar shows how much cash will remain. After opening, tap pause to read reactions or **See receipt** to skip ahead. Closing during service restores the receipt. Tap the book to share the daily ledger as JSON. To compare strategies, finish a run and keep the number, length and rivals unchanged when you replay.
+
+### Local iPhone playtests
+
+The app saves the active run as decisions and replays them with the bundled rules. Replacing a run stores its played days in a separate JSON ledger under `Library/Application Support/MarketWeek-History`, even if you stopped early. Starting a blank run adds no sample. Replays of the same market count separately. Archived runs are for analysis and cannot be resumed. Completed scores remain in Compare runs. Nothing is uploaded.
+
+On a Mac with Xcode and a paired development phone, use `npm run playtests:ios -- --device "<device name or ID>"`. This copies the app’s Application Support directory into a fresh, ignored `data/phone-*` directory and writes a private `report.json` there. Use `npm run playtests:ios -- --folder "<copied Application Support directory>"` to reanalyze an existing snapshot. Use the game revision installed on the phone to replay the active save. Archived results come directly from the retained ledgers.
+
+Analyze one snapshot at a time. It includes the active run and earlier ledgers. The report keeps scores from old versions that have no ledger separate from the count of detailed runs. Check which upgrades were owned, active and had an effect alongside prices, stockouts, satisfaction and rival results. Uninstalling the app removes local history, so copy it first.
 
 ### Building the iPhone app
 

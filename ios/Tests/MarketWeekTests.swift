@@ -82,6 +82,69 @@ final class MarketWeekTests: XCTestCase {
         XCTAssertNil(restored.error)
         XCTAssertEqual(restored.snapshot?.records.count, 3)
         XCTAssertEqual(restored.game?.ledger.count, 30)
+        let history = folder.appendingPathComponent("MarketWeek-History")
+        let archived = try FileManager.default.contentsOfDirectory(at: history, includingPropertiesForKeys: nil)
+        XCTAssertEqual(archived.count, 2) // 7 and 14 days. Day 30 is still the active receipt.
+        let lengths = try archived.map { url in
+            let run = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+            return try XCTUnwrap(run["daysPlayed"] as? [Any]).count
+        }
+        XCTAssertEqual(lengths.sorted(), [7, 14])
+    }
+
+    @MainActor
+    func testLocalHistorySurvivesReplayAndDoesNotCountUnopenedRuns() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let history = folder.appendingPathComponent("MarketWeek-History")
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let store = Store(folder: folder, defaults: defaults)
+        store.setup = Setup(seed: 2, variant: "classic", days: 7, rivals: ["premium"])
+        store.start()
+        store.start()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: history.path))
+        store.open()
+        store.finish()
+        store.next()
+        store.edit { $0.cups = 8 }
+
+        // Reload the v1 save. Only the committed first day should be retained.
+        let restored = Store(folder: folder, defaults: defaults)
+        XCTAssertEqual(restored.game?.plan.cups, 8)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: history.path))
+        restored.start()
+        restored.open()
+        restored.returnHome()
+        restored.start()
+        XCTAssertNil(restored.error)
+        let files = try FileManager.default.contentsOfDirectory(at: history, includingPropertiesForKeys: nil)
+        XCTAssertEqual(files.count, 2)
+        for file in files {
+            let run = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+            let days = try XCTUnwrap(run["daysPlayed"] as? [[String: Any]])
+            XCTAssertEqual(days.count, 1)
+            XCTAssertEqual((days[0]["visitors"] as? [Any])?.count, 50)
+            XCTAssertEqual((days[0]["stands"] as? [Any])?.count, 2)
+        }
+        XCTAssertEqual(restored.snapshot?.records.count, 0)
+        XCTAssertEqual(restored.game?.ledger.count, 0)
+    }
+
+    @MainActor
+    func testArchiveFailurePreservesTheRun() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = Store(folder: folder, defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        store.setup = Setup(seed: 2, variant: "classic", days: 7, rivals: [])
+        store.start()
+        store.open()
+        store.returnHome()
+        let prior = try Data(contentsOf: store.saveURL)
+        try Data().write(to: folder.appendingPathComponent("MarketWeek-History"))
+        store.start()
+        XCTAssertNotNil(store.error)
+        XCTAssertEqual(store.game?.ledger.count, 1)
+        XCTAssertEqual(try Data(contentsOf: store.saveURL), prior)
     }
 
     @MainActor

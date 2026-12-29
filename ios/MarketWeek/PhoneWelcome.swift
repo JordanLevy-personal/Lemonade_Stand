@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PhoneWelcome: View {
     @ObservedObject var store: Store
+    @Environment(\.phoneLandscape) private var wide
     @State private var confirm = false
     @State private var enteringNumber = false
     @State private var number = ""
@@ -11,55 +12,45 @@ struct PhoneWelcome: View {
 
     var body: some View {
         GeometryReader { geo in
-            ScrollView {
-                VStack(spacing: 0) {
-                    title.frame(height: max(174, min(265, geo.size.height - 492)))
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("Your run").font(face(22, .heavy))
-                            Spacer()
-                            Button {
-                                number = String(store.setup.seed)
-                                enteringNumber = true
-                            } label: {
-                                Label("Market #\(String(store.setup.seed))", systemImage: "pencil")
-                                    .font(face(15)).frame(height: 44)
-                            }.accessibilityLabel("Edit market number").accessibilityValue(String(store.setup.seed))
-                            Button {
-                                store.setup.seed = Int.random(in: 1...999999)
-                                store.audio.effect("select")
-                            } label: {
-                                Image(systemName: "shuffle").frame(width: 44, height: 44)
-                            }.background(Color.mintWash, in: RoundedRectangle(cornerRadius: 12))
-                                .accessibilityLabel("Shuffle market")
-                        }
-                        selection([7, 14, 30], selected: $store.setup.days) { "\($0) days" }
-                        Text("Upgrades").font(face(18, .heavy)).padding(.top, 2)
-                        selection(["classic", "draft", "invest"], selected: $store.setup.variant) {
-                            $0 == "classic" ? "None" : store.catalog.variants[$0]!.name
-                        }
-                        Text(store.catalog.variants[store.setup.variant]!.description)
-                            .font(face(14, .medium)).padding(.top, -4)
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("Rivals").font(face(18, .heavy))
-                            Spacer()
-                            Text(store.setup.rivals.isEmpty ? "Solo practice" : "Tap to add or remove")
-                                .font(face(13, .medium))
-                        }
-                        HStack(spacing: 9) {
-                            ForEach(rivals.indices, id: \.self) { index in rival(index) }
-                        }
-                        Text(store.setup.rivals.isEmpty ? "Finish with your best cash total." : "Most cash wins. Reputation breaks a tie.")
-                            .font(face(13, .semibold)).frame(maxWidth: .infinity)
+            if wide {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        title.clipped()
+                        VStack(spacing: 7) { marketOptions }
+                            .padding(.horizontal, 14).padding(.vertical, 10)
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 15)
-                    .frame(maxWidth: .infinity)
+                    .frame(width: geo.size.width * 0.47)
                     .background(Color.cream)
+                    Divider()
+                    VStack(spacing: 0) {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 7) {
+                                upgrades
+                                opponents
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        actionBar
+                    }.background(Color.cream)
                 }
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        title.frame(height: max(174, min(265, geo.size.height - 492)))
+                        VStack(alignment: .leading, spacing: 12) {
+                            marketOptions
+                            upgrades
+                            opponents
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 15)
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .background(Color.cream)
+                .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .background(Color.cream)
-            .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
         }
         .buttonStyle(.plain)
         .alert("Choose a market", isPresented: $enteringNumber) {
@@ -72,7 +63,52 @@ struct PhoneWelcome: View {
         .confirmationDialog("Replace your unfinished run?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Replace run", role: .destructive) { store.start() }
             Button("Keep playing", role: .cancel) {}
-        } message: { Text("Completed scores stay in the scorebook.") }
+        } message: { Text("You won’t be able to resume this run. Played days stay in local history.") }
+    }
+
+    @ViewBuilder private var marketOptions: some View {
+        HStack {
+            Text("Your run").font(face(wide ? 18 : 22, .heavy)).lineLimit(1).minimumScaleFactor(0.8)
+            Spacer()
+            Button {
+                number = String(store.setup.seed)
+                enteringNumber = true
+            } label: {
+                Label("Market #\(String(store.setup.seed))", systemImage: "pencil")
+                    .font(face(15)).frame(height: 44)
+            }.accessibilityLabel("Edit market number").accessibilityValue(String(store.setup.seed))
+            Button {
+                store.setup.seed = Int.random(in: 1...999999)
+                store.audio.effect("select")
+            } label: {
+                Image(systemName: "shuffle").frame(width: 44, height: 44)
+            }.background(Color.mintWash, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel("Shuffle market")
+        }
+        selection([7, 14, 30], selected: $store.setup.days) { "\($0) days" }
+    }
+
+    @ViewBuilder private var upgrades: some View {
+        Text("Upgrades").font(face(18, .heavy)).padding(.top, 2)
+        selection(["classic", "draft", "invest"], selected: $store.setup.variant) {
+            $0 == "classic" ? "None" : store.catalog.variants[$0]!.name
+        }
+        Text(store.catalog.variants[store.setup.variant]!.description)
+            .font(face(14, .medium)).padding(.top, -4)
+    }
+
+    @ViewBuilder private var opponents: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Rivals").font(face(18, .heavy))
+            Spacer()
+            Text(store.setup.rivals.isEmpty ? "Solo practice" : "Tap to add or remove")
+                .font(face(13, .medium))
+        }
+        HStack(spacing: 9) {
+            ForEach(rivals.indices, id: \.self) { index in rival(index) }
+        }
+        Text(store.setup.rivals.isEmpty ? "Finish with your best cash total." : "Most cash wins. Reputation breaks a tie.")
+            .font(face(13, .semibold)).frame(maxWidth: .infinity)
     }
 
     private var title: some View {
@@ -124,9 +160,10 @@ struct PhoneWelcome: View {
             VStack(spacing: 2) {
                 Canvas { context, size in
                     context.translateBy(x: size.width / 2, y: size.height - 1)
-                    context.scaleBy(x: 0.44, y: 0.44)
+                    let scale: CGFloat = wide ? 0.32 : 0.44
+                    context.scaleBy(x: scale, y: scale)
                     drawWalker(&context, id: id, stride: 0, walking: 0, mood: "happy", drink: nil, sip: 0)
-                }.frame(height: 58)
+                }.frame(height: wide ? 42 : 58)
                 Text(name).font(face(17, .heavy))
                 Text(specialty).font(face(12, .medium)).lineLimit(1).minimumScaleFactor(0.84)
             }
@@ -159,6 +196,6 @@ struct PhoneWelcome: View {
                 Label(store.game?.completed == true && store.game?.config.matches(store.setup) == true ? "Replay market" : "Start run",
                       systemImage: "play.fill").frame(maxWidth: .infinity)
             }.buttonStyle(Press(primary: true))
-        }.phoneCheckout()
+        }.phoneCheckout(wide: wide)
     }
 }

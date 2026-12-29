@@ -152,6 +152,9 @@ struct ParkView: View {
     var time: Double = 0
     var still: Double? = nil
     @Environment(\.accessibilityReduceMotion) private var reduced
+    #if os(iOS)
+    @Environment(\.phoneLandscape) private var landscape
+    #endif
 
     var body: some View {
         TimelineView(.animation(minimumInterval:1/30, paused: reduced || street != nil || still != nil)) { tick in
@@ -218,25 +221,34 @@ struct ParkView: View {
 }
 
 #if os(iOS)
-// Portrait staging. The simulation keeps its street fractions. Three or four
-// stalls use two terraces so carts, signs and feet stay clear of each other.
+// Keep the simulation's street fractions in either orientation. A narrow
+// phone can use two terraces, while a wide phone has one long promenade.
 private struct Stage {
     let w, h: Double
     let count: Int
     let live: Bool
-    let terraced: Bool
+    let wide, terraced: Bool
     let signHeight, spread, cartHeight, front, back: Double
     var cartWidth: Double { cartHeight * 0.865 }
     var people: Double { min(136, cartHeight * 0.68) }
 
-    init(_ size: CGSize, count: Int, live: Bool) {
+    init(_ size: CGSize, count: Int, live: Bool, landscape: Bool) {
         w = size.width
         h = size.height
         self.count = count
         self.live = live
-        terraced = live && count > 2
-        signHeight = !live && count > 2 ? 36 : 26
-        if terraced {
+        wide = live && landscape
+        terraced = live && !wide && count > 2
+        let pitch = count == 1 ? w : w * (station(1,count:count) - station(0,count:count))
+        signHeight = (wide && pitch < 122) || (!live && count > 2) ? 36 : 26
+        if wide {
+            // Leave room for the floating sale above the sign and a full
+            // stride in front of the cart, including the foreground shadow.
+            front = h * 0.71
+            spread = max(0,h - front - 22)
+            cartHeight = max(1,min((pitch - 8) / 0.865,front - signHeight - 48))
+            back = front
+        } else if terraced {
             spread = min(32, h * 0.065)
             front = h - 22 - spread
             // Top margin + sign + cart, twice, with the rear pavement between.
@@ -455,22 +467,33 @@ private let bubbleOffsets: [CGPoint] = stride(from:-96.0,through:24,by:6).flatMa
 
 private func phoneBubbles(_ ctx: inout GraphicsContext, stage: Stage, figures: [Figure], signs: [CGRect]) {
     var taken = signs
+    if stage.wide {
+        // On one boardwalk a passing customer's head can be directly under
+        // somebody else's remark. Keep faces clear as the two lanes cross.
+        for f in figures {
+            taken.append(CGRect(x:f.foot.x-34*f.scale,y:f.foot.y-133*f.scale,
+                                width:68*f.scale,height:137*f.scale))
+        }
+    }
     for figure in figures {
         let p = figure.person
         guard let words = p.words, figure.foot.x > 8, figure.foot.x < stage.w - 8 else { continue }
         let happy = p.mood == "happy" || p.mood == "delight"
         let ink = happy ? Color.darkPine : Color(rgb:0x823228)
-        let label = ctx.resolve(Text(words).font(.system(size:14,weight:.heavy,design:.rounded)).foregroundColor(ink))
-        let width = label.measure(in:CGSize(width:220,height:40)).width + 20
-        let head = CGPoint(x:figure.foot.x + p.direction * 6,y:figure.foot.y - 118 * figure.scale)
+        let label = ctx.resolve(Text(words).font(face(stage.wide ? 13 : 14,.heavy)).foregroundColor(ink))
+        let width = label.measure(in:CGSize(width:220,height:40)).width + (stage.wide ? 16 : 20)
+        let height = stage.wide ? 24.0 : 28
+        let head = CGPoint(x:figure.foot.x + p.direction * 6,y:figure.foot.y - (stage.wide ? 133 : 118) * figure.scale)
         func box(_ offset: CGPoint) -> CGRect {
             let x = min(max(head.x + offset.x,width/2+4),stage.w-width/2-4)
-            return CGRect(x:x-width/2,y:max(4,head.y+offset.y-35),width:width,height:28)
+            return CGRect(x:x-width/2,y:max(4,head.y+offset.y-height-7),width:width,height:height)
         }
-        let rect = bubbleOffsets.lazy.map(box).first { spot in
+        let free = bubbleOffsets.lazy.map(box).first { spot in
             !taken.contains { $0.insetBy(dx:-3,dy:-3).intersects(spot) }
-        } ?? box(.zero)
-        taken.append(rect)
+        }
+        if stage.wide && free == nil { continue }
+        let rect = free ?? box(.zero)
+        taken.append(stage.wide ? rect.insetBy(dx:0,dy:-5) : rect)
         var shape = Path(roundedRect:rect,cornerRadius:13)
         if head.y > rect.maxY {
             let root = min(max(head.x,rect.minX+16),rect.maxX-16)
@@ -491,7 +514,7 @@ private extension ParkView {
         let motion = reduced ? 0 : t
         let weather = game?.market.weather ?? "sunny"
         if let game {
-            let stage = Stage(size,count:game.stands.count,live:street != nil)
+            let stage = Stage(size,count:game.stands.count,live:street != nil,landscape:landscape)
             drawShore(&ctx,size:size,edge:stage.edge,time:motion,weather:weather,
                       sunset:street == nil && game.receipt,sunX:stage.count == 1 ? 0.8 : 0.5)
             trees(&ctx,stage)
@@ -577,14 +600,17 @@ private extension ParkView {
             drawRain(&ctx,size:CGSize(width:stage.w,height:stage.h),time:reduced ? 0 : t)
         }
         // Signs and speech stay above the rain and every walker.
-        let signs = game.stands.indices.map { sign(&ctx,stage,game,$0,street,t) }
+        var signs = game.stands.indices.map { sign(&ctx,stage,game,$0,street,t) }
+        if stage.wide && !reduced {
+            signs.append(CGRect(x:stage.x(0)-34,y:signs[0].minY-44,width:68,height:44))
+        }
         phoneBubbles(&ctx,stage:stage,figures:figures.map(\.figure),signs:signs)
         guard !reduced else { return }
         for walk in street.walks where walk.visit.winner == 0 {
             let age = t - walk.handoff
             if age < 0 || age > 0.9 { continue }
-            let x = min(max(stage.x(0) + walk.direction * stage.cartWidth * 0.3,40),stage.w-40)
-            let y = stage.ground(0) - stage.cartHeight * 0.42 - age * 40
+            let x = stage.wide ? stage.x(0) : min(max(stage.x(0) + walk.direction * stage.cartWidth * 0.3,40),stage.w-40)
+            let y = stage.wide ? signs[0].minY - 19 - age * 8 : stage.ground(0) - stage.cartHeight * 0.42 - age * 40
             var coin = ctx
             coin.opacity = min(1,(0.9-age)*4)
             coin.fill(Path(roundedRect:CGRect(x:x-34,y:y-14,width:68,height:28),cornerRadius:14),with:.color(.pine))
