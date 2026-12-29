@@ -1,6 +1,6 @@
 # Online Market Week rooms
 
-Status: awaiting Jordan's approval. "Call" marks a choice Jordan has not weighed in on.
+Status: approved by Jordan on December 28, 2026. "Call" marks a choice made for them. The build plan is in `docs/superpowers/plans/2026-12-28-online-rooms.md`.
 
 ## Why
 
@@ -92,7 +92,8 @@ Jordan ruled out wrapping the website, because Android should match the iPhone a
 ### Server: `server/market/`
 
 - New socket path `/ws/market`. `/ws` stays with Classic. The live proxy already forwards both paths.
-- States: `lobby`, `planning`, `service`, `receipt`, `finished`. Connection status is tracked per person and is not a state.
+- States: `lobby`, `planning`, `receipt`, `finished`. Service is the time since the day opened, so it needs no stored state or timer. Connection status is tracked per person and is not a state.
+- Keep the market number secret until the last day closes. Entering it in a solo run would reveal the week's weather and prices.
 - Store rooms in `data/market-rooms.sqlite`, separate from telemetry. `data/` is ignored by Git, so deploys leave it alone.
 - Save before telling anyone. A locked order, scouting report, ready tap or resolved day is on disk before it is broadcast.
 - Save resolved days as results. Solo saves replay decisions, but a balance change deployed mid-game must not rewrite an online day already played.
@@ -102,7 +103,7 @@ Jordan ruled out wrapping the website, because Android should match the iPhone a
 
 ### Messages
 
-The client sends `create`, `join`, `resume`, `start`, `lock`, `unlock`, `scout`, `ready` and `leave`. The server replies with the room as that person may see it, or an error in plain language. Every update carries the whole view and a rising number, so a client that missed messages needs only the latest one.
+The client sends `look`, `create`, `join`, `resume`, `start`, `lock`, `unlock`, `scout`, `ready` and `leave`. The server replies with the room as that person may see it, or an error in plain language. Every update carries the whole view and a rising number, so a client that missed messages needs only the latest one.
 
 The first message includes a protocol number. The server can turn away an outdated app with "Update Market Week to play online" instead of failing strangely. This matters because phone apps are updated by hand.
 
