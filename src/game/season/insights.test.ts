@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import { commitMorning, pack, planMorning, unpack } from './book'
 import { accounts, feedback, morning } from './insights'
-import { createSeason, offersFor, playDay, prepareOrder, starterPlan } from './season'
+import { quote, splitBatch } from './market'
+import { batchLimit, createSeason, fitPlan, offersFor, playDay, prepareOrder, starterPlan, today } from './season'
 import type { Config } from './season'
 import type { Plan } from './types'
 
@@ -82,4 +83,39 @@ it('leaves legacy decisions intact and bases recipe history on observed weather'
   expect(morning(next,order,null).taste).toContain('50 visits')
   const off = playDay(run,{plan:{...order,recipe:{lemons:5,sugar:0.1,ice:0}},pick:null})
   expect(off.history[0].results[0].sold).toBeLessThan(next.history[0].results[0].sold)
+})
+
+// A player with pantry stock for six cups had 22¢, enough to flavor one.
+it('says how many cups the selected flavor can really stock', () => {
+  const run = createSeason(config)
+  Object.assign(run.stands[0], { cash:0.22, inventory:{lemons:19.4,sugar:22,ice:0} })
+  const plan: Plan = { ...order, edition:3, flavor:'strawberry', recipe:{lemons:3,sugar:3,ice:0}, cups:1 }
+  const strawberry = morning(run,plan,null)
+  expect(strawberry.limit).toBe('You can stock up to 1 cup')
+  expect(strawberry.limitReason).toBe('Strawberry flavoring costs 18¢ a cup. Classic has no added cost.')
+  const classic = morning(run,{...plan,flavor:'classic'},null)
+  expect(classic.limit).toBe('You can stock up to 6 cups')
+  expect(classic.limitReason).toBe('')
+  run.stands[0].cash = 0.1
+  expect(morning(run,plan,null).limit).toBe('You can’t afford any cups')
+  // Extras are the problem here, so flavoring isn't blamed.
+  expect(morning(run,{...plan,extra:{lemons:9,sugar:0,ice:0}},null).limitReason).toBe('')
+})
+
+it('counts cash with an empty pantry, and what the order already spends', () => {
+  const run = createSeason(config)
+  const plan: Plan = { ...order, edition:3 }
+  const limit = (p: Plan) => batchLimit(prepareOrder(run,p,null),today(run),p)
+  expect(limit(plan)).toBeGreaterThan(0)
+  expect(limit({...plan,cups:0})).toBe(limit(plan))
+  expect(limit({...plan,equipment:'tasting'})).toBeLessThan(limit(plan))
+  expect(limit({...plan,extra:{lemons:10,sugar:0,ice:0}})).toBeLessThan(limit(plan))
+  expect(morning(run,{...plan,flavor:'strawberry'},null).limitReason).toBe('')
+  const split: Plan = {...plan,equipment:'pitcher',cups:4,second:{flavor:'mint',cups:2}}
+  for (const p of [plan,split,{...plan,flavor:'mint' as const}]) {
+    const stand = prepareOrder(run,p,null), n = limit(p)
+    expect(quote(stand,today(run),splitBatch(p,n)).affordable).toBe(true)
+    expect(quote(stand,today(run),splitBatch(p,n+1)).affordable).toBe(false)
+    expect(fitPlan(stand,today(run),{...p,cups:500}).cups).toBe(Math.min(n,today(run).visitors))
+  }
 })

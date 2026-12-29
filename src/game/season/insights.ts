@@ -1,8 +1,8 @@
 import { defaultBalanceConfig } from '../balance'
 import { _effectiveWtp, calculateSellableCups, emptyInventory } from '../engine'
 import type { Recipe } from '../types'
-import { closingReputation, fatigue, pairs, perkInfo, quote, resolveDay, ratePercent, tastePanel } from './market'
-import { announcement, applyPick, isPerson, prepareOrder, prices, purchaseCost, rivalOrder, scoutFee, shop, today, variants } from './season'
+import { closingReputation, fatigue, flavorInfo, pairs, perkInfo, quote, resolveDay, ratePercent, tastePanel } from './market'
+import { announcement, applyPick, batchLimit, isPerson, prepareOrder, prices, purchaseCost, rivalOrder, scoutFee, shop, today, variants } from './season'
 import { spoilage, storage, storeOvernight } from './storage'
 import type { Day, Season } from './season'
 import { flavors } from './types'
@@ -55,7 +55,16 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
     const trend = delta === null ? '' : delta === 0 ? ' · flat' : ' · ' + (delta > 0 ? '+' : '−') + Math.abs(delta) + '¢'
     return { key, price, band: rank < 1/3 ? 'Low' : rank > 2/3 ? 'High' : 'Usual', trend }
   })
-  const coverage = calculateSellableCups(stand.inventory,plan.recipe)
+  const most = batchLimit(stand, market, plan)
+  const limit = most ? 'You can stock up to ' + most + (most === 1 ? ' cup' : ' cups') : 'You can’t afford any cups'
+  // With ingredients to spare, only flavoring can hold back a batch that
+  // Classic would allow. Say so, since switching is the way out.
+  const plain: Plan = { ...plan, flavor:'classic', second:undefined }
+  const flavoring = [plan.flavor, ...(plan.second ? [plan.second.flavor] : [])].filter(f => flavorInfo[f].cost)
+    .map(f => flavorInfo[f].name + ' flavoring costs ' +
+      Math.round(quote(stand, market, { ...plain, flavor:f, cups:1 }).flavorCost * 100) + '¢ a cup. ')
+  const limitReason = flavoring.length && calculateSellableCups(stand.inventory, plan.recipe) > most &&
+    batchLimit(stand, market, plain) > most ? flavoring.join('') + 'Classic has no added cost.' : ''
   const modern = plan.edition === 3
   const history = run.history.filter(d => d.market.weather === market.weather && d.results[0].plan.cups &&
     (modern || d.results[0].plan.edition === plan.edition))
@@ -112,7 +121,7 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
   const protectedValue = cents(saved.lemons * market.prices.lemons + saved.ice * market.prices.ice)
   const protection = 'Up to ' + storage.lemons + ' lemons and ' + storage.ice + ' ice. If you sell out and the forecast holds, ' +
     'you’ll save $' + protectedValue.toFixed(2) + ' in stock at today’s prices.'
-  return { gear, cost, supplies, coverage, recipes, taste, intel, scoutPrice:scoutFee(plan), scouting, combos, breakEven,
+  return { gear, cost, supplies, limit, limitReason, recipes, taste, intel, scoutPrice:scoutFee(plan), scouting, combos, breakEven,
     wear, news, risk, spoilage, power:storage.power, protectedValue, protection, reputation:reputationHint(stand.reputation),
     pitcher:!!stand.pitcher, cooler:!!stand.cooler, tasting:!!stand.tasting }
 }

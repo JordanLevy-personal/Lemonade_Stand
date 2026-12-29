@@ -188,8 +188,9 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
             <b className={price < bill.unitCost ? 'loss' : 'gain'}>{cups ? change(price - bill.unitCost) + ' per cup' : 'Closed'}</b>}
         </div>
       </div></div>
-      <div className="line"><b>Stock for {board.coverage} cups · {run.stands.length} {run.stands.length === 1 ? 'stand' : 'stands'}</b>
+      <div className="line"><b>{board.limit} · {run.stands.length} {run.stands.length === 1 ? 'stand' : 'stands'}</b>
       </div>
+      {board.limitReason && <p className="limit">{board.limitReason}</p>}
       <div className="choices prices">{board.supplies.map(s => <div key={s.key}>
         <b>{s.key} {money(s.price)}</b><br/>{s.band}{s.trend}</div>)}</div>
       {board.risk && <p className="risk">{board.risk}</p>}

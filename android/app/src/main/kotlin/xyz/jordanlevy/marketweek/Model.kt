@@ -99,7 +99,7 @@ data class Scouting(val open: Boolean, val hint: String, val subject: String)
 @Serializable
 data class Board(
     val scouting: Scouting, val gear: List<Gear>, val recipes: List<PastMix>, val combos: List<Combo>,
-    val supplies: List<Supply>, val cost: Double, val scoutPrice: Double, val coverage: Int, val breakEven: Int? = null,
+    val supplies: List<Supply>, val cost: Double, val scoutPrice: Double, val limit: String, val limitReason: String, val breakEven: Int? = null,
     val taste: String, val intel: String, val news: String, val risk: String, val reputation: String, val protection: String,
     val wear: Map<String, Int>, val spoilage: Map<String, Int>, val power: Double, val protectedValue: Double,
     val cooler: Boolean, val pitcher: Boolean, val tasting: Boolean,

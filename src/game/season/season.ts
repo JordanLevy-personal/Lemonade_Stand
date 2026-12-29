@@ -183,14 +183,24 @@ export function announcement(run: Season) {
   return seat && run.history.length < run.config.days ? rivalOrder(run, seat).move : undefined
 }
 
-export function fitPlan(ready: Stand, market: Market, plan: Plan) {
-  let low = 0, high = Math.min(plan.cups, market.visitors)
-  while (low < high) {
-    const mid = Math.ceil((low + high) / 2)
-    if (quote(ready, market, splitBatch(plan, mid)).affordable) low = mid
-    else high = mid - 1
+// The largest batch of this order the stand can pay for, visitors aside.
+export function batchLimit(ready: Stand, market: Market, plan: Plan) {
+  const fits = (cups: number) => quote(ready, market, splitBatch(plan, cups)).affordable
+  let low = 0, high = 1
+  while (fits(high)) {
+    low = high
+    high *= 2
   }
-  return splitBatch(plan, low)
+  while (high - low > 1) {
+    const mid = Math.floor((low + high) / 2)
+    if (fits(mid)) low = mid
+    else high = mid
+  }
+  return low
+}
+
+export function fitPlan(ready: Stand, market: Market, plan: Plan) {
+  return splitBatch(plan, Math.min(plan.cups, market.visitors, batchLimit(ready, market, plan)))
 }
 
 export function validPlan(plan: Plan): boolean {

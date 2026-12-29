@@ -555,7 +555,7 @@ body:has(.season)::before { display: none; }
 .season .pitcher-bar :is(.field-heading,.range-scale) { display: flex; justify-content: space-between; gap: 6px; }
 .season .pitcher-bar .range-scale { font-size: .9em; }
 .season .pitcher-bar .field-value { text-align: right; font-weight: 750; }
-.season .risk, .season .rep-tip { font-size: .95em; margin-block: 8px; }
+.season .limit, .season .risk, .season .rep-tip { font-size: .95em; margin-block: 8px; }
 .season .rep-tip summary { color: #325855; }
 .season .rep-tip p { margin-top: 6px; }
 .season .recovery .flavor-margin { display: block; }
