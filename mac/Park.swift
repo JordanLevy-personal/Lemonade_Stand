@@ -308,7 +308,7 @@ private struct Stage {
         let row = (0..<count).filter { rear($0) == rear(seat) }.map(x).sorted()
         var width = w - 8
         for (a,b) in zip(row,row.dropFirst()) { width = min(width,b - a - 4) }
-        if row.count > 1 { width = min(width,(w - 8 - row[row.count-2]) * 2/3,(row[1] - 8) * 2/3) }
+        if row.count > 1 { width = min(width,(w - 8 - row[row.count-2]) * 2/3,(row[1] - 8) * 2/3,(w - 12)/2) }
         return width
     }
 }
