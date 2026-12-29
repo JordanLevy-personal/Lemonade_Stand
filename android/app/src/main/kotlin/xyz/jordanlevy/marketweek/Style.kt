@@ -1,5 +1,11 @@
 package xyz.jordanlevy.marketweek
 
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -189,6 +195,10 @@ fun Note(icon: ImageVector, text: String, modifier: Modifier = Modifier, size: I
 /** Fade each color instead of a flattened copy, which would crop the raised edge. */
 fun Modifier.faded(amount: Float) = graphicsLayer { alpha = amount; compositingStrategy = CompositingStrategy.ModulateAlpha }
 
+/** The raised edge below a face. Nothing is drawn behind the face, where a faded one would let it show. */
+private fun DrawScope.lip(color: Color, depth: Float, round: CornerRadius) =
+    clipPath(Path().apply { addRoundRect(RoundRect(size.toRect(), round)) }, ClipOp.Difference) { drawRoundRect(color, Offset(0f, depth), size, round) }
+
 /** The chunky button used everywhere. Holding a repeating button keeps going. */
 @Composable
 fun Press(act: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, active: Boolean? = null, compact: Boolean = false,
@@ -220,7 +230,7 @@ fun Press(act: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = fal
             .offset(y = if (down) 2.dp else 0.dp)
             .drawBehind {
                 val round = CornerRadius((if (primary) 14.dp else 10.dp).toPx())
-                if (!down) drawRoundRect(edge, Offset(0f, depth.toPx()), size, round)
+                if (!down) lip(edge, depth.toPx(), round)
                 drawRoundRect(fill, cornerRadius = round)
             }
             .heightIn(min = if (primary) 50.dp else 46.dp).padding(horizontal = if (compact) 7.dp else 12.dp),
@@ -254,7 +264,7 @@ fun Choice(chosen: Boolean, act: () -> Unit, modifier: Modifier = Modifier, enab
             selected = chosen
         }.faded(if (enabled) 1f else 0.6f)
             .drawBehind {
-                drawRoundRect((if (chosen) Pine else rgb(0xc8ae70)).copy(alpha = 0.35f), Offset(0f, 2.dp.toPx()), size, CornerRadius(14.dp.toPx()))
+                lip((if (chosen) Pine else rgb(0xc8ae70)).copy(alpha = 0.35f), 2.dp.toPx(), CornerRadius(14.dp.toPx()))
             }
             .background(if (chosen) MintWash else rgb(0xfffef6), shape)
             .border(2.dp, if (chosen) rgb(0x188064) else Sand, shape)
