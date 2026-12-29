@@ -125,10 +125,14 @@ export function Counter({ session, update, open }: {
         <div className="line"><h3>Set up shop</h3><span>{money(bill.unitCost)} / cup</span></div>
         <div className="line">Cups to stock <Stepper label="Cups to stock" value={cups} edit={cups => edit({ cups })}/></div>
         <div className="line">Price per cup <Stepper label="Price per cup" step={0.05} value={price} edit={price => edit({ price })}/></div>
-        <div className="line">Margin per cup <b className={price < bill.unitCost ? 'loss' : 'gain'}>{cups ? change(price - bill.unitCost) : '—'}</b></div>
+        <div className="line recovery">
+          <span>{board.breakEven === null ? 'Free cups won’t cover spend' : board.breakEven === 0 ? 'No spend to recover' :
+            'Recover spend at ' + board.breakEven + (board.breakEven === 1 ? ' sale' : ' sales')}</span>
+          <b className={price < bill.unitCost ? 'loss' : 'gain'}>{cups ? change(price - bill.unitCost) + ' per cup' : 'Closed'}</b>
+        </div>
       </div></div>
       <div className="line"><b>Stock for {board.coverage} cups · {run.stands.length} {run.stands.length === 1 ? 'stand' : 'stands'}</b>
-        <span>{board.breakEven === null ? 'Free cups' : 'Recover spend at ' + board.breakEven + ' sales'}</span></div>
+      </div>
       <div className="choices prices">{board.supplies.map(s => <div key={s.key}>
         <b>{s.key} {money(s.price)}</b><br/>{s.band}{s.trend}</div>)}</div>
       <details className="shopping">

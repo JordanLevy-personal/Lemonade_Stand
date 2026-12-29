@@ -6,9 +6,9 @@ struct PhoneWelcome: View {
     @State private var confirm = false
     @State private var enteringNumber = false
     @State private var number = ""
-    private let rivals = [("bargain", "Pip", "Low prices", 0),
-                          ("premium", "Bea", "Fine fruit", 2),
-                          ("seasonal", "Sol", "Local tastes", 5)]
+    private let rivals = [("bargain", "Pip", "Low prices"),
+                          ("premium", "Bea", "Fine fruit"),
+                          ("seasonal", "Sol", "Local tastes")]
 
     var body: some View {
         GeometryReader { geo in
@@ -149,7 +149,7 @@ struct PhoneWelcome: View {
     }
 
     private func rival(_ index: Int) -> some View {
-        let (key, name, specialty, id) = rivals[index]
+        let (key, name, specialty) = rivals[index]
         let selected = store.setup.rivals.contains(key)
         return Button {
             store.setup.rivals = rivals.map { $0.0 }.filter {
@@ -158,12 +158,8 @@ struct PhoneWelcome: View {
             store.audio.effect("pop")
         } label: {
             VStack(spacing: 2) {
-                Canvas { context, size in
-                    context.translateBy(x: size.width / 2, y: size.height - 1)
-                    let scale: CGFloat = wide ? 0.32 : 0.44
-                    context.scaleBy(x: scale, y: scale)
-                    drawWalker(&context, id: id, stride: 0, walking: 0, mood: "happy", drink: nil, sip: 0)
-                }.frame(height: wide ? 42 : 58)
+                sellerPortrait(name).resizable().scaledToFit()
+                    .frame(height:wide ? 42 : 58).accessibilityHidden(true)
                 Text(name).font(face(17, .heavy))
                 Text(specialty).font(face(12, .medium)).lineLimit(1).minimumScaleFactor(0.84)
             }

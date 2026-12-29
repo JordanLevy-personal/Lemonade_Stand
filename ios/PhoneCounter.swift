@@ -324,18 +324,16 @@ struct PhoneCounter: View {
             adjuster("Price per cup",dollars(g.plan.price),steps:[("−25¢",-25),("−5¢",-5),("+5¢",5),("+25¢",25)],unit:"cents",empty:g.plan.price <= 0) { n in
                 store.edit { $0.price = max(0,($0.price * 100 + Double(n)).rounded() / 100) }
             }
-            if let n = g.board.breakEven, n > 0 {
-                Text("Recover today’s spend at \(n) sales").font(face(14,.heavy))
-                    .foregroundStyle(n > g.plan.cups ? Color.berry : Color.pine)
-            } else if g.board.breakEven == nil { Text("Free cups won’t recover today’s spend.") }
-            if !wide {
-                Divider()
-                HStack {
-                    Text(unitCost)
-                    Spacer()
-                    Text(margin).foregroundStyle(earningsColor(g.plan.price - g.bill.unitCost))
-                }.font(face(16,.heavy)).lineLimit(1).minimumScaleFactor(0.8)
-            }
+            if !wide { Text(unitCost).font(face(14,.semibold)) }
+            HStack(alignment:.firstTextBaseline,spacing:6) {
+                if let n = g.board.breakEven {
+                    Text(n == 0 ? "No spend to recover" : "Recover spend at \(n) \(n == 1 ? "sale" : "sales")")
+                        .foregroundStyle(n > g.plan.cups ? Color.berry : Color.pine)
+                } else { Text("Free cups won’t cover spend").foregroundStyle(Color.berry) }
+                Spacer(minLength:0)
+                Text(margin).foregroundStyle(earningsColor(g.plan.price - g.bill.unitCost))
+                    .accessibilityLabel("Margin " + margin)
+            }.font(face(15,.heavy)).lineLimit(1).minimumScaleFactor(0.76)
         }.phonePaper(wide:wide)
     }
 

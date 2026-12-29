@@ -107,7 +107,10 @@ final class MarketWeekTests: XCTestCase {
                 for seat in close.results.indices {
                     XCTAssertEqual(street.sold(at: street.duration, seat: seat), close.results[seat].sold)
                 }
+                XCTAssertEqual(walkerCount,16)
                 for w in street.walks {
+                    XCTAssertEqual(street.serving(at:w.handoff,seat:w.seat),w.visit.winner != nil)
+                    XCTAssertFalse(street.serving(at:w.handoff+0.5,seat:w.seat))
                     if let winner = w.visit.winner {
                         XCTAssertEqual(w.seat, winner)
                         XCTAssertEqual(w.at(w.end - 0.01)?.cup, close.results[winner].plan.flavor)

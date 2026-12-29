@@ -14,7 +14,8 @@ import {
 import './App.css'
 import Customer1Sprite from './assets/customers/customer_1.png'
 import Customer2Sprite from './assets/customers/customer_2.png'
-import StandSprite from './assets/stand.png'
+import { StaffedCart } from './season/StaffedCart'
+import { visitors } from './season/walkers'
 import { defaultBalanceConfig } from './game/balance'
 import {
   calculatePerIngredientCapacity,
@@ -971,8 +972,10 @@ function customerFeedbackBadge({
   return null
 }
 
+const customerArt = [Customer1Sprite, Customer2Sprite, ...visitors]
 function customerSpriteForEvent(event: CustomerEvent): string {
-  return event.customerIndex % 2 === 0 ? Customer1Sprite : Customer2Sprite
+  const stableId = /^customer-(\d+)$/.exec(event.customerId)
+  return customerArt[(stableId ? Number(stableId[1]) : event.customerIndex) % customerArt.length]
 }
 
 function formatSignedNumber(value: number): string {
@@ -1707,7 +1710,7 @@ function LobbyScreen({
           Play solo or host a room and share the code with friends.
         </p>
         <a className="week-link" href="?play=market">
-          <img src={StandSprite} alt="" />
+          <StaffedCart name="You"/>
           <span><strong>Try Market Week →</strong>Solo playtest · Three flavors, upgrades and computer rivals</span>
         </a>
       </div>
@@ -2246,7 +2249,8 @@ function SimulationScreen({
               {isPlayerSoldOutDuringSimulation(player, simulation.customerEvents, elapsedMs) ? (
                 <span className="sold-out-sign">Sold Out</span>
               ) : null}
-              <img className="stand-sprite" src={StandSprite} alt={`${player.name} stand`} />
+              <StaffedCart className="stand-sprite" name={player.name} operator={index}
+                serving={visibleEvents.some(event => event.targetPlayerId === player.id && shouldShowSaleTag(event,elapsedMs))}/>
               <span className="stand-score">{playerSales[index] ?? 0} sales</span>
             </div>
           ))}

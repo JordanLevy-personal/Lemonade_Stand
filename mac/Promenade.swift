@@ -97,6 +97,9 @@ struct Promenade {
         walks = line
         duration = (line.map(\.end).max() ?? 0) + 0.12
     }
+    func serving(at time: Double, seat: Int) -> Bool {
+        walks.contains { $0.visit.winner == seat && (-0.34...0.38).contains(time - $0.handoff) }
+    }
     func served(at time: Double) -> Int { walks.prefix { $0.handoff <= time }.count }
     func sold(at time: Double, seat: Int) -> Int {
         walks.prefix { $0.handoff <= time }.filter { $0.visit.winner == seat }.count

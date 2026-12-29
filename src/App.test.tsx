@@ -1414,10 +1414,10 @@ describe('App', () => {
       }),
     })
 
-    expect(screen.getByAltText(/alex stand/i)).toBeInTheDocument()
-    expect(screen.getByAltText(/blair stand/i)).toBeInTheDocument()
-    expect(screen.getByAltText(/casey stand/i)).toBeInTheDocument()
-    expect(screen.getByAltText(/devon stand/i)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /alex stand/i })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /blair stand/i })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /casey stand/i })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /devon stand/i })).toBeInTheDocument()
   })
 
   it('renders three stands during a three-player simulation', () => {
@@ -1476,9 +1476,9 @@ describe('App', () => {
       }),
     })
 
-    expect(screen.getByAltText(/alex stand/i)).toBeInTheDocument()
-    expect(screen.getByAltText(/blair stand/i)).toBeInTheDocument()
-    expect(screen.getByAltText(/casey stand/i)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /alex stand/i })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /blair stand/i })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /casey stand/i })).toBeInTheDocument()
   })
 
   it('spreads stand anchors evenly for counts above four', () => {
@@ -1518,7 +1518,7 @@ describe('App', () => {
       ),
     })
 
-    expect(screen.getByAltText(/alex stand/i)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /alex stand/i })).toBeInTheDocument()
     expect(screen.queryByText(/blair/i)).not.toBeInTheDocument()
     expect(screen.getByLabelText(/time: 11:20 am/i)).toBeInTheDocument()
   })
@@ -2407,7 +2407,7 @@ describe('App', () => {
       ),
     })
 
-    const alexStandColumn = screen.getByAltText(/alex stand/i).closest('.stand-column') as HTMLElement
+    const alexStandColumn = screen.getByRole('img', { name: /alex stand/i }).closest('.stand-column') as HTMLElement
     const alexStand = within(alexStandColumn)
 
     expect(alexStand.queryByText(/sold out/i)).toBeNull()
