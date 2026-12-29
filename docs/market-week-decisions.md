@@ -129,6 +129,43 @@ A separate 240-game check repeated the prior review's price and flavor search on
 
 On build 7, choosing for the day beat the first offer in 30 markets, lost in nine and tied in one. The selected flavor was the public favorite on 63% of mornings. The tests still leave room for a human to prefer a perk for tomorrow. They measure cash and decision sensitivity. They cannot establish which choice feels fun.
 
+## Edition 4: noon, flyers, ants and cold storage
+
+Web and iPhone solo games started from this version use edition 4. Its rules are in `docs/superpowers/specs/2026-12-29-market-levers-design.md`. Games saved earlier, rooms, Android and Mac stay on edition 3, which the rest of this document describes. Flyers cost **$3**, down from $4 in the design. The trial behind $4 had advertised tomorrow's favorite drink, which a player cannot know.
+
+### Is there a right answer at noon?
+
+Jordan's saved games were stopped at noon under the new rules and every possible call was tried. This covers 52 days of orders from five markets. The best call in hindsight was to cut the price on 23 days, raise it on 17, hold on 9 and make more on 3. It beat holding by a median of $1.90 and by more than $2 on 23 days. The largest gains were $19.40 for raising a $2.30 price on a hot day and $17.85 for cutting a $3.00 price that had sold nothing.
+
+### Matched markets
+
+Scripts play the same fresh markets, starting at 30001. They see only what the counter and the noon panel show, and they already know the usual recipe for each weather. Figures are cash compared with the script that answers the noon panel and does nothing else, with a 95% interval. 7 and 14 days use 300 markets and 30 days uses 100. All three rivals trade.
+
+| Script | 7 days | 14 days | 30 days | Wins at 14 |
+| --- | ---: | ---: | ---: | ---: |
+| Answer the panel | 0 | 0 | 0 | 43% |
+| Always hold | −$5.41 ± 1.19 | −$9.75 ± 1.75 | −$16.20 ± 3.96 | 25% |
+| Always cut 20¢ | −$2.32 ± 0.73 | −$3.52 ± 1.25 | −$6.57 ± 3.24 | 39% |
+| Always raise 20¢ | | −$27.66 ± 2.37 | | 11% |
+| Always make half as much again | | −$91.06 ± 2.89 | | 1% |
+| Order 25% under share, restock at noon | | −$12.01 ± 1.84 | | 8% |
+| Flyers when tomorrow looks hot or sunny | +$2.53 ± 1.17 | +$9.35 ± 1.70 | +$30.89 ± 5.11 | 50% |
+| Flyers every day | −$2.03 ± 1.51 | +$2.94 ± 2.23 | +$24.20 ± 6.24 | 42% |
+| Flyers when it looks cloudy or rainy | −$4.14 ± 1.01 | −$5.98 ± 1.55 | −$7.79 ± 4.22 | 34% |
+| Hold up to 20 cheap sugar | | +$3.20 ± 0.23 | +$7.66 ± 0.56 | 46% |
+| Hoard 100 sugar, no jars | −$0.25 ± 0.57 | +$2.17 ± 1.08 | +$8.49 ± 3.12 | 46% |
+| Hoard 100 sugar in jars | −$2.28 ± 0.61 | +$4.96 ± 0.90 | +$24.34 ± 2.30 | 47% |
+| Buy ahead by forecast, no appliance | +$2.40 ± 0.32 | +$7.29 ± 0.54 | +$16.31 ± 1.25 | 51% |
+| The same with a fridge | +$0.39 ± 0.47 | +$10.40 ± 0.75 | +$31.26 ± 1.99 | 51% |
+| The same with a freezer | −$2.64 ± 0.69 | +$12.44 ± 1.13 | +$41.81 ± 3.16 | 55% |
+| Cut daily, flyers daily, jars, buy anything cheap | | −$11.08 ± 3.08 | | 27% |
+
+- No fixed habit reached 70% of 14-day markets. Against one rival over 300 markets, cutting every noon came closest at 66%. It still ended with $5.14 less cash than holding.
+- Reading the panel mostly pays in crowded markets. With one rival it was worth $0.66 ± 1.43 over holding, and alone $1.16 ± 0.62.
+- A script that buys all the gear and plays every lever by forecast won 74% at 14 days. It is an expert rather than a habit. Over 30 days its equivalent won 99%, against 94% under edition 3. The 30-day business sim is meant to replace that length.
+
+These scripts compare rules. They cannot say whether a decision was enjoyable.
+
 ## Reproduce the main comparisons
 
 Run these from the game directory with the pinned Node version and installed dependencies. Each line of output has the policy, length, seed range and a row per completed market in seed order. Compare the same row indexes between strategies. Use the included edition 2 controls to reproduce the earlier game without changing checkouts.

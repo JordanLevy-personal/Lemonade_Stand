@@ -8,7 +8,7 @@ export const cooling: Record<Cooling, { lemons: number; ice: number; power: numb
   chest: { lemons: 100, ice: 100, power: 0.75 },
 }
 export const storage = cooling.cooler
-export const prices = { press: 12, freezer: 6, tasting: 4, scout: 1, cooler: 6, pitcher: 7, fridge: 4, chest: 8, jars: 3, flyer: 4 }
+export const prices = { press: 12, freezer: 6, tasting: 4, scout: 1, cooler: 6, pitcher: 7, fridge: 4, chest: 8, jars: 3, flyer: 3 }
 export const spoilage = { raining: 10, cloudy: 15, sunny: 20, hot: 25 }
 export const ants = { loose: 20, jarred: 100, share: 0.5, chance: { raining: 5, cloudy: 15, sunny: 25, hot: 40 } }
 const tenth = (n: number) => Math.round(n * 10) / 10

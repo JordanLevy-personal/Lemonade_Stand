@@ -67,7 +67,7 @@ There is no "pack up early". Unsold lemonade already goes back to the pantry as 
 
 ### Flyers
 
-- **$4**, bought in the morning with the rest of the order. They bring people **tomorrow**.
+- **$3**, bought in the morning with the rest of the order. They bring people **tomorrow**.
 - You choose the drink on the flyer. Everybody who brings one prefers that drink.
 - They bring 15% to 45% of one stand's usual crowd for the weather that arrives.
 
@@ -111,6 +111,8 @@ At night choose Off, Fridge or Freezer, whichever you own. Pip buys the fridge. 
 - Customer budgets stay hidden.
 
 ## What the trials showed
+
+The build's own study replaced these numbers and moved flyers from $4 to $3. See `docs/market-week-decisions.md`. The flyer trial below advertised tomorrow's favorite drink, which no player could know.
 
 A disposable copy of the engine played matched markets against Pip, Bea and Sol. The scripted player follows the crowd favorite and knows the standard recipe. Unless noted, each figure is 200 markets of 14 days. They compare scripts and cannot say what is fun.
 

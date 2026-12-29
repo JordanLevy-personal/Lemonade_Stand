@@ -145,7 +145,7 @@ describe('flyers', () => {
     run.stands[0].cash = 60
     const quiet = playDay(run, { plan:base, pick:null })
     const loud = playDay(run, { plan:{ ...base, flyer:'mint' }, pick:null })
-    expect(loud.stands[0].cash).toBe(quiet.stands[0].cash - 4)
+    expect(loud.stands[0].cash).toBe(quiet.stands[0].cash - 3)
     expect(loud.history[0].visits).toEqual(quiet.history[0].visits)
     const invited = loud.stands[0].invited!
     expect(invited).toEqual({ flavor:'mint', ...guestRange(today(loud).visitors) })
@@ -226,14 +226,14 @@ describe('overnight', () => {
     const run = createSeason({ ...config, days:7, rivals:[] })
     expect(() => prepareOrder(run, { ...base, cold:'chest' }, null)).toThrow()
     expect(prepareOrder(run, { ...base, equipment:'chest', cold:'chest' }, null).cash).toBe(11.25)
-    expect(prepareOrder(run, { ...base, equipment:'jars', flyer:'classic' }, null)).toMatchObject({ cash:13, jars:true })
+    expect(prepareOrder(run, { ...base, equipment:'jars', flyer:'classic' }, null)).toMatchObject({ cash:14, jars:true })
     const end = advance(run, 6)
     for (const equipment of ['fridge','chest','jars'] as const) {
       expect(() => prepareOrder(end, { ...base, equipment }, null)).toThrow('unavailable')
     }
     const plain = createSeason({ ...config, variant:'classic' })
     expect(() => prepareOrder(plain, { ...base, equipment:'jars' }, null)).toThrow('unavailable')
-    expect(prepareOrder(plain, { ...base, flyer:'mint' }, null).cash).toBe(16)
+    expect(prepareOrder(plain, { ...base, flyer:'mint' }, null).cash).toBe(17)
   })
 })
 
@@ -380,7 +380,7 @@ describe('what the player is told', () => {
     expect(board.cold.map(c => [c.key, c.power])).toEqual([['fridge',0.4],['chest',0.75]])
     expect(board.cold[1].value).toBeGreaterThan(board.cold[0].value)
     expect(board.sugar).toBe('Ants · 40% chance of losing 20 sugar tonight if you sell out')
-    expect(board.flyer!.price).toBe(4)
+    expect(board.flyer!.price).toBe(3)
     expect(board.flyer!.ranges[0]).toMatchObject({ weather:'hot', low:4, high:11 })
     expect(board.guests).toBe('Your Mint flyers bring 2 to 7 extra people today. They try you first.')
     expect(morning(run, base, null).gear.map(g => g.name)).toEqual(['Fridge','Freezer','Sealed jars','Second pitcher','Tasting kit'])

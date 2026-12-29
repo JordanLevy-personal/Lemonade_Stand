@@ -3,16 +3,18 @@
 // historical controls use perfect knowledge of *past* visitor preferences
 // just as the build 6 study did. Other policies only use public information
 // and purchased samples, never the actual next weather or future sales.
+// Names ending in 4 play the edition 4 rules. Their noon calls read the same
+// noon panel a player sees.
 import { strict as assert } from 'node:assert'
 import { defaultBalanceConfig as balance } from '../src/game/balance'
 import { emptyInventory } from '../src/game/engine'
-import { accounts } from '../src/game/season/insights'
+import { accounts, noonView } from '../src/game/season/insights'
 import { fatigue, flavorInfo, quote, splitBatch, tastePanel } from '../src/game/season/market'
-import { createSeason, fitPlan, offersFor, playDay, prepareOrder, prices, purchaseCost, rivalOrder, strategies, today } from '../src/game/season/season'
-import { spoilage, storage, storeOvernight } from '../src/game/season/storage'
+import { createSeason, fitPlan, offersFor, openMorning, playDay, prepareOrder, prices, purchaseCost, rivalOrder, strategies, today } from '../src/game/season/season'
+import { ants, cooling, spoilage, storeOvernight } from '../src/game/season/storage'
 import type { Weather } from '../src/game/types'
 import { flavors } from '../src/game/season/types'
-import type { Equipment, Flavor, Perk, Plan } from '../src/game/season/types'
+import type { Cooling, Equipment, Flavor, NoonCall, Perk, Plan } from '../src/game/season/types'
 import type { Config, Season } from '../src/game/season/season'
 
 type Policy = {
@@ -31,6 +33,14 @@ type Policy = {
   firstPick?: boolean
   skipHouse?: boolean
   introductory?: boolean
+  rules?: 4
+  // 'read' answers the panel. The others do the same thing every day.
+  noon?: 'read' | 'price' | 'more' | 'cut' | 'raise' | 'double'
+  flyer?: 'always' | 'busy' | 'quiet' | 'hot'
+  follow?: false
+  // Pounds of sugar to hold when it is cheap.
+  sugar?: number
+  rivals?: 0 | 1
 }
 const classic: Policy = { recipe:'review', drink:'classic', price:0.6, cups:1.5, stock:'all' }
 const basic: Policy = { recipe:'review' }
@@ -38,7 +48,36 @@ const field: Policy = { price:0.6, cups:1.25 }
 const recipes: Policy = { ...field, recipe:'default' }
 const insulated: Policy = { ...field, stock:'forecast', gear:'cooler', power:'select' }
 const duel: Policy = { ...field, duel:true, price:0.75 }
+const levers: Policy = { ...field, rules:4 }
+const reader: Policy = { ...levers, noon:'read' }
+const busy: Policy = { ...reader, flyer:'busy' }
+const learner: Policy = { price:0.4, cups:1, recipe:'default' }
 const policies: Record<string,Policy> = {
+  hold4:levers, read4:reader, price4:{ ...levers, noon:'price' }, more4:{ ...levers, noon:'more' },
+  cut4:{ ...levers, noon:'cut' }, raise4:{ ...levers, noon:'raise' }, double4:{ ...levers, noon:'double' },
+  small4:{ ...reader, cups:0.75 }, big4:{ ...reader, cups:1.6 },
+  flyer4:{ ...reader, flyer:'always' }, busy4:busy, quiet4:{ ...reader, flyer:'quiet' },
+  hot4:{ ...reader, flyer:'hot' }, stray4:{ ...busy, follow:false },
+  flyerPitcher4:{ ...busy, gear:'pitcher' },
+  flyerOnly4:{ ...levers, flyer:'always' }, cutFlyer4:{ ...levers, noon:'cut', flyer:'always' },
+  sugar4:{ ...reader, stock:'sugar' }, stock4:{ ...reader, stock:'forecast' },
+  hoard4:{ ...reader, stock:'sugar', sugar:100 }, jars4:{ ...reader, stock:'sugar', sugar:100, gear:'jars' },
+  jarsOnly4:{ ...reader, stock:'sugar', gear:'jars' },
+  fridge4:{ ...reader, stock:'forecast', gear:'fridge', power:'select' },
+  chest4:{ ...reader, stock:'forecast', gear:'chest', power:'select' },
+  pitcher4:{ ...reader, gear:'pitcher' }, kit4:{ ...reader, gear:'tasting' },
+  all4:{ ...busy, stock:'forecast', gear:'fridge', power:'select' },
+  allChest4:{ ...busy, stock:'forecast', gear:'chest', power:'select' },
+  allGear4:{ ...busy, stock:'forecast', loadout:['pitcher','fridge','jars','tasting'], power:'select' },
+  habit4:{ ...levers, noon:'cut', flyer:'always', stock:'all', sugar:100, gear:'jars' },
+  cheap4:{ ...reader, price:0 }, dear4:{ ...reader, price:0.9 }, classic4:{ ...reader, drink:'classic' },
+  learn:learner, learn4:{ ...learner, rules:4 }, learnRead4:{ ...learner, rules:4, noon:'read' },
+  learnBusy4:{ ...learner, rules:4, noon:'read', flyer:'busy' },
+  solo:{ ...field, rivals:0 }, soloHold4:{ ...levers, rivals:0 }, soloRead4:{ ...reader, rivals:0 }, soloFlyer4:{ ...reader, flyer:'always', rivals:0 }, soloBusy4:{ ...busy, rivals:0 },
+  one:{ ...field, rivals:1 }, oneHold4:{ ...levers, rivals:1 }, oneRead4:{ ...reader, rivals:1 }, oneFlyer4:{ ...reader, flyer:'always', rivals:1 }, oneBusy4:{ ...busy, rivals:1 },
+  oneCut4:{ ...levers, noon:'cut', rivals:1 }, oneDaily4:{ ...levers, flyer:'always', rivals:1 },
+  oneHabit4:{ ...levers, noon:'cut', flyer:'always', rivals:1 }, oneAll4:{ ...busy, stock:'forecast', loadout:['pitcher','fridge','jars','tasting'], power:'select', rivals:1 },
+  oneGear:{ ...field, loadout:['pitcher','tasting','cooler'], stock:'forecast', power:'select', rivals:1 },
   oldClassic:{ ...classic, old:true }, newClassic:classic, oldBasic:{ ...basic, old:true }, newBasic:basic,
   legacyDaily:{ ...classic, stock:undefined }, publicClassic:{ ...classic, recipe:undefined },
   classicDaily:{ ...field, drink:'classic' }, favorite:field, mint:{ ...field, drink:'mint' },
@@ -77,6 +116,14 @@ function order(run: Season, p: Policy) {
   const perks = pick ? [...me.perks,pick] : me.perks
   const popular = [...flavors].sort((a,b) => m.demand[b]-m.demand[a])
   let flavor = p.drink === 'house' ? (perks.includes('special') ? 'classic' : m.favorite) : p.drink ?? m.favorite
+  // Honor the flyer when your guests and its usual fans outnumber the
+  // favorite's. Yesterday nobody knew what today's favorite would be.
+  const invited = me.invited
+  if (invited && p.follow !== false) {
+    const each = m.visitors / run.stands.length / 100
+    const fans = (f: Flavor) => m.demand[f] * each + (f === invited.flavor ? (invited.low + invited.high) / 2 : 0) - 30 * fatigue(me,f) * each
+    if (fans(invited.flavor) > fans(flavor)) flavor = invited.flavor
+  }
   let recipe = { ...profile.idealRecipe }
   if (p.recipe === 'default') recipe = { lemons:2, sugar:2, ice:2 }
   if (p.recipe === 'review' && run.history.length) {
@@ -108,9 +155,13 @@ function order(run: Season, p: Policy) {
   }
   const markup = p.introductory && m.day <= 3 ? 0.25 : p.price ?? 0.4
   const price = Math.round((profile.baseWillingnessToPay + flavorInfo[flavor].cost + markup)*20)/20
-  const cups = Math.min(m.visitors, Math.max(1,Math.round(volume * share)))
-  let plan: Plan = { recipe, price, flavor, cups, edition:p.old ? 2 : 3 }
+  // Cover the middle of the range the counter quotes for your flyers.
+  const guests = me.invited ? (me.invited.low + me.invited.high) / 2 : 0
+  const cups = Math.min(m.visitors, Math.max(1,Math.round(volume * share + guests)))
+  let plan: Plan = { recipe, price, flavor, cups, edition:p.rules ?? (p.old ? 2 : 3) }
   if (scout) plan.scout = scout
+  if (p.flyer && m.tomorrow && me.cash > 8 && (p.flyer === 'always' || (p.flyer === 'hot' && m.tomorrow.likely === 'hot') ||
+    p.flyer !== 'hot' && (p.flyer === 'busy') === (m.tomorrow.likely === 'hot' || m.tomorrow.likely === 'sunny'))) plan.flyer = m.favorite
   if (p.gear && m.day === (p.buyDay ?? 3) && me.cash >= prices[p.gear] + 8) plan.equipment = p.gear
   const next = p.loadout?.find(item => !me[item])
   if (m.day >= 3 && m.day < days && next && me.cash >= prices[next] + 8) plan.equipment = next
@@ -120,30 +171,32 @@ function order(run: Season, p: Policy) {
     plan.second = { flavor:other, cups:Math.max(1, Math.round(cups*0.3)) }
   }
   plan = fitPlan(ready,m,plan)
+  const unit = (['chest','fridge','cooler'] as Cooling[]).find(key => ready[key])
+  const room = cooling[unit ?? 'cooler']
   const extra = emptyInventory()
   if (p.stock && days - m.day >= 2 && m.tomorrow && plan.cups) {
     const nextShare = m.tomorrow.visitors / run.stands.length
     for (const k of supplies) {
       const { min,max } = balance.marketPriceBands[k]
       if ((m.prices[k] - min)/(max-min) >= 1/3) continue
-      let target = 40
+      let target = k !== 'sugar' ? 40 : p.sugar ?? (p.rules ? ants.loose : 40)
       if (p.stock === 'sugar' && k !== 'sugar') continue
       if (p.stock === 'forecast' || p.stock === 'ahead') {
         if (k === 'ice') {
-          if (!ready.cooler || p.power === 'never' || m.tomorrow.likely === 'raining') continue
-          target = storage.ice
+          if (!unit || !room.ice || p.power === 'never' || m.tomorrow.likely === 'raining') continue
+          target = Math.min(room.ice, Math.round(nextShare * balance.weatherProfiles[m.tomorrow.likely].idealRecipe.ice))
         }
         if (k === 'lemons' && p.stock === 'forecast') {
           // Compare a low shelf price to tomorrow's expected value after
           // spoilage and any lemon discount. Never read tomorrow's market.
           const { odds,likely } = m.tomorrow
           const expected = (Object.keys(odds) as Weather[]).reduce((total,w) => {
-            const loss = ready.cooler && p.power !== 'never' ? 0 : spoilage[w]/100
+            const loss = unit && p.power !== 'never' ? 0 : spoilage[w]/100
             const press = ready.perks.includes('press') && balance.weatherProfiles[w].idealRecipe.lemons >= 2.5
             return total + odds[w]/100 * (1-loss) * (press ? 0.85 : 1)
           },0)
           if (m.prices.lemons >= expected * (min+max)/2) continue
-          target = Math.min(storage.lemons,Math.round(nextShare * balance.weatherProfiles[likely].idealRecipe.lemons))
+          target = Math.min(room.lemons,Math.round(nextShare * balance.weatherProfiles[likely].idealRecipe.lemons))
         }
       }
       extra[k] = Math.max(0,Math.floor(target - Math.max(0, ready.inventory[k] - recipe[k]*plan.cups)))
@@ -151,14 +204,15 @@ function order(run: Season, p: Policy) {
     }
     plan.extra = extra
   }
-  if (ready.cooler && m.tomorrow && p.power !== 'never' && ready.cash >= storage.power) {
+  if (unit && m.tomorrow && p.power !== 'never' && ready.cash >= room.power) {
     const bill = quote(ready,m,plan)
     const left = emptyInventory()
     for (const k of supplies) left[k] = Math.max(0, me.inventory[k] + bill.purchases[k] - Math.min(plan.cups,share)*recipe[k])
-    const { saved } = storeOvernight(left,true,m.tomorrow.likely)
+    const { saved } = storeOvernight(left,unit,m.tomorrow.likely)
     const value = saved.lemons * 0.35 + (m.tomorrow.likely === 'raining' ? 0 : saved.ice * 0.095)
-    if (p.power === 'always' || value > storage.power) {
-      plan.chill = true
+    if (p.power === 'always' || value > room.power) {
+      if (unit === 'cooler') plan.chill = true
+      else plan.cold = unit
       ready = prepareOrder(run,plan,pick)
       if (!quote(ready,m,plan).affordable) plan = fitPlan(ready,m,plan)
     }
@@ -167,12 +221,48 @@ function order(run: Season, p: Policy) {
   return {plan,pick}
 }
 
+// Decide from the noon panel alone. The pace of the morning is the only
+// guide to the afternoon, as it is for a player.
+function atNoon(run: Season, move: { plan: Plan; pick: Perk | null }, p: Policy): NoonCall {
+  const half = openMorning(run,move)
+  const view = noonView(half)
+  const you = view.stands[0]
+  const { plan } = move
+  const change = (step: number): NoonCall => {
+    const price = Math.round(Math.max(0.05, plan.price + step) * 20) / 20
+    return { kind:'price', price: Math.min(view.ceiling ?? price, price) }
+  }
+  const make = (cups: number): NoonCall => {
+    const best = view.more.find(b => b.flavor === plan.flavor)!
+    const n = Math.min(cups, best.costs.length)
+    return n > 0 ? { kind:'more', flavor:plan.flavor, cups:n } : { kind:'hold' }
+  }
+  if (p.noon === 'cut') return change(-0.2)
+  if (p.noon === 'raise') return change(0.2)
+  if (p.noon === 'double') return make(Math.max(1, Math.round(plan.cups / 2)))
+  const seen = half.visits.length
+  const pace = you.sold / seen * view.waiting
+  const need = pace + (you.left ? 0 : half.results[0].soldOut * 0.5)
+  const unit = supplies.reduce((n,k) => n + plan.recipe[k] * half.market.prices[k],0) * 1.25 + flavorInfo[plan.flavor].cost
+  if (p.noon !== 'price' && need > you.left * 1.15 + 1 && plan.price - unit > 0.1) return make(Math.round(need - you.left))
+  if (p.noon !== 'more') {
+    if (pace < you.left * 0.75) return change(-0.2)
+    if (need > you.left * 1.15 + 1) return change(0.2)
+  }
+  return { kind:'hold' }
+}
+
 function game(seed: number, days: Config['days'], p: Policy) {
-  let run = createSeason({seed,days,rivals:p.duel ? ['premium'] : strategies,variant:'draft'})
-  while (run.history.length < days) run = playDay(run,order(run,p))
+  let run = createSeason({seed,days,rivals:p.duel ? ['premium'] : p.rivals === 0 ? [] : p.rivals === 1 ? [strategies[seed % 3]] : strategies,
+    variant:'draft', ...(p.rules ? { rules:p.rules } : {})})
+  while (run.history.length < days) {
+    const move = order(run,p)
+    if (p.noon && move.plan.cups) move.plan = { ...move.plan, noon:atNoon(run,move,p) }
+    run = playDay(run,move)
+  }
   const me = run.stands[0]
   const cash = me.cash
-  const best = Math.max(...run.stands.slice(1).map(s => s.cash))
+  const best = Math.max(balance.startingMoney, ...run.stands.slice(1).map(s => s.cash))
   const bills = accounts(run)
   assert.equal(round(bills.reduce((n,r) => n+r.profit,0)),round(cash-balance.startingMoney))
   for (let seat=1;seat<run.stands.length;seat++) {
@@ -181,13 +271,13 @@ function game(seed: number, days: Config['days'], p: Policy) {
   const rows = run.history.map(d => d.results[0])
   for (const day of run.history) {
     for (const [seat,r] of day.results.entries()) {
-      assert(r.stand.cash >= 0 && r.sold <= r.plan.cups)
+      assert(r.stand.cash >= 0 && r.sold <= r.quote.available)
       assert.equal(r.stand.cash,round(day.starting[seat].cash - purchaseCost(r.plan) - r.quote.spend + r.revenue))
       for (const k of supplies) {
         const left = day.starting[seat].inventory[k] + r.quote.purchases[k] - r.sold * r.plan.recipe[k]
         assert.equal(tenth(r.stand.inventory[k] + (r.overnight?.lost[k] ?? 0)),tenth(left))
       }
-      if (r.plan.cups) assert.equal(r.sold+r.soldOut+r.tooPricey+r.lostToRival,day.market.visitors)
+      if (r.plan.cups) assert.equal(r.sold+r.soldOut+r.tooPricey+r.lostToRival,day.visits.length)
       if (r.sales) {
         assert.equal(Object.values(r.sales).reduce((n,x) => n+x,0),r.sold)
         for (const b of r.quote.batches ?? []) {
@@ -201,7 +291,11 @@ function game(seed: number, days: Config['days'], p: Policy) {
   return { cash, lead:round(cash-best), rep:rows[Math.min(days,10)-1].stand.reputation,
     earlyRep:rows[2].stand.reputation, finalRep:me.reputation,
     reports:rows.filter(r=>r.plan.scout).length, finish:run.history.at(-1)!.market.visitors,
-    wins:Number(cash>best), closed:rows.filter(r=>!r.plan.cups).length, nights:rows.filter(r=>r.plan.chill).length,
+    wins:Number(cash>best), closed:rows.filter(r=>!r.plan.cups).length, nights:rows.filter(r=>r.plan.chill || r.plan.cold).length,
+    held:rows.filter(r=>r.plan.noon?.kind === 'hold').length, priced:rows.filter(r=>r.plan.noon?.kind === 'price').length,
+    more:rows.filter(r=>r.plan.noon?.kind === 'more').length, flyers:rows.filter(r=>r.plan.flyer).length,
+    guests:mean(run.history.map(d => d.visits.filter(v => v.flyer === 0).length)),
+    bites:rows.filter(r=>r.overnight?.lost.sugar).length,
     stocked:rows.filter(r=>r.plan.extra?.lemons).length, bought:rows.filter(r=>r.plan.equipment).length,
     waste:round(bills.reduce((n,r)=>n+(r.spoiled ?? 0)+r.waste,0)) }
 }
