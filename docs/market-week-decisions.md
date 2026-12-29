@@ -140,9 +140,21 @@ npm run --silent compare:decisions -- 21001 2400 14 duel,duelFinal,duelBusy > ou
 
 For a quick check use `npm run compare:decisions -- 31001 10 14 oldClassic,newClassic,fridge,forecast`. The `rep` field is measured on day ten, or on day seven for the shorter run. The `finalRep` field is the closing score. The `wins` summary is a count. Other numeric summaries are means.
 
+## Rooms
+
+Rooms use the edition 3 rules above with a person at every stand. These choices differ from solo play:
+
+- **The server decides.** Each day resolves once, on the server, and is saved before anyone sees it. Devices use the same engine to price an order while it is edited.
+- **Orders stay private.** A device gets its own numbers and the public outcome of each day. Rival recipes, supplies and budgets are left out until the final report.
+- **Scouting looks back.** Today's order from a person may not exist yet, so a report shows yesterday's, including the mix.
+- **Service cannot pause.** Everyone shares one clock, so pause and speed belong to solo play. **See receipt** skips ahead for one person.
+- **The game waits.** Nobody is replaced by a computer rival or timed out.
+
+`src/game/season/golden.test.ts` holds solo results recorded before rooms were added, so a change to shared rules cannot alter solo games unnoticed. Balance between people has not been studied.
+
 ## Release checks and data boundaries
 
 - The production site route and standalone browser file were exercised in Chromium and WebKit. The 14-day and 30-day UI runs finished with $109.27 and $269.81 respectively. Both runs use the same strategy with different calendars for draft offers.
 - Replaying those browser orders through iOS produced equal exported ledgers across all 44 days and 2,826 visitors. Each walking buyer's drink matched the sale. Reopening during service restores the committed receipt. Pausing and rotating in either direction preserve the live position.
 - The simulator checks cover solo and four-stand play, all three lengths, purchasing, storage, receipt recovery, audio selection and history. The shared Mac verification also exercises sound, interruptions and the crowd paths.
-- New orders use edition 3. Earlier saved orders retain their original prices, shop, demand and storage rules. The local ledger records the forecast, rival announcement, plan, per-flavor orders and sales, overnight stock and actual choices. Raw exports intentionally retain individual tastes for analysis. The normal game only displays exact readings from measured days. Existing saves remain local. Neither browser nor native adds a telemetry upload.
+- New orders use edition 3. Earlier saved orders retain their original prices, shop, demand and storage rules. The local ledger records the forecast, rival announcement, plan, per-flavor orders and sales, overnight stock and actual choices. Raw exports intentionally retain individual tastes for analysis. The normal game only displays exact readings from measured days. Existing saves remain local. Solo play uploads nothing. Rooms are stored on the room server until they expire.

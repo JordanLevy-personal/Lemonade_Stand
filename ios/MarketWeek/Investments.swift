@@ -16,7 +16,7 @@ struct Investments: View {
             if g.config.variant != "classic" {
                 DisclosureGroup(isExpanded:$expanded) {
                     VStack(alignment:.leading,spacing:12) {
-                        Text("Choose one today. Keep it all run. Change your mind until you open.")
+                        Text("Choose one today. Keep it all run. Change your mind until the day opens.")
                             .font(face(14,.medium))
                         ForEach(g.board.gear,id:\.key) { item in
                             let selected = g.plan.equipment == item.key

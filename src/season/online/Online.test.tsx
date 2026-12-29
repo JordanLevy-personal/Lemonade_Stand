@@ -6,7 +6,7 @@ import type { ClientMessage, RoomView, ServerMessage } from '../../game/season/o
 import { createSeason, openDay } from '../../game/season/season'
 import type { Move, Season as Run } from '../../game/season/season'
 import Season from '../Season'
-import { roomsKey } from './rooms'
+import { readCode, roomLink, roomsKey } from './rooms'
 
 // A socket the test answers by hand.
 class FakeSocket {
@@ -226,4 +226,10 @@ it('leaves online play out of the single file build', () => {
   render(<Season offline/>)
   expect(screen.queryByRole('button', { name: /Play online/ })).toBeNull()
   expect(FakeSocket.all).toEqual([])
+})
+
+it('reads a typed code and a pasted invitation', () => {
+  expect(readCode('k7m 4qp')).toBe(code)
+  expect(readCode(roomLink(code))).toBe(code)
+  expect(readCode('Play Market Week with me. Room ' + code + ' ' + roomLink(code))).toBe(code)
 })

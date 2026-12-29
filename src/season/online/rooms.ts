@@ -54,8 +54,9 @@ export function describeRoom(room: RoomView) {
     room.phase === 'finished' ? ' · Finished' : ' · Day ' + (room.phase === 'planning' ? played + 1 : played) + ' of ' + room.days)
 }
 
+// Reads a typed code, or the code inside a pasted invitation.
 export function readCode(text: string) {
-  return [...text.toUpperCase()].filter(c => codeLetters.includes(c)).join('').slice(0, codeLength)
+  return [...text.toUpperCase().split('ROOM=').at(-1)!].filter(c => codeLetters.includes(c)).join('').slice(0, codeLength)
 }
 
 export function invitation(): string | null {

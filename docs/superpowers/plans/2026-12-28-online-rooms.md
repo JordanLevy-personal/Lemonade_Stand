@@ -55,15 +55,15 @@
 - `feedback(run, day, seat = 0)`; `resolveDay(..., mode, lastDay, seat = 0)`.
 - `morning()` adds `scouting: { open: boolean; hint: string; subject: string }`.
 
-- [ ] Before editing the engine, write `golden.test.ts`: play 6 solo configurations (0 to 3 rivals, all three variants, 7 and 14 days) with picks, gear, split batches and scouting; assert an FNV-1a hash of each final season plus every `morning` and `feedback`. Record hashes from the unmodified engine. Run: PASS.
-- [ ] Write `people.test.ts`:
+- [x] Before editing the engine, write `golden.test.ts`: play 6 solo configurations (0 to 3 rivals, all three variants, 7 and 14 days) with picks, gear, split batches and scouting; assert an FNV-1a hash of each final season plus every `morning` and `feedback`. Record hashes from the unmodified engine. Run: PASS.
+- [x] Write `people.test.ts`:
   - two people play 7 days through `openDay`, each with their own picks and purchases
   - identical orders over 300 seeds sell within 3% of each other by seat
   - `checkMove` rejects an unoffered pick, an unaffordable batch, scouting yourself, and scouting a person on day one
   - seat 1 can scout seat 0 on day two, pays $0.50, and `morning` shows yesterday's mix
   - 1 or 5 people for a room, duplicate names: `createSeason` throws
-- [ ] Run it: FAIL. Implement. Run both files plus the existing season tests: PASS.
-- [ ] Commit.
+- [x] Run it: FAIL. Implement. Run both files plus the existing season tests: PASS.
+- [x] Commit.
 
 ### Task 2: The sealed view and messages
 
@@ -77,7 +77,7 @@
 - `seatSession(view: RoomView, saved?: { day: number; draft: Draft }): Session`
 - `ClientMessage`, `ServerMessage` unions
 
-- [ ] Tests, each on a real two and three person game:
+- [x] Tests, each on a real two and three person game:
   - viewer is seat 0, named "You"; winners, stockouts and scout targets point at the same people as the room's own record
   - before the finish, `JSON.stringify(view)` lacks the seed and each rival recipe is zeros; a rival's locked order is nowhere in it
   - the scouted rival's previous order is complete, other rivals' stay blank
@@ -86,7 +86,7 @@
   - `morning`, `quote`, `accounts`, `promenade`, `reputationTrail` give the viewer's correct numbers from the view
   - `readMove` drops unknown keys and rejects numeric strings, arrays and missing recipes
   - `seatSession` ignores a draft saved on another day and repairs an unaffordable one
-- [ ] FAIL, implement, PASS, commit.
+- [x] FAIL, implement, PASS, commit.
 
 ### Task 3: Rooms that survive a restart
 
@@ -98,8 +98,8 @@
 - Seat keys are 32 random bytes; only a SHA-256 hash is stored.
 - `RoomError(code, message)` with codes `update`, `gone`, `moved`, `replaced`, `limit`, `invalid`.
 
-- [ ] Tests: full week for two and for four; everyone locking in any order; unlock before the last lock; day waits for an away person and opens on return; next morning waits the same way; reopening the database in each phase; late and repeated `lock`/`ready` are ignored; seat takeover invalidates the old key; taking a seat that is present is refused; wrong key; duplicate name and seller; fifth person; joining after the start; host leaving the lobby; a failing save changes nothing; 30-day expiry.
-- [ ] FAIL, implement, PASS, commit.
+- [x] Tests: full week for two and for four; everyone locking in any order; unlock before the last lock; day waits for an away person and opens on return; next morning waits the same way; reopening the database in each phase; late and repeated `lock`/`ready` are ignored; seat takeover invalidates the old key; taking a seat that is present is refused; wrong key; duplicate name and seller; fifth person; joining after the start; host leaving the lobby; a failing save changes nothing; 30-day expiry.
+- [x] FAIL, implement, PASS, commit.
 
 ### Task 4: The `/ws/market` service
 
@@ -107,8 +107,8 @@
 
 **Interfaces, produced:** `createMarketService({ path, now, heartbeatMs, logger }): { accept(request, socket, head); close() }`. `createLanServer` accepts `marketDatabasePath`, defaulting to `./data/market-rooms.sqlite` or `MARKET_DB_PATH`.
 
-- [ ] Tests over real sockets: create, look, join, play a day; a rival never receives the locked order; server stopped and restarted on the same file mid-game; an old protocol gets the update message; malformed and oversized messages leave others playing; five wrong codes close the socket; a second tab replaces the first with close code 4001; a silent connection is marked away; Classic still works on `/ws` and `/`.
-- [ ] FAIL, implement, PASS, commit.
+- [x] Tests over real sockets: create, look, join, play a day; a rival never receives the locked order; server stopped and restarted on the same file mid-game; an old protocol gets the update message; malformed and oversized messages leave others playing; five wrong codes close the socket; a second tab replaces the first with close code 4001; a silent connection is marked away; Classic still works on `/ws` and `/`.
+- [x] FAIL, implement, PASS, commit.
 
 ### Task 5: Shared day screen on the web
 
@@ -116,7 +116,7 @@
 
 **Interfaces, produced:** `MarketDay({ session, elapsed, street, title, openMenu, description, counter, transport, receipt })`. `Counter` takes optional `action` and `scout`. `Receipt` takes optional `action`. Art uses `stand.seller ?? stand.name`.
 
-- [ ] Existing `Season.test.tsx` passes unchanged. Commit.
+- [x] Existing `Season.test.tsx` passes unchanged. Commit.
 
 ### Task 6: Playing with a friend on the web
 
@@ -124,8 +124,8 @@
 
 **Interfaces, produced:** `openLink(handlers)` reconnects after 0.5, 1, 2, 4, then 8 seconds, checks a silent connection every 20 seconds, and stops on `moved`, `replaced`, `gone` and `update`. Remembered rooms live in `lemonade.market-rooms.v1`. Links use `?play=market&room=CODE`.
 
-- [ ] Tests with a fake socket: create, lobby, start; lock, waiting and take back; reconnect banner; drafts survive a reload and never leave the device; solo save bytes unchanged after an online week; missing server on the standalone build hides the button.
-- [ ] FAIL, implement, PASS. Look at it at 390×844 and 1280×800. Commit.
+- [x] Tests with a fake socket: create, lobby, start; lock, waiting and take back; reconnect banner; drafts survive a reload and never leave the device; solo save bytes unchanged after an online week; missing server on the standalone build hides the button.
+- [x] FAIL, implement, PASS. Look at it at 390×844 and 1280×800. Commit.
 
 ### Task 7: iPhone connection and state
 
@@ -133,21 +133,21 @@
 
 **Interfaces, produced:** bridge action `{ kind: 'room', data: { view, saved? } }` seats the session so `draft`, `fit` and `exportRun` work as in solo. `OnlineStore: Store` shares audio, never writes the solo save, and overrides `open`, `next`, `scout`, `returnHome`.
 
-- [ ] Bridge test: a sealed view produces a `game` whose bill, offers and closed day match the web's. Swift test: decode, edit, receipt and report from a recorded view. Commit.
+- [x] Bridge test: a sealed view produces a `game` whose bill, offers and closed day match the web's. Swift test: decode, edit, receipt and report from a recorded view. Commit.
 
 ### Task 8: iPhone screens
 
 **Files:** Create `ios/MarketWeek/PhoneOnline.swift`. Modify `PhoneApp.swift`, `PhoneWelcome.swift`, `PhoneService.swift`, `PhoneReceipt.swift`, `PhoneCounter.swift`, `PhonePanel.swift`, `PhoneFinale.swift`, `Investments.swift`, `ios/project.yml` (build 9).
 
-- [ ] Online start, lobby with share link, waiting, reconnecting. Service has no pause or speed and follows real time through backgrounding. Portrait and landscape. Existing and new iOS tests PASS; `npm run test:mac` PASS. Commit.
+- [x] Online start, lobby with share link, waiting, reconnecting. Service has no pause or speed and follows real time through backgrounding. Portrait and landscape. Existing and new iOS tests PASS; `npm run test:mac` PASS. Commit.
 
 ### Task 9: Play it for real
 
-- [ ] Two browsers play a week with a server restart mid-planning and mid-service.
-- [ ] The iPhone simulator and a browser play a week together, including backgrounding the app.
-- [ ] Fix what turns up, with a test for each fix.
+- [x] Two browsers play a week with a server restart mid-planning and mid-service.
+- [x] The iPhone simulator and a browser play a week together, including backgrounding the app.
+- [x] Fix what turns up, with a test for each fix.
 
 ### Task 10: Finish
 
-- [ ] Run `playtest-telemetry-review` and apply it. Update `README.md`, `AGENTS.md` guidance, `docs/deployment/hetzner-vps.md` and `docs/market-week-decisions.md`.
-- [ ] Full suite, lint, web build at `/games/lemonade-stand/play/`, standalone build. Open a pull request.
+- [x] Run `playtest-telemetry-review` and apply it. Update `README.md`, `AGENTS.md` guidance, `docs/deployment/hetzner-vps.md` and `docs/market-week-decisions.md`.
+- [x] Full suite, lint, web build at `/games/lemonade-stand/play/`, standalone build. Open a pull request.

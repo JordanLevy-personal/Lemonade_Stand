@@ -110,7 +110,7 @@ export function Entrance({ door, busy, look, create, join, take, resume, closeDo
         if (code.length === codeLength && !busy) look(code)
       }}>
         <input aria-label="Room code" value={code} autoCapitalize="characters" autoComplete="off" spellCheck={false}
-          placeholder="Six character code" onChange={e => setCode(readCode(e.target.value))}/>
+          placeholder="Code or link" onChange={e => setCode(readCode(e.target.value))}/>
         <button disabled={busy || code.length < codeLength}>Find room</button>
       </form>
       <h2>Start a new game</h2>

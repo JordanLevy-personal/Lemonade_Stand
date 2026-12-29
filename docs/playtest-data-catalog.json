@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "updatedAt": "2026-12-28",
   "purpose": "Canonical catalog of raw playtest telemetry logged for solo and multiplayer balancing and post-run analysis.",
   "reviewPolicy": {
@@ -642,6 +642,70 @@
           "source": "Seeded customer visits in order",
           "implemented": true,
           "rationale": "Each visit records the simulated neighbor id, preferred flavor, budget, taste, winner seat or null, satisfaction and outOfStock seats. No real customer or account identifiers. Edition 3 records served for purchases so a substitute can be distinguished from a preferred drink."
+        }
+      ]
+    },
+    {
+      "name": "marketWeekRoom",
+      "source": "Room service in server/market/store.ts, one row per room in data/market-rooms.sqlite, table rooms",
+      "rationale": "Study how people play each other. The room must keep every resolved day to survive a restart, so the saved state already holds the raw orders and outcomes and nothing is logged twice. A room is deleted 30 days after anyone last used it. Copy the database first to keep older games.",
+      "implemented": true,
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "source": "Room creation",
+          "implemented": true,
+          "rationale": "Identifies the game. Anyone with the code can take an away seat, so treat it as private while the game is active."
+        },
+        {
+          "name": "active",
+          "type": "integer",
+          "source": "Any change or arrival",
+          "implemented": true,
+          "rationale": "Unix milliseconds of last use. Finds abandoned games when compared with the days played."
+        },
+        {
+          "name": "state.days, state.variant",
+          "type": "integer, enum",
+          "source": "Host's choice",
+          "implemented": true,
+          "rationale": "Matches marketWeekRun days and variant."
+        },
+        {
+          "name": "state.people[]",
+          "type": "object[]",
+          "source": "Lobby",
+          "implemented": true,
+          "rationale": "Seat order, chosen name and character. The lock is a hash of the seat key and has no use in analysis. Leave names out of shared reports."
+        },
+        {
+          "name": "state.people[].order, scout, ready",
+          "type": "object, integer, boolean",
+          "source": "Current day",
+          "implemented": true,
+          "rationale": "Unresolved choices. These clear when the day opens or the next day starts."
+        },
+        {
+          "name": "state.opened",
+          "type": "integer",
+          "source": "Last order locked in",
+          "implemented": true,
+          "rationale": "When the latest day opened."
+        },
+        {
+          "name": "state.run.config",
+          "type": "object",
+          "source": "Room creation",
+          "implemented": true,
+          "rationale": "Includes the hidden market number. Rivals are empty because every stand is a person."
+        },
+        {
+          "name": "state.run.history[]",
+          "type": "object[]",
+          "source": "Resolved days",
+          "implemented": true,
+          "rationale": "Each day's market, starting stands, offers, picks, visits and results, with the same meanings as daysPlayed in marketWeekRun. Scouting between people reveals yesterday's order, not today's."
         }
       ]
     }

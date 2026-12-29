@@ -112,7 +112,7 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
             {board.combos.filter(c => (c.a === perk && stand.perks.includes(c.b)) ||
               (c.b === perk && stand.perks.includes(c.a))).map(c => <small key={c.name}>{c.name} · {c.detail}</small>)}
           </button>)}</div>
-        <p>{fee > budget ? 'Not enough cash. Pass to keep playing.' : 'Lasts all run. You can change your pick until you open.'}</p>
+        <p>{fee > budget ? 'Not enough cash. Pass to keep playing.' : 'Lasts all run. You can change your pick until the day opens.'}</p>
       </div>}
       {(!choosing && !!offers.length || !!stand.perks.length) && <div className="tools">
         {stand.perks.map(perk => <details className={bill.active.includes(perk) ? 'active' : ''} key={perk}>
