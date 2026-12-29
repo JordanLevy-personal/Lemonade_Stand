@@ -44,7 +44,7 @@ It would be a failure if the noon pause became a chore, if flyers were an automa
 
 ### Noon call
 
-Service stops once, at 12:00.
+Service stops once, at 12:00. An example:
 
     NOON · HOT                     60 people still to come
     You    Mint $3.00      0 sold · 21 left
@@ -132,7 +132,7 @@ A disposable copy of the engine played matched markets against Pip, Bea and Sol.
 | Fridge | −$2.14 | about +$2 | about +$14 |
 | Freezer | −$6.20 | +$0.87 ± 1.42 | +$20.28 ± 3.09 |
 
-All the levers together moved the scripted player from 50 wins to 125 in 200. A player still learning the recipe went from 16 to 34.
+Noon calls and flyers together moved the scripted player from 50 wins to 99 in 200. Adding the fridge and buying supplies ahead reached 125. A player still learning the recipe went from 16 to 34 with noon calls and flyers.
 
 Two first ideas failed and shaped the rules above:
 
