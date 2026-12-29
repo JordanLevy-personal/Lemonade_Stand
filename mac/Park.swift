@@ -256,7 +256,7 @@ private struct Stage {
     var cartWidth: Double { cartHeight * 0.865 }
     var people: Double { min(136, cartHeight * 0.68) }
 
-    init(_ size: CGSize, count: Int, live: Bool, landscape: Bool, leading: Double) {
+    init(_ size: CGSize, count: Int, live: Bool, landscape: Bool, leading: Double, longestName: Int) {
         w = size.width
         h = size.height
         self.count = count
@@ -268,7 +268,9 @@ private struct Stage {
         inset = wide ? leading : 0
         offset = max(0,inset - w * (count == 4 ? 0.045 : 0.08))
         let pitch = count == 1 ? w : (w-offset) * (station(1,count:count) - station(0,count:count))
-        signHeight = (wide && pitch < 122) || (!live && count > 2) ? 36 : 26
+        // People's names in a room run longer than the solo rivals'. Give a long
+        // name its own line above the price.
+        signHeight = (wide && pitch < Double(max(122,longestName * 9 + 92))) || (!live && count > 2) ? 36 : 26
         if wide {
             // Leave room for the floating sale above the sign and a full
             // stride in front of the cart, including the foreground shadow.
@@ -300,6 +302,15 @@ private struct Stage {
     func ground(_ seat: Int) -> Double { rear(seat) ? back : front }
     func x(_ seat: Int) -> Double { offset + station(seat,count:count) * (w-offset) }
     var edge: Double { back - max(8, cartHeight * 0.08) }
+    // The widest a sign can be beside equally wide neighbors in its row,
+    // including the signs held inside the edges of the screen.
+    func signWidth(_ seat: Int) -> Double {
+        let row = (0..<count).filter { rear($0) == rear(seat) }.map(x).sorted()
+        var width = w - 8
+        for (a,b) in zip(row,row.dropFirst()) { width = min(width,b - a - 4) }
+        if row.count > 1 { width = min(width,(w - 8 - row[row.count-2]) * 2/3,(row[1] - 8) * 2/3) }
+        return width
+    }
 }
 
 private struct Figure {
@@ -449,17 +460,28 @@ private func phoneCart(_ ctx: inout GraphicsContext, x: Double, ground: Double, 
 private func phoneSign(_ ctx: inout GraphicsContext, stage: Stage, seat: Int, name: String, status: String, depleted: Bool) -> CGRect {
     let stacked = stage.signHeight > 30
     let ink: Color = depleted ? .white : seat == 0 ? .lemon : .white
-    let label = ctx.resolve(Text(stacked ? name + "\n" + status : name + "  " + status)
-        .font(.system(size:stacked ? 12 : 14,weight:.heavy,design:.rounded)).foregroundColor(ink))
-    let measured = label.measure(in:CGSize(width:200,height:60))
-    let width = measured.width + (stacked ? 12 : 18)
+    let padding: Double = stacked ? 12 : 18
+    func lettering(_ words: String, _ size: Double) -> GraphicsContext.ResolvedText {
+        ctx.resolve(Text(words).font(.system(size:size,weight:.heavy,design:.rounded)).foregroundColor(ink))
+    }
+    let words = stacked ? name + "\n" + status : name + "  " + status
+    let bounds = CGSize(width:400,height:60)
+    var size: Double = stacked ? 12 : 14
+    var label = lettering(words,size)
+    let room = stage.signWidth(seat) - padding
+    let natural = label.measure(in:bounds).width
+    if natural > room {
+        size *= room / natural
+        label = lettering(words,size)
+    }
+    let width = label.measure(in:bounds).width + padding
     let x = min(max(stage.x(seat),width/2+4),stage.w-width/2-4)
     let rect = CGRect(x:x-width/2,y:stage.ground(seat)-stage.cartHeight-stage.signHeight-4,width:width,height:stage.signHeight)
     ctx.fill(Path(roundedRect:rect.offsetBy(dx:0,dy:2),cornerRadius:8),with:.color(.black.opacity(0.18)))
     ctx.fill(Path(roundedRect:rect,cornerRadius:8),with:.color(depleted ? .berry : .darkPine))
     if stacked {
         for (i,line) in [name,status].enumerated() {
-            ctx.draw(Text(line).font(.system(size:12,weight:.heavy,design:.rounded)).foregroundColor(ink),
+            ctx.draw(lettering(line,size),
                      at:CGPoint(x:x,y:rect.minY+11+Double(i)*14))
         }
     } else { ctx.draw(label,at:CGPoint(x:x,y:rect.midY)) }
@@ -524,7 +546,8 @@ private extension ParkView {
         let motion = reduced ? 0 : t
         let weather = game?.market.weather ?? "sunny"
         if let game {
-            let stage = Stage(size,count:game.stands.count,live:street != nil,landscape:landscape,leading:edges.leading)
+            let stage = Stage(size,count:game.stands.count,live:street != nil,landscape:landscape,leading:edges.leading,
+                              longestName:game.stands.map(\.name.count).max() ?? 0)
             let light = daylight(t)
             drawShore(&ctx,size:size,edge:stage.edge,time:motion,light:light)
             trees(&ctx,stage)
