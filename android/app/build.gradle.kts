@@ -22,7 +22,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
-        // A test build can use another room service: -ProomServer=ws://10.0.2.2:3111/ws/market
+        // A test build can use a room service on this computer, after `adb reverse tcp:3111 tcp:3111`:
+        // -ProomServer=ws://127.0.0.1:3111/ws/market. Android 17 keeps apps off local network addresses.
         val rooms = providers.gradleProperty("roomServer").getOrElse("wss://jordanlevy.xyz/ws/market")
         buildConfigField("String", "ROOM_SERVER", "\"$rooms\"")
     }
