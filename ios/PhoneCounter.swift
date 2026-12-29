@@ -72,7 +72,7 @@ struct PhoneCounter: View {
                 VStack(alignment:.leading,spacing:5) {
                     if let tomorrow = g.market.tomorrow {
                         MarketOutlook(report:tomorrow,loss:g.board.spoilage)
-                    } else if g.stands.count > 1 {
+                    } else if g.stands.count > 1 && store.online == nil {
                         Text("Last day. Rivals may try a small premium batch or a volume sale.")
                     }
                     if !g.board.news.isEmpty {
@@ -457,7 +457,8 @@ struct PhoneCounter: View {
                         if g.plan.cups == 0 { PhoneAction(title:"Shopping list",act:shop) }
                         else { PhoneAction(title:"Fit budget") { store.send("fit"); store.audio.effect("select") } }
                     } else {
-                        PhoneAction(title:g.plan.cups > 0 ? "Open stand" : "Stay closed") { store.open() }.disabled(!g.canOpen)
+                        PhoneAction(title:store.online != nil ? "Lock in order" : g.plan.cups > 0 ? "Open stand" : "Stay closed") { store.open() }
+                            .disabled(!g.canOpen || store.online?.connected == false)
                     }
                 }
             }

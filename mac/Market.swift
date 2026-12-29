@@ -94,6 +94,8 @@ struct Board: Decodable {
     struct Gear: Decodable { let key, name, description: String; let price: Double; let owned: Bool }
     struct Recipe: Decodable { let day: Int; let label: String; let recipe: Ingredients }
     struct Combo: Decodable { let a, b, name, detail: String; let active: Bool }
+    struct Scouting: Decodable { let open: Bool; let hint, subject: String }
+    let scouting: Scouting
     let gear: [Gear]
     let recipes: [Recipe]
     let combos: [Combo]
@@ -123,6 +125,9 @@ struct Stand: Decodable {
     let name: String
     let cash, reputation: Double
     let inventory: Ingredients
+    // The character somebody chose in a room. Rivals are drawn by name.
+    let seller: String?
+    var portrait: String { seller ?? name }
 }
 struct Market: Decodable {
     struct Forecast: Decodable {
@@ -199,6 +204,7 @@ struct Snapshot: Decodable {
     let game: Game?
     let records: [Score]
     let save: String
+    let waiting: String?
 }
 
 struct GameError: LocalizedError {
@@ -239,8 +245,9 @@ extension Encodable {
     }
 }
 
+// OnlineStore on the phone replaces the steps that a room decides.
 @MainActor
-final class Store: ObservableObject {
+class Store: ObservableObject {
     private let sim = Simulation()
     let saveURL: URL
     let audio: SoundDesk
@@ -268,6 +275,15 @@ final class Store: ObservableObject {
             saveProtected = true
             self.error = "Couldn’t load the last market. Original save preserved. Play continues without saving.\n\(error.localizedDescription)"
         }
+    }
+
+    // A second game beside the saved one. It plays the same sounds and never
+    // writes to the solo save.
+    init(sharing store: Store) {
+        saveURL = store.saveURL
+        audio = store.audio
+        catalog = store.catalog
+        saveProtected = true
     }
 
     @discardableResult
@@ -335,6 +351,7 @@ final class Store: ObservableObject {
         let data: [String:Any] = ["plan":g.plan.dictionary(), "pick":perk as Any? ?? NSNull()]
         if send("draft", data) { audio.effect("pop") }
     }
+    func scout(_ seat: Int) { edit { $0.scout = seat } }
     func open() {
         guard game?.canOpen == true else { return }
         if send("open") {

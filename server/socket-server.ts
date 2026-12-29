@@ -5,6 +5,7 @@ import type { SimulationTelemetry } from '../src/game/types'
 import { isUpgradeOwned } from '../src/game/upgrades'
 import type { ClientMessage, PlayerSession, RoomState, ServerMessage } from './contracts'
 import { createDefaultRoomGameHooks } from './default-game-hooks'
+import { createMarketService, isMarketPath } from './market/service'
 import { RoomManager } from './room-manager'
 import { SqliteTelemetryRepository } from './telemetry-repository'
 
@@ -20,6 +21,7 @@ interface ClientConnection {
 
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 15_000
 const DEFAULT_TELEMETRY_DATABASE_PATH = './data/playtest-telemetry.sqlite'
+const DEFAULT_MARKET_DATABASE_PATH = './data/market-rooms.sqlite'
 const OPEN_READY_STATE = 1
 
 export interface LanServerOptions {
@@ -28,6 +30,7 @@ export interface LanServerOptions {
   logger?: LanServerLogger
   heartbeatIntervalMs?: number
   telemetryDatabasePath?: string
+  marketDatabasePath?: string
 }
 
 export interface LanServerLogger {
@@ -176,7 +179,23 @@ export async function createLanServer(
     response.writeHead(200, { 'content-type': 'application/json' })
     response.end(JSON.stringify({ status: 'ok' }))
   })
-  const websocketServer: WebSocketServer = new WebSocketServer({ server: httpServer })
+  const websocketServer: WebSocketServer = new WebSocketServer({ noServer: true })
+  const market = await createMarketService({
+    path: options.marketDatabasePath ?? DEFAULT_MARKET_DATABASE_PATH,
+    now: options.now,
+    heartbeatMs: options.heartbeatIntervalMs,
+    log: (event, details) => logger.info(`market_${event}`, details),
+  })
+  // Market Week rooms have their own path. Classic keeps every other one.
+  httpServer.on('upgrade', (request, socket, head) => {
+    if (isMarketPath(request)) {
+      market.accept(request, socket, head)
+      return
+    }
+    websocketServer.handleUpgrade(request, socket, head, (client) => {
+      websocketServer.emit('connection', client, request)
+    })
+  })
 
   function broadcast(roomId: string, message: Extract<ServerMessage, { type: 'room_state' | 'simulation_started' }>): void {
     connections.forEach((connection) => {
@@ -564,6 +583,7 @@ export async function createLanServer(
     port: (httpServer.address() as { port: number }).port,
     httpServer,
     close: async () => {
+      await market.close()
       await new Promise<void>((resolve, reject) => {
         clearInterval(heartbeatInterval)
         roomTimers.forEach((timer) => clearTimeout(timer))

@@ -308,7 +308,7 @@ function prepare(stand: Stand, market: Market, plan: Plan): DayResult {
   }
 }
 
-function serve(visitor: Visit, results: DayResult[], draw: () => number, current: boolean, baseline: boolean) {
+function serve(visitor: Visit, results: DayResult[], draw: () => number, current: boolean, baseline: number | null) {
   const options = results.map((result, seat) => {
     // Always draw once per seat, including closed or unaffordable offers.
     const roll = draw()
@@ -316,9 +316,9 @@ function serve(visitor: Visit, results: DayResult[], draw: () => number, current
     // A stand gets one draw. Choose the best affordable in-stock drink at
     // that stand. If all acceptable drinks are gone, keep its stockout rank.
     const [lead, second] = result.quote.batches ?? []
-    let option = offer(result, visitor, seat, roll, current, baseline && seat === 0, lead)
+    let option = offer(result, visitor, seat, roll, current, baseline === seat, lead)
     if (second) {
-      const other = offer(result, visitor, seat, roll, current, baseline && seat === 0, second)
+      const other = offer(result, visitor, seat, roll, current, baseline === seat, second)
       if (other && (!option || (option.inStock === other.inStock ? other.rank < option.rank : other.inStock))) option = other
     }
     if (!option) result.tooPricey++
@@ -390,7 +390,7 @@ function close(result: DayResult, nextWeather?: Weather) {
   if (plan.cups) stand.reputation = closingReputation(stand.reputation, result.satisfaction, sold, plan.edition)
 }
 
-export function resolveDay(seed: number, market: Market, stands: Stand[], plans: Plan[], mode: 'normal' | 'withoutPlayerBoosts' = 'normal', lastDay = false): Resolution {
+export function resolveDay(seed: number, market: Market, stands: Stand[], plans: Plan[], mode: 'normal' | 'withoutPlayerBoosts' = 'normal', lastDay = false, seat = 0): Resolution {
   if (stands.length !== plans.length || !stands.length || stands.length > 4) {
     throw new Error('Each stand needs one plan for a one to four stand market.')
   }
@@ -398,7 +398,7 @@ export function resolveDay(seed: number, market: Market, stands: Stand[], plans:
   const current = plans[0].edition !== undefined
   const visits = visitorsFor(seed, market, stands.length, current)
   const draw = randomStream(seed, market.day, 4)
-  for (const visitor of visits) serve(visitor, results, draw, current, mode === 'withoutPlayerBoosts')
+  for (const visitor of visits) serve(visitor, results, draw, current, mode === 'withoutPlayerBoosts' ? seat : null)
   const nextWeather = !lastDay && plans[0].edition === 3 ? marketFor(seed, market.day + 1, stands.length).weather : undefined
   for (const result of results) close(result, nextWeather)
   return { results, visits }

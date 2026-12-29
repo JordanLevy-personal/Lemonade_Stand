@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { formatBusinessClock } from '../game/daylight'
-import { reputationTrail } from '../game/season/insights'
-import { promenade } from '../game/season/street'
 import { soundtrack } from '../game/season/soundtrack'
 import { commitMorning, pack, planMorning, storageKey, unpack } from '../game/season/book'
 import type { Book, Session } from '../game/season/book'
 import { createSeason, offersFor, today, variants } from '../game/season/season'
 import type { RoomPhase } from '../game/types'
-import { change, fruit, money } from './ui'
 import { Setup } from './Setup'
 import { Music } from './Music'
 import { Counter } from './Counter'
-import { Park } from './Park'
-import { Ledger, Receipt } from './Receipt'
+import { MarketDay } from './MarketDay'
+import { useService } from './service'
+import { Receipt } from './Receipt'
+import { Online } from './online/Online'
+import { invitation } from './online/rooms'
 import './App.css'
 
 function load() {
@@ -25,9 +25,17 @@ function load() {
   }
 }
 
+// A link from a friend carries the room code. The single file build has no
+// server to talk to, so it stays a solo game.
+export default function Season({ offline = false }: {offline?: boolean}) {
+  const [online, setOnline] = useState(() => !offline && invitation() !== null)
+  return online ? <Online leave={() => setOnline(false)}/> :
+    <Solo offline={offline} online={offline ? undefined : () => setOnline(true)}/>
+}
+
 // Purchases and every sale are committed once, before playback. Reloading
 // during service restores the receipt, without repeating a transaction.
-export default function Season({ offline = false }: {offline?: boolean}) {
+function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
   const [initial] = useState(load)
   const [book, setBook] = useState(initial.book)
   const [warning, setWarning] = useState(initial.warning)
@@ -39,29 +47,18 @@ export default function Season({ offline = false }: {offline?: boolean}) {
   const frozen = paused || musicOpen
   const s = book.session
   const run = s?.run
-  const last = run?.history.at(-1)
-  const street = useMemo(() => last && promenade(last),[last])
-  const reputations = useMemo(() => last && last.results.map((_,i) => reputationTrail(last,i)),[last])
-  const duration = street?.duration ?? 0
+  const service = useService(run, !!s?.receipt, elapsed)
+  const { last, duration, visits, sold, stands } = service
   const phase: RoomPhase = home || !s ? 'lobby' : !s.receipt ? 'planning' :
     elapsed < duration ? 'simulating' : 'results'
-  const live = phase === 'simulating'
+  const live = service.live && phase === 'simulating'
   const market = run && (s.receipt ? last!.market : today(run))
   const suggestion = useMemo(() => {
     const days = run?.history.map(d => d.market) ?? []
     if (run && !s?.receipt) days.push(today(run))
     return soundtrack(days)
   }, [run,s?.receipt])
-  const count = street?.walks.filter(w => w.handoff <= elapsed).length ?? 0
-  const rated = street?.walks.filter(w => w.handoff+0.65 <= elapsed).length ?? 0
-  const visits = last && s?.receipt ? last.visits.slice(0, count) : undefined
   const plans = s && (s.receipt ? last!.results.map(r => r.plan) : [s.draft.plan])
-  const sold = (i: number) => visits?.filter(v => v.winner === i).length ?? 0
-  const stands = run && (live ? last!.starting.map((stand, i) => {
-    const result = last!.results[i]
-    return { ...stand, cash: result.stand.cash - result.plan.price * (result.sold - sold(i)),
-      reputation: reputations?.[i][rated-1] ?? stand.reputation }
-  }) : run.stands)
 
   function store(next: Book) {
     setBook(next)
@@ -138,36 +135,20 @@ export default function Season({ offline = false }: {offline?: boolean}) {
   return <main className="season" data-phase={phase} data-paused={live && frozen}>
     <Music suggestion={suggestion} open={musicOpen} show={setMusicOpen}/>
     {warning && <p className="notice" role="status">{warning}</p>}
-    {home || !s || !run || !market || !stands || !plans
-      ? <Setup book={book} resume={() => setHome(false)} start={config => setSession(planMorning(createSeason(config)))}/>
+    {home || !s || !run
+      ? <Setup book={book} online={online} resume={() => setHome(false)} start={config => setSession(planMorning(createSeason(config)))}/>
       : <>
-        <Park market={market} days={run.config.days} stands={stands} plans={plans}
+        <MarketDay session={s} service={service} elapsed={elapsed} title={frozen ? 'Paused' : 'Open for business'}
           openMenu={() => setHome(true)} description={variants[run.config.variant].name + ' · #' + run.config.seed}
-          visits={visits} ended={phase === 'results'} now={elapsed} street={live ? street : undefined}/>
-        {!s.receipt ? <Counter session={s} open={open} update={draft => setSession({ ...s, draft })}/> :
-          live ? <>
-            <div className="news"><b>{frozen ? 'Paused' : 'Open for business'}</b><span>Closing at 6 PM</span></div>
-            <div className="ticket service">
-              <progress value={elapsed} max={duration} aria-label="Day progress"/>
-              {stands.map((stand, i) => <div key={stand.name} className="line">
-                <b>{stand.name}</b>
-                <span className="pour-count">{last!.results[i].quote.batches?.map(b =>
-                  <span key={b.flavor} className={b.flavor}>{fruit[b.flavor]} · {b.cups - visits!.filter(v =>
-                    v.winner === i && v.served === b.flavor).length} left</span>) ??
-                    (plans[i].cups ? fruit[plans[i].flavor] + ' · ' + (plans[i].cups - sold(i)) + ' left' : 'Closed')}</span>
-                <b>{money(stand.cash)}</b>
-              </div>)}
-            </div>
-            <div className="rail">
-              <div>Sales<b>{change(sold(0) * plans[0].price)}</b></div>
-              <button onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}</button>
-              <div className="segments">{[1,2,4].map(n =>
-                <button key={n} aria-pressed={n === speed} onClick={() => setSpeed(n)}>{n}×</button>)}</div>
-              <button className="gold" onClick={() => setElapsed(duration)}>See receipt</button>
-            </div>
-          </> : <Receipt session={s} records={book.records} advance={() =>
-            run.history.length === run.config.days ? setHome(true) : setSession(planMorning(run))}/>}
-        {!live && !!last && <Ledger session={s}/>}
+          counter={<Counter session={s} open={open} update={draft => setSession({ ...s, draft })}/>}
+          transport={<>
+            <button onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}</button>
+            <div className="segments">{[1,2,4].map(n =>
+              <button key={n} aria-pressed={n === speed} onClick={() => setSpeed(n)}>{n}×</button>)}</div>
+            <button className="gold" onClick={() => setElapsed(duration)}>See receipt</button>
+          </>}
+          receipt={<Receipt session={s} records={book.records} advance={() =>
+            run.history.length === run.config.days ? setHome(true) : setSession(planMorning(run))}/>}/>
       </>}
     {!offline && !live && <a className="back" href="?">Back to classic &amp; multiplayer</a>}
   </main>

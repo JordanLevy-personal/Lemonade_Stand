@@ -9,6 +9,8 @@ struct PhoneService: View {
     let menu: () -> Void
     private let street: Promenade
     private let still: Double?
+    // A room plays every day on shared time, even while this phone is away.
+    private let opened: Date?
     // Playback is banked seconds plus the time since the last start. Frame
     // drops never slow the market, and time away from the app never counts.
     @State private var banked = 0.0
@@ -26,11 +28,13 @@ struct PhoneService: View {
         self.g = g
         self.day = day
         self.still = still
+        opened = store.online?.opened
         street = Promenade(day)
     }
 
     private func time(at date: Date) -> Double {
         if let still { return still }
+        if let opened { return min(street.duration,max(0,date.timeIntervalSince(opened))) }
         let run = started.map { max(0,date.timeIntervalSince($0)) * speed } ?? 0
         return min(street.duration,banked + run)
     }
@@ -42,7 +46,7 @@ struct PhoneService: View {
         sync(now,active:phase == .active)
     }
     private func sync(_ now: Date, active: Bool) {
-        let running = active && !paused && !covered && still == nil
+        let running = active && (opened != nil || !paused && !covered) && still == nil
         started = running ? now : nil
         UIApplication.shared.isIdleTimerDisabled = running
     }
@@ -73,7 +77,7 @@ struct PhoneService: View {
                     waterfront(now)
                     totals(now)
                     HStack(spacing:8) {
-                        transport
+                        if opened == nil { transport }
                         receipt
                     }.padding(.horizontal,14).padding(.top,12).padding(.bottom,10)
                 }
@@ -133,7 +137,7 @@ struct PhoneService: View {
                     .background(Color.cream,in:RoundedRectangle(cornerRadius:14))
             }.scrollBounceBehavior(.basedOnSize)
 
-            HStack(spacing:7) { transport }
+            if opened == nil { HStack(spacing:7) { transport } }
             receipt
         }.padding(.horizontal,10).padding(.top,6).padding(.bottom,10).frame(width:222)
     }

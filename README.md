@@ -1,6 +1,6 @@
 # Roguelike Lemonade Stand
 
-Run a lemonade stand, adjust your recipe for the weather, stock ingredients and set a price before the crowd arrives. Play classic solo, host a multiplayer room or try the local Market Week experiment.
+Run a lemonade stand, adjust your recipe for the weather, stock ingredients and set a price before the crowd arrives. Play Market Week alone or live with friends on the web and iPhone, or play the classic game.
 
 ## Run locally
 
@@ -8,12 +8,26 @@ Use Node 22.12+ and npm 10+. The project pins the Node 22 line in `.nvmrc`.
 
 - `npm ci` installs dependencies.
 - `npm run dev:lan` starts the client and the room server. Open the client URL and use the lobby for classic solo or multiplayer.
-- `npm run dev` is sufficient for Market Week. Select **Try Market Week** in the lobby or add `?play=market` to the client URL.
+- `npm run dev` is sufficient for solo Market Week. Select **Try Market Week** in the lobby or add `?play=market` to the client URL.
 - `npm run build:season` creates a self-contained `output/market-week.html` that plays offline. Open that file in a browser.
+
+## Play Market Week online
+
+Two to four people can share a market on the web and iPhone. Choose **Play online**, then **Create a room**, and send the code or link. Everyone plans in private and locks in an order. The day opens when the last order is in, and everyone watches it on the same clock. The next day starts when everyone is ready.
+
+- Leaving, losing signal or closing the app keeps your seat. The game waits. Reopen the app or link, or pick the game under **Your rooms**.
+- On a new device, enter the code and choose **I’m <name>**. This works while that seat is away, and it moves the seat.
+- In a room, scouting shows what someone stocked yesterday, including their mix. It opens on day two.
+- The market number stays hidden until the last day closes, because replaying it alone would show the week ahead.
+- A room is deleted 30 days after anyone last used it.
+
+The room service checks and resolves every order. A device receives only what its player may see. The solo run is separate and still works offline.
+
+To test locally, run `npm run dev:lan`. A debug iPhone build connects to a local service with the launch arguments `-roomServer ws://127.0.0.1:3001/ws/market`.
 
 ## Market Week for iPhone
 
-Market Week runs offline on iOS 17 or later. **Classic · Online** on the setup screen opens the deployed original game, including solo play and multiplayer rooms. It needs a connection. Its web storage is separate from Safari and the native save. Use the market menu and **Back to setup** to switch without replacing a run.
+Solo Market Week runs offline on iOS 17 or later. **Play online** opens live rooms. **Classic** on the setup screen opens the deployed original game, including solo play and multiplayer rooms. It needs a connection. Its web storage is separate from Safari and the native save. Use the market menu and **Back to setup** to switch without replacing a run.
 
 Open tomorrow’s forecast to see the odds, expected foot traffic and overnight lemon losses. Tap **Stock up** on the phone or open the web shopping list. Sugar keeps. Unprotected ice melts. Exposed lemons lose 10–25% overnight depending on tomorrow’s weather. Unused stock is written off after the final day.
 
@@ -73,7 +87,7 @@ The browser stores one current run and completed scores under `lemonade.market-w
 
 ## Implementation and checks
 
-Classic sessions run through `src/App.tsx`, `src/game/engine.ts` and the WebSocket room service in `server/`. Market Week shares the weather profiles, business clock, recipe checks, crowd sizes and RNG. Its local controller, reputation rules, rivals and save replay are in `src/game/season/`. The client and standalone entry live in `src/season/`. See [the design choices and matched games](docs/market-week-decisions.md) for the tradeoffs, limitations and reproduction commands.
+Classic sessions run through `src/App.tsx`, `src/game/engine.ts` and the WebSocket room service in `server/`. Market Week shares the weather profiles, business clock, recipe checks, crowd sizes and RNG. Its local controller, reputation rules, rivals and save replay are in `src/game/season/`. `online.ts` there defines the room protocol and each player’s view, and `server/market/` runs the rooms. The client and standalone entry live in `src/season/`. See [the design choices and matched games](docs/market-week-decisions.md) for the tradeoffs, limitations and reproduction commands.
 
 - `npm run test:run` runs Vitest.
 - `npm run build` type-checks and bundles the client.

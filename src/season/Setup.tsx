@@ -32,7 +32,9 @@ export function Scores({ records, config }: { records: RecordSheet[]; config: Co
   </div>
 }
 
-export function Setup({ book, resume, start }: {book: Book; resume: () => void; start: (config: Config) => void}) {
+export function Setup({ book, resume, start, online }: {
+  book: Book; resume: () => void; start: (config: Config) => void; online?: () => void
+}) {
   const previous = book.session?.run
   const unfinished = previous && previous.history.length < previous.config.days
   const [replace, setReplace] = useState(false)
@@ -48,6 +50,10 @@ export function Setup({ book, resume, start }: {book: Book; resume: () => void; 
   return <>
     <Welcome/>
     <div className="ticket setup">
+      {online && <div className="line friends">
+        <span><b>Play with a friend</b>Two to four people, live on any phone or computer.</span>
+        <button onClick={online}>Play online</button>
+      </div>}
       {previous && <div className="line recall">
         <button onClick={resume}>{unfinished ? 'Resume run' : 'Last receipt'} · #{previous.config.seed}</button>
         {!unfinished && <span>Change the rules to replay the same market.</span>}

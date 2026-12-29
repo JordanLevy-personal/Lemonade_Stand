@@ -60,7 +60,7 @@ export function Park({ market, days, stands, plans, visits, ended, street, now, 
         const soldOut = !!plan?.cups && sales.length === plan.cups
         const status = !plan ? '' : !plan.cups ? 'Closed' : street && soldOut ? 'Sold out' : money(plan.price)
         return <div className="stall" key={stand.name}>
-          <StaffedCart name={stand.name} seat={i} serving={!!serving} drinks={drinks?.map(d =>
+          <StaffedCart name={stand.name} seller={stand.seller} seat={i} serving={!!serving} drinks={drinks?.map(d =>
             sales.filter(v => (v.served ?? plan.flavor) === d.flavor).length >= d.cups ? 'empty' : d.flavor)}/>
           <span className={soldOut ? 'chalk sold-out' : 'chalk'}>
             <b>{stand.name}{status && ' · ' + status}</b>

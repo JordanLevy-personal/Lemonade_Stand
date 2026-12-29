@@ -49,3 +49,10 @@
 ## UI & Style Guidelines
 
 - Whenever modifying the user interface or generating new visual assets, consult `docs/STYLE.md` to ensure aesthetic consistency with the project's requirements.
+
+## Market Week Rooms
+
+- `src/game/season/online.ts` holds the protocol and `sealSeason`, which decides what each player may see. Check it whenever a day result, stand or market gains a field, so nothing private reaches another player.
+- Raise `PROTOCOL` there, and `OnlineStore.version` in `ios/MarketWeek/Online.swift`, only when an older app could no longer follow a room. Phone apps are updated by hand.
+- The server alone resolves room days. Keep solo play offline and its results unchanged. `golden.test.ts` guards them.
+- `bridge.test.ts` checks `ios/Tests/rooms.json`, which the iPhone tests read. After an intended change run `npx vitest run src/game/season/bridge.test.ts --update`, then the iPhone tests.

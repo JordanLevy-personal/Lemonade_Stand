@@ -25,11 +25,12 @@ struct PhonePanel: View {
                     case .menu:
                         if let game = store.game {
                             HStack {
-                                Text("Market #\(String(game.config.seed)) · Day \(game.market.day)").font(face(18, .heavy))
+                                Text((store.online?.room.map { "Room " + $0.code } ?? "Market #\(String(game.config.seed))") + " · Day \(game.market.day)")
+                                    .font(face(18, .heavy))
                                 Spacer()
-                                Button("Back to setup") { store.returnHome(); dismiss() }.buttonStyle(Press())
+                                Button(store.online == nil ? "Back to setup" : "Step away") { store.returnHome(); dismiss() }.buttonStyle(Press())
                             }
-                            Text(store.playing ? "Leaving ends the animation. Your receipt is saved." : "Your progress is saved on this phone.")
+                            Text(store.online != nil ? "Your seat is saved. The others wait for you to come back." : store.playing ? "Leaving ends the animation. Your receipt is saved." : "Your progress is saved on this phone.")
                             if !store.playing && !game.ledger.isEmpty {
                                 DisclosureGroup("Daily ledger") { ledger(game).padding(.top, 8) }
                             }

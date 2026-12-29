@@ -16,7 +16,7 @@ struct Investments: View {
             if g.config.variant != "classic" {
                 DisclosureGroup(isExpanded:$expanded) {
                     VStack(alignment:.leading,spacing:12) {
-                        Text("Choose one today. Keep it all run. Change your mind until you open.")
+                        Text("Choose one today. Keep it all run. Change your mind until the day opens.")
                             .font(face(14,.medium))
                         ForEach(g.board.gear,id:\.key) { item in
                             let selected = g.plan.equipment == item.key
@@ -50,13 +50,12 @@ struct Investments: View {
             if g.stands.count > 1 {
                 if g.board.intel.isEmpty {
                     Text("Scout a stand · " + dollars(g.board.scoutPrice)).font(face(17,.heavy))
-                    Text(g.market.day == 1 ? "See today’s flavor, price and batch. One report per day." :
-                         "See today’s flavor, price and batch plus yesterday’s mix. One report per day.")
-                        .font(face(14,.medium))
+                    Text(g.board.scouting.hint + (store.online == nil ? " One report per day." : ""))
+                        .font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
                     HStack {
                         ForEach(1..<g.stands.count,id:\.self) { i in
                             Button(g.stands[i].name) { scouting = i }
-                                .buttonStyle(Press()).disabled(g.available < g.board.scoutPrice)
+                                .buttonStyle(Press()).disabled(!g.board.scouting.open || g.available < g.board.scoutPrice || store.online?.connected == false)
                         }
                     }
                 } else {
@@ -65,10 +64,10 @@ struct Investments: View {
             }
         }.phonePaper(wide:wide)
         .alert("Scout this stand?",isPresented:Binding(get:{ scouting != nil },set:{ if !$0 { scouting = nil } }),presenting:scouting) { seat in
-            Button("Scout " + g.stands[seat].name) { store.edit { $0.scout = seat } }
+            Button("Scout " + g.stands[seat].name) { store.scout(seat) }
             Button("Cancel",role:.cancel) {}
         } message: { _ in
-            Text(dollars(g.board.scoutPrice) + " will be reserved for this report. You can’t undo it after seeing the result.")
+            Text(dollars(g.board.scoutPrice) + " will be reserved to see " + g.board.scouting.subject + ". You can’t undo it after seeing the result.")
         }
     }
 }

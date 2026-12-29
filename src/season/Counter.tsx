@@ -40,8 +40,9 @@ function Stepper({ label, value, edit, step = 1, onFocus, onBlur }: {
   </div>
 }
 
-export function Counter({ session, update, open }: {
+export function Counter({ session, update, open, action = 'Open stand', waiting = false, scout }: {
   session: Session; update: (draft: Draft) => void; open: () => void
+  action?: string; waiting?: boolean; scout?: (seat: number) => void
 }) {
   const { run, draft } = session
   const { plan, pick } = draft
@@ -79,13 +80,14 @@ export function Counter({ session, update, open }: {
   const nextFlavor = flavors.filter(f => f !== plan.flavor).sort((a,b)=>market.demand[b]-market.demand[a])[0]
   const gearbox = board.gear.find(item => item.key === plan.equipment)
   const canShop = run.config.variant !== 'classic'
+  const crowded = run.stands.length > 1
   return <>
     <div className="news"><b>{market.headline}</b><span>{tip[market.weather]}</span></div>
     <div className="ticket counter">
       <div className="line briefing">
         {modern && market.tomorrow ? <Outlook forecast={market.tomorrow}/> :
           <b>{modern ? 'Last day · only cash counts' : 'Saved order · original rules for today'}</b>}
-        {(canShop || !!run.config.rivals.length) && <button onClick={() => {
+        {(canShop || crowded) && <button onClick={() => {
           const panel = gearShop.current
           if (panel) {
             panel.open = true
@@ -93,7 +95,7 @@ export function Counter({ session, update, open }: {
           } else reports.current?.focus()
           const destination = panel ?? reports.current
           destination?.scrollIntoView?.({block:'center'})
-        }}>{canShop ? (run.config.rivals.length ? 'Gear & scouting' : 'Equipment shop') : 'Scout'}</button>}
+        }}>{canShop ? (crowded ? 'Gear & scouting' : 'Equipment shop') : 'Scout'}</button>}
       </div>
       {gearbox && <p className="gear-order">{gearbox.name} · {money(gearbox.price)} in order</p>}
       {modern && !market.tomorrow && !!run.config.rivals.length &&
@@ -110,7 +112,7 @@ export function Counter({ session, update, open }: {
             {board.combos.filter(c => (c.a === perk && stand.perks.includes(c.b)) ||
               (c.b === perk && stand.perks.includes(c.a))).map(c => <small key={c.name}>{c.name} · {c.detail}</small>)}
           </button>)}</div>
-        <p>{fee > budget ? 'Not enough cash. Pass to keep playing.' : 'Lasts all run. You can change your pick until you open.'}</p>
+        <p>{fee > budget ? 'Not enough cash. Pass to keep playing.' : 'Lasts all run. You can change your pick until the day opens.'}</p>
       </div>}
       {(!choosing && !!offers.length || !!stand.perks.length) && <div className="tools">
         {stand.perks.map(perk => <details className={bill.active.includes(perk) ? 'active' : ''} key={perk}>
@@ -222,13 +224,13 @@ export function Counter({ session, update, open }: {
           <b>{g.name} · {g.owned ? 'Owned' : plan.equipment === g.key ? 'Remove' : money(g.price)}</b>
           {g.description}</button>)}</div>
       </details>}
-      {!!run.config.rivals.length && <div className="tools reports" ref={reports} tabIndex={-1}>
+      {crowded && <div className="tools reports" ref={reports} tabIndex={-1}>
         {board.intel ? <p role="status">{board.intel}</p> : <>
           <b>Scout a stand · {money(board.scoutPrice)}</b>
-          <span>See today’s flavor, price and batch{market.day > 1 ? ' plus yesterday’s mix' : ''}.</span>
-          {run.stands.slice(1).map((s,i) => <button key={s.name} disabled={stand.cash < board.scoutPrice}
+          <span>{board.scouting.hint}</span>
+          {run.stands.slice(1).map((s,i) => <button key={s.name} disabled={stand.cash < board.scoutPrice || !board.scouting.open || waiting}
               onClick={() => {
-                if (window.confirm('Reserve ' + money(board.scoutPrice) + ' to see today’s order for ' + s.name + '? One report today. This cannot be undone.')) edit({scout:i+1})
+                if (window.confirm('Reserve ' + money(board.scoutPrice) + ' to see ' + board.scouting.subject + ' for ' + s.name + '? One report today. This cannot be undone.')) (scout ?? (seat => edit({scout:seat})))(i+1)
               }}>{s.name}</button>)}
         </>}
       </div>}
@@ -238,8 +240,8 @@ export function Counter({ session, update, open }: {
     </div>
     <div className="rail">
       <div>Spend<b>{money(total)}</b></div><div>Cash left<b>{money(remaining)}</b></div>
-      <button className="gold" disabled={!bill.affordable || choosing} onClick={open}>
-        {choosing ? 'Pick or pass' : cups ? 'Open stand' : 'Stay closed'}</button>
+      <button className="gold" disabled={!bill.affordable || choosing || waiting} onClick={open}>
+        {choosing ? 'Pick or pass' : cups ? action : 'Stay closed'}</button>
     </div>
   </>
 }

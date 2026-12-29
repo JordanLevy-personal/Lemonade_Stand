@@ -17,7 +17,7 @@ struct PhoneFinale: View {
                     } else {
                         Button("Final receipt",action:receipt).buttonStyle(Press())
                     }
-                    Button("New run") { store.returnHome() }.buttonStyle(Press(primary:true))
+                    Button(store.online == nil ? "New run" : "Back to rooms") { store.returnHome() }.buttonStyle(Press(primary:true))
                 } extras: {
                     if (store.snapshot?.records.count ?? 0) > 1 { Button("Final receipt",action:receipt) }
                     Button("Daily ledger") { show(.ledger) }
@@ -27,7 +27,7 @@ struct PhoneFinale: View {
                 VStack(spacing:16) {
                     Text("Couldn’t open the report. Your score is saved.").foregroundStyle(.white)
                     Button("Final receipt",action:receipt)
-                    Button("Back to setup") { store.returnHome() }
+                    Button(store.online == nil ? "Back to setup" : "Back to rooms") { store.returnHome() }
                 }.buttonStyle(Press())
             } else { ProgressView().tint(.lemon) }
         }

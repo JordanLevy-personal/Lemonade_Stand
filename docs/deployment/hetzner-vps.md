@@ -94,6 +94,10 @@ Confirm the backend is listening locally:
 curl http://127.0.0.1:3001/health
 ```
 
+### Market Week rooms
+
+The same process serves Market Week rooms at `/ws/market`, and Nginx's `/ws` location already covers that path. Rooms are saved in `data/market-rooms.sqlite` under the working directory. Set `MARKET_DB_PATH` to move them. The service account needs write access to that folder. A restart or deploy disconnects players for a few seconds and their games continue. To back up a live database, use `sqlite3 data/market-rooms.sqlite ".backup rooms-backup.sqlite"`, because a plain copy can miss recent changes.
+
 ## 4. Configure Nginx
 
 Copy the site template:
@@ -184,6 +188,8 @@ In a browser:
 6. Confirm the shared simulation runs and the results screen appears for both players.
 7. Request the next day from both players and confirm the room returns to planning.
 8. Refresh one browser and confirm reconnect behavior still works.
+
+To check Market Week rooms, open `/games/lemonade-stand/play/?play=market` in two browser profiles, choose **Play online**, create a room in one and join in the other. Lock in both orders, restart the service while the day plays, and confirm both browsers reconnect to the same day.
 
 ## Updating the deployment
 

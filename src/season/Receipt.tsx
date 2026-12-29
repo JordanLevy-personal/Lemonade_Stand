@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { accounts, equipment, feedback } from '../game/season/insights'
 import { exportSheet } from '../game/season/book'
 import type { RecordSheet, Session } from '../game/season/book'
@@ -46,7 +47,7 @@ export function Ledger({ session }: {session: Session}) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
   return <details className="ledger">
-    <summary>Daily ledger · #{config.seed}</summary>
+    <summary>Daily ledger{config.seed ? ' · #' + config.seed : ''}</summary>
     <table><thead><tr><th>Day</th><th>Drink</th><th>Price</th><th>Sold</th><th>Profit</th><th>Cash Δ</th></tr></thead>
       <tbody>{history.map((day,i) => {
         const r = day.results[0]
@@ -60,8 +61,8 @@ export function Ledger({ session }: {session: Session}) {
   </details>
 }
 
-export function Receipt({ session, records, advance }: {
-  session: Session; records: RecordSheet[]; advance: () => void
+export function Receipt({ session, records, advance, action }: {
+  session: Session; records: RecordSheet[]; advance: () => void; action?: ReactNode
 }) {
   const { run } = session
   const day = run.history.at(-1)!
@@ -98,7 +99,7 @@ export function Receipt({ session, records, advance }: {
         <div><h2>{day.market.visitors} visitors</h2>
           {me.plan.cups > 0 ? <>
             <div className="line">Too pricey for their taste <b>{me.tooPricey}</b></div>
-            {!!run.config.rivals.length && <div className="line">Chose a rival <b>{me.lostToRival}</b></div>}
+            {run.stands.length > 1 && <div className="line">Chose a rival <b>{me.lostToRival}</b></div>}
             <div className="line">Turned away when sold out <b>{me.soldOut}</b></div>
             <div className="line sum">Bought from you <b>{me.sold}</b></div>
           </> : <p>You stayed closed.</p>}
@@ -147,7 +148,7 @@ export function Receipt({ session, records, advance }: {
     </div>
     <div className="rail">
       <div>{end ? 'Final cash' : 'Cash tomorrow'}<b>{money(me.stand.cash)}</b></div>
-      <button className="gold" onClick={advance}>{end ? 'Compare runs' : 'Next day'} →</button>
+      {action ?? <button className="gold" onClick={advance}>{end ? 'Compare runs' : 'Next day'} →</button>}
     </div>
   </>
 }
