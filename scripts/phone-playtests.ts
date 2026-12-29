@@ -37,12 +37,14 @@ function summarize(source: string, ledger: Ledger) {
   const { seed, variant, rivals, days, daysPlayed } = ledger
   return {
     source, seed, variant, rivals, length: days, complete: daysPlayed.length === days,
-    days: daysPlayed.map(({ market, stands, visitors }) => ({
-      market, noSale: visitors.filter(v => v.winner === null).length,
+    days: daysPlayed.map(({ market, announcement, stands, visitors }) => ({
+      market, announcement, noSale: visitors.filter(v => v.winner === null).length,
       stands: stands.map(s => ({
         balance: s.balance, combos: s.combos,
         name: s.stand.name, offers: s.offers, pick: s.pick, effects: s.effects,
         owned: s.stand.perks, active: s.quote.active, plan: s.plan, unitCost: s.quote.unitCost,
+        batches: s.quote.batches, sales: s.sales, overnight: s.overnight, inventory: s.stand.inventory,
+        equipment: { cooler: !!s.stand.cooler, pitcher: !!s.stand.pitcher, tasting: !!s.stand.tasting },
         spend: s.quote.spend, sold: s.sold, revenue: s.revenue,
         missedAfterSellout: s.soldOut, tooPricey: s.tooPricey, lostToRival: s.lostToRival,
         satisfaction: s.sold ? s.satisfaction : null, returning: s.returning,

@@ -73,7 +73,7 @@ struct Verification {
             precondition(path.served(at:v.handoff)==k+1)
             precondition(v.at(v.handoff+0.75)!.words != nil)
             if let seat = v.visit.winner {
-                precondition(v.at(v.end-0.1)?.cup == close.results[seat].plan.flavor)
+                precondition(v.at(v.end-0.1)?.cup == (v.visit.served ?? close.results[seat].plan.flavor))
                 precondition(v.at(v.handoff+0.45)!.sip > 0.9)
             }
         }
@@ -138,6 +138,12 @@ struct Verification {
         wait(2.1)
         desk.effect("paper")
         wait(1)
+        desk.choose(nil)
+        for song in Track.allCases {
+            desk.suggest(song)
+            wait(1.7)
+            precondition(desk.track == song && desk.running && desk.issue == nil)
+        }
         desk.muted = true
         wait(1)
         desk.muted = false
@@ -157,7 +163,7 @@ struct Verification {
         desk.suspend()
         let restored = SoundDesk(defaults:defaults)
         precondition(restored.track == .sound && !restored.muted)
-        print("Passed both soundtracks, mute, effects, resume and settings")
+        print("Passed all \(Track.allCases.count) soundtracks, auto, mute, effects, resume and settings")
     }
 }
 #endif

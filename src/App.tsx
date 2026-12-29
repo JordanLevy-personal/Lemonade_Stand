@@ -17,6 +17,8 @@ import Customer2Sprite from './assets/customers/customer_2.png'
 import { StaffedCart } from './season/StaffedCart'
 import { visitors } from './season/walkers'
 import { defaultBalanceConfig } from './game/balance'
+import { formatBusinessClock, sceneTimeOfDay } from './game/daylight'
+import type { SceneTimeOfDay } from './game/daylight'
 import {
   calculatePerIngredientCapacity,
   calculatePurchaseCost,
@@ -62,8 +64,6 @@ const MARKET_ESPIONAGE_UPGRADE_ID = 'market-espionage'
 const BASE_SIMULATION_SPEED = 1
 const MIN_DEV_SIMULATION_SPEED = 0.25
 const MAX_DEV_SIMULATION_SPEED = 2
-const BUSINESS_DAY_START_MINUTES = 8 * 60
-const BUSINESS_DAY_END_MINUTES = 18 * 60
 const SHOW_DEV_CONTROLS = import.meta.env.DEV || import.meta.env.MODE === 'test'
 const PERFORMANCE_CHART_PALETTE = ['#f3b63f', '#2a8da8', '#ef6f51', '#6b62c5'] as const
 
@@ -148,7 +148,6 @@ interface ResultsChartLayoutState {
     selectedPlayerId: string | null
   }
 }
-type SceneTimeOfDay = 'morning' | 'midday' | 'afternoon' | 'dusk'
 type HslColor = [number, number, number]
 type DevWeatherOverride = 'live' | Weather
 
@@ -656,35 +655,6 @@ function sceneVisualStyle(progress: number, weather: Weather): CSSProperties {
   } satisfies Record<string, string>
 
   return style as CSSProperties
-}
-
-function formatBusinessClock(progress: number): string {
-  const dayMinutes = BUSINESS_DAY_END_MINUTES - BUSINESS_DAY_START_MINUTES
-  const elapsedMinutes =
-    progress >= 1 ? dayMinutes : Math.floor(dayMinutes * clamp(progress, 0, 1))
-  const totalMinutes = BUSINESS_DAY_START_MINUTES + elapsedMinutes
-  const hour24 = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-  const suffix = hour24 >= 12 ? 'PM' : 'AM'
-  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12
-
-  return `${hour12}:${minutes.toString().padStart(2, '0')} ${suffix}`
-}
-
-function sceneTimeOfDay(progress: number): SceneTimeOfDay {
-  if (progress < 0.25) {
-    return 'morning'
-  }
-
-  if (progress < 0.6) {
-    return 'midday'
-  }
-
-  if (progress < 0.85) {
-    return 'afternoon'
-  }
-
-  return 'dusk'
 }
 
 function activeSimulationWeather(room: RoomState): Weather {

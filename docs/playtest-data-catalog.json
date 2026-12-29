@@ -1,6 +1,6 @@
 {
-  "version": 3,
-  "updatedAt": "2026-12-26",
+  "version": 4,
+  "updatedAt": "2026-12-28",
   "purpose": "Canonical catalog of raw playtest telemetry logged for solo and multiplayer balancing and post-run analysis.",
   "reviewPolicy": {
     "requiredForFeatureTypes": [
@@ -490,11 +490,25 @@
           "rationale": "Records day, weather, prices, visitors, headline, favorite and forecast demand by flavor."
         },
         {
+          "name": "daysPlayed[].market.tomorrow",
+          "type": "object (optional)",
+          "source": "Morning forecast before ordering",
+          "implemented": true,
+          "rationale": "Record likely weather, four probabilities and corresponding visitor count to measure how a forecast affects extra purchases. Absent on the final day."
+        },
+        {
+          "name": "daysPlayed[].announcement",
+          "type": "object (optional)",
+          "source": "Rival commitment announced on the preceding evening",
+          "implemented": true,
+          "rationale": "Identify the seat, type of response and message in force when the player made this order. Scouting reveals the real rival plan already recorded below."
+        },
+        {
           "name": "daysPlayed[].stands[].starting",
           "type": "object",
           "source": "Before upgrade selection",
           "implemented": true,
-          "rationale": "Tracks opening cash, reputation, inventory, previous flavor, owned perks and prior customer purchase counts."
+          "rationale": "Tracks opening cash, reputation, inventory, previous flavor, owned perks and prior customer purchase counts. Edition 3 includes equipment ownership and consecutive days per flavor."
         },
         {
           "name": "daysPlayed[].stands[].offers",
@@ -515,7 +529,7 @@
           "type": "object",
           "source": "Committed order",
           "implemented": true,
-          "rationale": "Captures recipe, flavor, price, cups, extra base supplies and optional equipment, scout seat and edition. Edition 2 adds local taste bias, stronger taste sensitivity and pair bonuses. Earlier decisions replay unchanged."
+          "rationale": "Captures recipe, flavor, price, cups, extra base supplies and optional equipment, scout seat and edition. Edition 2 adds local taste bias, stronger taste sensitivity and pair bonuses. Earlier decisions replay unchanged. Edition 3 adds cooler and pitcher purchases, the nightly chill choice and a second flavor with its reserved portion of total cups. Scout identifies the real report. Tasting kit samples use the first eight local visitors after ownership."
         },
         {
           "name": "daysPlayed[].stands[].quote",
@@ -523,6 +537,13 @@
           "source": "Supply bill after upgrades",
           "implemented": true,
           "rationale": "Preserves purchases, spend, available cups, unit cost, flavor cost, affordability and active perks."
+        },
+        {
+          "name": "daysPlayed[].stands[].quote.batches",
+          "type": "object[] (optional)",
+          "source": "Priced portions after perk activation",
+          "implemented": true,
+          "rationale": "Compare prepared quantities, active perks, fatigue penalties, flavoring and unit costs for each recipe base and flavor."
         },
         {
           "name": "daysPlayed[].stands[].combos",
@@ -536,7 +557,7 @@
           "type": "object (optional)",
           "source": "Resolved orders and weighted ingredient costs",
           "implemented": true,
-          "rationale": "Reconcile daily profit, cash change, equipment and scouting purchases, unused flavor cost, pantry basis and final write-off."
+          "rationale": "Reconcile daily profit, cash change, equipment and scouting purchases, unused flavor cost, pantry basis and final write-off. Edition 3 separates spoiled pantry cost and power included in purchases."
         },
         {
           "name": "daysPlayed[].stands[].effects",
@@ -551,6 +572,20 @@
           "source": "Sales resolution",
           "implemented": true,
           "rationale": "Counts fulfilled cups."
+        },
+        {
+          "name": "daysPlayed[].stands[].sales",
+          "type": "map (optional)",
+          "source": "Fulfilled cups by flavor",
+          "implemented": true,
+          "rationale": "Separate lead and second pitcher sales and identify unequal stockouts."
+        },
+        {
+          "name": "daysPlayed[].stands[].overnight",
+          "type": "object (optional)",
+          "source": "Spoilage before the next morning",
+          "implemented": true,
+          "rationale": "Record actual weather, loss percentage, power fee, pre-loss leftovers, protected amounts and losses. Closed days age stock too. No overnight processing on the final day."
         },
         {
           "name": "daysPlayed[].stands[].revenue",
@@ -599,14 +634,14 @@
           "type": "object",
           "source": "End of day",
           "implemented": true,
-          "rationale": "Retains closing resources, actual reputation, perks and regulars for replay checks."
+          "rationale": "Retains closing resources, actual reputation, perks and regulars for replay checks. Recorded inventory is after overnight losses when another day remains."
         },
         {
           "name": "daysPlayed[].visitors",
           "type": "object[]",
           "source": "Seeded customer visits in order",
           "implemented": true,
-          "rationale": "Each visit records the simulated neighbor id, preferred flavor, budget, taste, winner seat or null, satisfaction and outOfStock seats. No real customer or account identifiers."
+          "rationale": "Each visit records the simulated neighbor id, preferred flavor, budget, taste, winner seat or null, satisfaction and outOfStock seats. No real customer or account identifiers. Edition 3 records served for purchases so a substitute can be distinguished from a preferred drink."
         }
       ]
     }

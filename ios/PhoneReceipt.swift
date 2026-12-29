@@ -71,7 +71,7 @@ struct PhoneReceipt: View {
     private var paper: some View {
         VStack(alignment:.leading,spacing:wide ? 10 : 16) {
             VStack(alignment:.leading,spacing:5) {
-                Text("Day \(g.market.day) of \(g.config.days), \(g.weathertype.lowercased())")
+                Label("Day \(g.market.day) of \(g.config.days) · \(g.weathertype) · 6 PM",systemImage:weatherSymbol(g.market.weather))
                 Text(summary).font(face(wide ? 22 : 25,.heavy)).fixedSize(horizontal:false,vertical:true)
                     .accessibilityAddTraits(.isHeader)
                 if let balance = g.ledger.last?.balance {
@@ -79,15 +79,32 @@ struct PhoneReceipt: View {
                     row("Cash change",delta(change)).foregroundStyle(earningsColor(change))
                     row("Pantry at cost",dollars(balance.pantry))
                     if balance.waste > 0 { row("Unused flavoring",dollars(balance.waste)) }
+                    if let loss = balance.spoiled, loss > 0 { row("Spoilage & melt",dollars(loss)) }
                     if balance.expired > 0 { row("Final stock written off",dollars(balance.expired)) }
-                    Text("Profit includes the change in pantry value. Unused flavoring and final stock are already deducted.").font(face(13,.medium))
+                    Text("Profit includes the change in pantry value. All waste is already deducted.").font(face(13,.medium))
+                }
+            }
+            if !day.news.isEmpty || me.overnight != nil {
+                section("Tomorrow") {
+                    if !day.news.isEmpty { Label(day.news,systemImage:"megaphone.fill") }
+                    if let night = me.overnight {
+                        Label("\(weatherName(night.weather)) · \(night.percent)% loss on warm lemons",systemImage:weatherSymbol(night.weather))
+                        row("Lost","\(amount(night.lost.lemons)) lemons · \(amount(night.lost.ice)) ice")
+                        if night.power > 0 {
+                            row("Saved by fridge","\(amount(night.saved.lemons)) lemons · \(amount(night.saved.ice)) ice")
+                        }
+                        let stock = g.stands[0].inventory
+                        Text("On hand · \(amount(stock.lemons)) lemons · \(amount(stock.sugar)) sugar · \(amount(stock.ice)) ice").font(face(14,.medium))
+                    }
                 }
             }
             section("Cash") {
                 row("Started with",dollars(me.opening))
                 row("Sales",dollars(me.revenue))
                 row("Supplies",dollars(-g.bill.spend))
-                if g.board.cost > 0 { row("Equipment & scouting",dollars(-g.board.cost)) }
+                let power = me.overnight?.power ?? 0
+                if g.board.cost > power { row("Equipment & scouting",dollars(power - g.board.cost)) }
+                if power > 0 { row("Refrigeration",dollars(-power)) }
                 row("Upgrade",g.pick == nil ? "None" : dollars(-g.fee))
                 row(g.completed ? "Final cash" : "Closing cash",dollars(g.stands[0].cash)).font(face(18,.heavy))
                 if g.saved > 0 { row("Saved on supplies",dollars(g.saved)) }
@@ -99,12 +116,17 @@ struct PhoneReceipt: View {
             }
             section("Customers") {
                 row("Sold","\(me.sold) of \(me.plan.cups)")
+                if let sales = me.sales, me.plan.second != nil {
+                    ForEach(me.plan.menu,id:\.flavor) { batch in
+                        row(batch.flavor.capitalized,"\(sales[batch.flavor,default:0]) of \(batch.cups)")
+                    }
+                }
                 row("Too pricey for the mix",String(me.tooPricey))
                 row("Chose another stand",String(me.lostToRival))
                 row("Missed after sellout",String(me.soldOut))
                 row("Satisfaction",me.sold > 0 ? "\(Int(round(me.satisfaction * 100)))%" : "None served")
                 row("Returning buyers",String(me.returning))
-                row("Flavor fans served",String(day.visits.filter { $0.preferred == me.plan.flavor && $0.winner == 0 }.count))
+                row("Flavor fans served",String(day.visits.filter { $0.preferred == ($0.served ?? me.plan.flavor) && $0.winner == 0 }.count))
                 row("Reputation",String(format:"%+.0f",g.stands[0].reputation - me.repBefore))
             }
             if !wide { scoreboard }
@@ -159,12 +181,15 @@ struct PhoneReceipt: View {
                 Text(dollars(g.stands[i].cash))
             }.font(face(17,.heavy))
             HStack(alignment:.firstTextBaseline) {
-                Text(r.plan.cups == 0 ? "Closed" : r.plan.flavor.capitalized + " at " + dollars(r.plan.price))
+                Text(r.plan.cups == 0 ? "Closed" : r.plan.drinkNames + " at " + dollars(r.plan.price))
                 Spacer(minLength:12)
                 if r.plan.cups > 0 { Text("\(r.sold) of \(r.plan.cups) sold") }
             }.font(face(14,.semibold))
             if let pick = r.pick {
                 Text("Picked " + (store.catalog.perks[pick]?.name ?? pick)).font(face(14,.semibold))
+            }
+            if let gear = g.board.gear.first(where: { $0.key == r.plan.equipment }) {
+                Text("Bought " + gear.name + " · " + dollars(gear.price)).font(face(14,.semibold))
             }
         }
         .padding(.vertical,6).padding(.horizontal,10)

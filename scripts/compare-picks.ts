@@ -19,7 +19,7 @@ function simulate(start: Season, style: Strategy, perk: Perk | null) {
   for (let day = 1; day <= start.config.days; day++) {
     const stand = day === 1 ? ready : run.stands[0]
     const plan = rivalPlan(style, stand, today(run), run.history.at(-1)?.results[0])
-    run = playDay(run, { plan: { ...plan, edition: 2 }, pick: day === 1 && !offMenu ? perk : null })
+    run = playDay(run, { plan: { ...plan, edition: 3 }, pick: day === 1 && !offMenu ? perk : null })
     if (perk && run.history.at(-1)!.results[0].effects[perk]) used++
   }
   assert.deepEqual(run.stands[0].perks, perk ? [perk] : [])

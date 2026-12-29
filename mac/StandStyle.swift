@@ -1,5 +1,13 @@
 import SwiftUI
 
+func drinkColor(_ flavor: String) -> Color {
+    switch flavor {
+    case "mint": Color(rgb:0x33976d)
+    case "strawberry": Color(rgb:0xec526d)
+    default: Color(rgb:0xe99b06)
+    }
+}
+
 func dollars(_ n: Double) -> String { (n < -0.001 ? "−" : "") + String(format:"$%.2f",abs(n)) }
 func delta(_ n: Double) -> String { (n > 0.001 ? "+" : "") + dollars(n) }
 func amount(_ n: Double) -> String { String(format: n == round(n) ? "%.0f" : "%.1f",n) }

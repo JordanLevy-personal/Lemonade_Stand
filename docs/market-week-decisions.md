@@ -1,0 +1,142 @@
+# Market Week · Build 7
+
+The main test was whether a player could see a good reason to change the order from one morning to the next. Market 2 opens hot, with a berry festival. Try seven days against Bea, then play the same market over fourteen days. Buying equipment ties up the same cash in both games, but the longer game gives it more mornings to earn that money back.
+
+## What changes the morning order
+
+### 1. Stock, weather and the refrigerator
+
+The forecast shows tomorrow's four chances, the likely crowd size and how much fruit each outcome would cost. The actual weather comes from the existing calendar. A separate seeded draw produces a forecast with 55%, 70% or 85% confidence. On a miss, each of the three other conditions is equally likely. Changing an order cannot reroll tomorrow. Across 290,000 forecasts in markets 40001–50000, those bands were correct 54.90%, 70.18% and 85.09% of the time.
+
+| Tomorrow | Rain | Clouds | Sun | Heat |
+| --- | ---: | ---: | ---: | ---: |
+| Exposed lemons lost | 10% | 15% | 20% | 25% |
+
+Loss rounds to a tenth of a lemon with a minimum of one tenth on a positive exposed balance. Sugar keeps. Exposed ice melts. That makes sugar a straightforward bulk buy when there is cash to spare. The forecast matters most when extra lemons are cheap but tomorrow may be hot. The same storage rules apply to every stand and to days off.
+
+The refrigerator costs **$6 for the run**. Each morning, decide whether to spend **75¢ that night**. Power protects up to 40 lemons and 12 ice cubes. The limits let an ordinary batch fit while leaving a cost to overbuying. The counter estimates the value protected at today's prices if you sell out and the forecast holds. The receipt uses actual unsold supplies and the weather that arrived. There is no final-night power bill or refrigerator purchase. The final report writes off leftover inventory.
+
+The earlier $8 purchase and $1 nightly bill made the appliance a poor bet through most two-week trials. The lower price still asks the player to give up opening stock, especially in a short run. Power is an explicit daily choice to avoid a surprise deduction from a tight budget.
+
+### 2. Information and learning
+
+Past mixes, customer comments, ratings and what sold remain free. The **$4 tasting kit** measures the local crowd at closing. Starting the next morning it offers a sample of eight tastes before opening. Eight tastes give a useful estimate with room for surprises. The observed average for this weather includes only measured days. Reserving and returning a kit cannot reveal a sample. This gives an inexperienced player a way to learn while preserving the value of remembering a good recipe.
+
+A **50¢ scout** commits after confirmation and gives the rival's actual quantities by flavor, price and previous mix when available. The order and the report share one source. Changing your own plan or reopening the save cannot alter the answer or charge a second fee. It is most useful when you can act on a rival's shortage. The cost adds up if you pay without changing anything.
+
+### 3. Specialize or rotate
+
+On the third consecutive day offering a flavor, buyers will pay 15¢ less for it. The next two repeats raise the penalty to 30¢ and 45¢. A day off the menu clears that flavor's streak. Both pitchers count, so swapping their positions cannot erase repetition. **House special** protects yesterday's lead flavor and can add another 18¢. A player can still build a business around Classic by choosing the right draft.
+
+The first two days are free of fatigue so the player can repeat a promising recipe. A cap keeps a familiar drink viable. The draft still offers three choices or a pass on the same two, four or six mornings. Discount perks, including Citrus press and Ice house, remain in the draft.
+
+### 4. Equipment and the second pitcher
+
+You can reserve one piece of equipment per morning in either draft mode and remove it until opening. Ownership lasts until the end of that market. The no-upgrades comparison leaves equipment out. The refrigerator changes what can be kept. The tasting kit changes what can be learned.
+
+The **$7 second pitcher** splits your existing batch. For example, six cups can be four Strawberry and two Mint. Both have the same base recipe and price, so the choice is how much of each to make. Each carries its own flavor cost, margin, eligible perks, fatigue and stock. Each visitor evaluates the available drinks and makes one ranking draw per stand. Owning two pitchers gives more variety without doubling the chance to win a tie. A flavor can sell out while the other stays available.
+
+The recovery target divides all cash committed today by the sale price, rounded up. The separate margins use the current recipe and flavor costs. A profitable cup can still leave you short of recovering an equipment purchase today. The profit graph uses weighted inventory cost so an ingredient bought yesterday is counted once.
+
+### 5. Rivals make commitments
+
+After a result, one rival can announce the next move. Losing customers to a sellout can prompt a larger rival batch. Beating a rival on sales can lead them to copy your flavor. A sale is measured against their normal price for tomorrow's weather. The forecast, announcement and scout are different levels of information. No rival can read your uncommitted order. Their choices can vary, especially on the last day when leftovers lose their value.
+
+Pip can buy refrigeration, Bea a tasting kit and Sol a second pitcher. Bea and Sol can add another tool in a long run. They pay from the same budgets and need enough time and money to use the purchase. Giving only the player equipment made a three-tool strategy win every month in an early trial. Competing shops restored some pressure without adding free rival bonuses.
+
+## Reputation with a visible payoff
+
+The counter shows how reputation changes a typical $2.50 customer budget. The live star projects the closing rating using only buyers who have actually tasted the drink. An open stand with zero sales loses one point. Closing deliberately leaves reputation alone. Otherwise, with satisfaction expressed as a fraction and the normal score bounds applied, the daily change is
+
+```text
+round(30 × (satisfaction − 0.75) × sold / (sold + 5) − 0.05 × (opening reputation − 50))
+```
+
+At 50 reputation, 20 sales with 85% satisfaction earn two points. At 90, the same performance rounds to zero. The first few customers establish evidence, later ratings count progressively less and sustaining a high score takes more care. This separates earning trust from simply moving lots of cheap cups.
+
+## The street and music
+
+The original business clock runs from 8 AM through 6 PM. The sun moves, light changes, and lamps and stars come out. Sun, clouds, heat and falling rain use the same weather as demand and the text label. The clock follows playback, including pause and speed changes. The live stand and departing buyer show the actual drink, with different colors and fruit or mint details. Rotation keeps the same customer, time and sales. The landscape scene extends under the camera margins while critical content stays clear.
+
+Automatic music prioritizes **Rain Check** in rain and **High Tide** in heat. Strawberry events favor **Berry Parade**, mint events **Freewheel**. A Classic gathering or clear sky can bring back **Penny Pier**, and overcast days can bring in **Loose Change**. If yesterday already played the first choice, the other condition or a fallback gets a turn. Reopening the same market reconstructs the same choice. Pinning a favorite overrides the calendar until Automatic is selected. An explicit choice from an older installation carries over.
+
+The four new Sound instrumentals keep the acoustic, lightly syncopated feel of Penny Pier. They have matched levels, short edge fades and a roughly 0.85-second transition between songs. Browser playback starts on interaction. Native playback respects mute and interruption settings. Music and display settings stay on the device and cannot affect sales or randomness.
+
+## How the decisions held up
+
+The original scripts ran against build 6 before tuning. All 1,200 original strategy, seed and length combinations matched the compatibility path on closing cash, reputation at day ten or earlier close, and wins. The final comparison used Free picks, Pip, Bea and Sol unless the row specifies a duel. Wins require strictly more cash than every rival. The game itself also breaks ties by reputation.
+
+There were **56,400 completed markets** in the final decision suite. Each of 41 policies ran 200 markets of each length on the original seeds 5001–5200, then on the independent seeds 31001–31200. Three scouting policies ran 2,400 further markets each on seeds 21001–23400. The checks reconcile purchases, nightly losses, inventory, revenue, visitor outcomes and flavor totals. Early tuning runs, the separate adaptive comparison, UI tests and phone histories are excluded from that count.
+
+### Fixed strategy check
+
+| Wins out of 200 | 7 days | 14 days | 30 days |
+| --- | ---: | ---: | ---: |
+| Original seeds · fixed Classic, build 6 | 140 | 193 | 200 |
+| Original seeds · fixed Classic, build 7 | 72 | 89 | 98 |
+| Fresh seeds · fixed Classic, build 6 | 139 | 192 | 200 |
+| Fresh seeds · fixed Classic, build 7 | 62 | 91 | 101 |
+| Fresh seeds · crowd favorite, build 6 | 78 | 104 | 133 |
+| Fresh seeds · crowd favorite, build 7 | 95 | 107 | 131 |
+
+The Classic plan prices 60¢ above the weather baseline, targets 1.5 times its share of the crowd, stocks up at Low and prioritizes complementary picks. The basic player follows the favorite and buys daily. Both review controls retain the earlier study's knowledge of previous visitor preferences so the mechanical comparison stays consistent. They also allow the old stress test of overbuying ice that will melt. The normal counter steers the player away from this. A Classic policy using just the weather recipe won 53 of 200 fresh two-week markets.
+
+The basic player's day-ten reputation in fresh two-week markets went from **96.74 to 55.74**. Previously 194 of 200 reached 85 by then. Now zero did. In the same comparison, the high-price Classic rule dropped from 91.51 to 49.31. Reputation is harder to build. Whether the upper rewards feel attainable is the most useful question for a human playtest.
+
+### What each decision earned
+
+The table compares **mean final cash differences** within identical fresh seeds. The ± figures are 1.96 times the standard error of the paired differences. They describe uncertainty across these seeds for this particular script. They do not predict an individual player's result.
+
+| Policy and control | 7 days | 14 days | 30 days |
+| --- | ---: | ---: | ---: |
+| Stock all Low supplies vs buy daily | −$0.75 ± 0.61 | −$0.59 ± 1.06 | −$4.23 ± 1.64 |
+| Stock cheap sugar vs buy daily | +$2.01 ± 0.35 | +$6.54 ± 0.56 | +$16.20 ± 0.84 |
+| Size lemon orders by forecast vs buy cheap lemons and sugar | +$0.34 ± 0.21 | +$0.40 ± 0.33 | +$1.35 ± 0.58 |
+| Fridge and selective power vs forecast alone | −$3.42 ± 0.71 | +$2.13 ± 0.77 | +$16.74 ± 1.39 |
+| Second pitcher vs one flavor | +$3.30 ± 1.50 | +$14.12 ± 2.25 | +$44.48 ± 3.60 |
+| Kit vs weather recipe | +$0.34 ± 1.33 | +$4.19 ± 2.78 | +$10.74 ± 6.18 |
+| Prioritize complementary perks vs first offer | +$6.47 ± 1.63 | +$26.56 ± 3.36 | +$72.01 ± 6.35 |
+
+For these comparisons the shared player follows the favorite, knows the standard weather recipe, adds 60¢ over the weather baseline and flavor cost, and targets 1.25 times crowd share, falling to one share at closing. It attempts a single equipment purchase on day three if it can retain $8. The pitcher allocates about 30% to another flavor. The fridge player estimates protected value, can also buy ice for storage and runs the appliance when estimated savings exceed power. These are comparisons of complete strategies, including occasions when cash prevents a purchase.
+
+- Stocking everything at Low made the player richer in 93 of 200 two-week markets and poorer in 107. Simply skipping extra ice matters more than the forecast. The extra return from sizing lemons to tomorrow's odds is small.
+- Leaving an owned fridge on every possible night beat the selective estimate by 29¢ in a two-week market and $1.50 in a month. The manual choice matters more for cash flow and empty shelves than for this particular bulk buyer.
+- A player stuck on two of each ingredient gained $80.77 over fourteen days from adopting kit samples when affordable. A player who already knew the weather recipe gained only $4.19. Investment value depends on what the player can learn independently.
+- A rotation using a pitcher and kit won 136 of 200 two-week markets and 182 of 200 months. Adding refrigeration gave 130 and 187 wins respectively. Strong gear combinations remain a long-run advantage. Choosing all three in a week won just 42 of 200.
+- A slightly lower markup for the opening three days added $3.23 on average over fourteen days. Consistently charging only the weather baseline plus flavor cost won zero of 200. There is room for an introductory price. Low margins still have a cost.
+
+### Scouting needs an action
+
+In 2,400 paired fourteen-day games against Bea, the player could pay 50¢ on the last day and cover part of a rival shortage or trim a batch in response to extra competition. On average, scouting added $1.43 on hot days, $0.36 on sunny days and lost $0.26 in either cloudy or rainy weather. Scouting every finale added $0.33 overall, with 739 better results, 1,658 worse and three ties. Restricting the purchase to hot or sunny finales added $0.46 per market. The average gain comes from occasional useful discoveries. A separate four-stand policy that scouted routinely lost $11.10 against its control over fourteen days.
+
+### Repeat of the adaptive review
+
+A separate 240-game check repeated the prior review's price and flavor search on 40 matching fourteen-day markets, seeds 2001–2040. Three draft policies ran on each of two rulesets. For each flavor it tested prices from $1.55 through $3.15 in 10¢ steps against ten imagined crowds, sized an affordable batch and opened against the actual crowd. It knew the neighborhood taste offset and rival orders, used one flavor, bought no equipment and retained the old estimate of leftover value. This deliberately generous information tests whether the offers change a strong player's decisions. The estimated profits omit the new overnight losses, so these are results for that fixed method.
+
+| Choosing the perk with the best estimated return today | Build 6 | Build 7 |
+| --- | ---: | ---: |
+| Advantage over first offer | $18.42 ± 8.42 | $13.82 ± 6.38 |
+| Advantage over weakest estimate | $26.29 ± 8.45 | $22.18 ± 6.36 |
+| Median estimated gap between the best two drinks | $1.94 | $1.95 |
+
+On build 7, choosing for the day beat the first offer in 30 markets, lost in nine and tied in one. The selected flavor was the public favorite on 63% of mornings. The tests still leave room for a human to prefer a perk for tomorrow. They measure cash and decision sensitivity. They cannot establish which choice feels fun.
+
+## Reproduce the main comparisons
+
+Run these from the game directory with the pinned Node version and installed dependencies. Each line of output has the policy, length, seed range and a row per completed market in seed order. Compare the same row indexes between strategies. Use the included edition 2 controls to reproduce the earlier game without changing checkouts.
+
+```sh
+mkdir -p output
+npm run --silent compare:decisions -- 5001 200 > output/decisions-original.ndjson
+npm run --silent compare:decisions -- 31001 200 > output/decisions-fresh.ndjson
+npm run --silent compare:decisions -- 21001 2400 14 duel,duelFinal,duelBusy > output/decisions-scout.ndjson
+```
+
+For a quick check use `npm run compare:decisions -- 31001 10 14 oldClassic,newClassic,fridge,forecast`. The `rep` field is measured on day ten, or on day seven for the shorter run. The `finalRep` field is the closing score. The `wins` summary is a count. Other numeric summaries are means.
+
+## Release checks and data boundaries
+
+- The production site route and standalone browser file were exercised in Chromium and WebKit. The 14-day and 30-day UI runs finished with $109.27 and $269.81 respectively. Both runs use the same strategy with different calendars for draft offers.
+- Replaying those browser orders through iOS produced equal exported ledgers across all 44 days and 2,826 visitors. Each walking buyer's drink matched the sale. Reopening during service restores the committed receipt. Pausing and rotating in either direction preserve the live position.
+- The simulator checks cover solo and four-stand play, all three lengths, purchasing, storage, receipt recovery, audio selection and history. The shared Mac verification also exercises sound, interruptions and the crowd paths.
+- New orders use edition 3. Earlier saved orders retain their original prices, shop, demand and storage rules. The local ledger records the forecast, rival announcement, plan, per-flavor orders and sales, overnight stock and actual choices. Raw exports intentionally retain individual tastes for analysis. The normal game only displays exact readings from measured days. Existing saves remain local. Neither browser nor native adds a telemetry upload.

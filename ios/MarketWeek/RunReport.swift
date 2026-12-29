@@ -11,7 +11,12 @@ struct RunReport: Decodable {
         let sold, soldOut, tooPricey, returning, lostToRival: Int
         let revenue, satisfaction: Double
         let effects: [String:Int]
-        var profit: Double { stand.cash - starting.cash }
+        let sales: [String:Int]?
+        func sold(_ flavor: String) -> Int {
+            if let sales { return sales[flavor,default:0] }
+            return plan.flavor == flavor ? sold : 0
+        }
+        var cashChange: Double { stand.cash - starting.cash }
     }
     struct Day: Decodable {
         let market: Market
@@ -37,7 +42,7 @@ struct RunReport: Decodable {
         return daysPlayed.reduce(0) { $0 + $1.me.satisfaction * Double($1.me.sold) } / Double(sold)
     }
     var profit: Double { me.cash - daysPlayed[0].me.starting.cash }
-    var best: Day { daysPlayed.max { $0.me.profit < $1.me.profit }! }
+    var best: Day { daysPlayed.max { $0.me.cashChange < $1.me.cashChange }! }
     var won: Bool {
         guard let rival = bestRival else { return false }
         return me.cash > rival.cash || (me.cash == rival.cash && me.reputation > rival.reputation)
@@ -65,11 +70,11 @@ struct RunReport: Decodable {
                 return "You started the last day \(dollars(-gap)) behind \(rival.name) and sold \(finish.me.sold) cups to take the lead."
             }
             if gap > 0 && !won && rival.cash > me.cash {
-                return "\(rival.name) overtook you on day \(days) with \(delta(other.profit)) in net cash."
+                return "\(rival.name) overtook you on day \(days) with \(delta(other.cashChange)) in net cash."
             }
         }
         if sold == 0 { return "No cups sold. Check your stock and price against the daily demand." }
-        return "Best day for cash was day \(best.market.day). You sold \(best.me.sold) cups of \(best.me.plan.flavor) for \(delta(best.me.profit)) net."
+        return "Best day for cash was day \(best.market.day). You sold \(best.me.sold) cups from your \(best.me.plan.drinkNames) menu for \(delta(best.me.cashChange)) net."
     }
 
     static func read(_ data: Data) throws -> RunReport {
@@ -88,7 +93,7 @@ enum RaceMetric: String, CaseIterable {
     func value(_ row: RunReport.Result) -> Double {
         switch self {
         case .cash: row.stand.cash
-        case .profit: row.balance?.profit ?? (row.profit * 100).rounded() / 100
+        case .profit: row.balance?.profit ?? (row.cashChange * 100).rounded() / 100
         case .cups: Double(row.sold)
         case .reputation: row.stand.reputation
         }

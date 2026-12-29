@@ -18,6 +18,7 @@ struct MarketWeekApp: App {
         .defaultSize(width:1070,height:795)
         .commands {
             CommandMenu("Music") {
+                Button("Automatic · Weather & Events") { store.audio.choose(nil) }
                 ForEach(Track.allCases,id:\.self) { t in
                     Button(t.rawValue + " — " + t.source) { store.audio.choose(t) }
                 }

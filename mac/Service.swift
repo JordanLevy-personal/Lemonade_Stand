@@ -34,7 +34,8 @@ struct Service: View {
             HStack {
                 Text("Day \(g.market.day)   ·   \(g.market.headline)").font(face(19,.heavy))
                 Spacer()
-                Text("\(street.served(at:time)) of \(g.market.visitors) visitors")
+                Label(g.weathertype,systemImage:weatherSymbol(g.market.weather))
+                Text(street.clock(at:time)).monospacedDigit().foregroundStyle(Color.lemon)
                 Capsule().fill(.white.opacity(0.18))
                     .overlay(alignment:.leading) {
                         Capsule().fill(Color.lemon).frame(width:175 * min(1,time/street.duration))
@@ -58,7 +59,7 @@ struct Service: View {
                             Text(dollars(cash))
                         }.font(face(18,.heavy))
                         HStack {
-                            Text(result.plan.flavor.capitalized)
+                            Text(result.plan.drinkNames)
                             Spacer()
                             Text(result.plan.cups == 0 ? "Closed" : sold == result.plan.cups ? "Sold out" : "\(sold) / \(result.plan.cups) sold")
                         }
