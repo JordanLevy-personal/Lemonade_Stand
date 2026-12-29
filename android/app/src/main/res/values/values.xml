@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">Market Week</string>
+    <color name="sky">#74d6ff</color>
+    <color name="pine">#073932</color>
+    <style name="Market" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/pine</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="27">shortEdges</item>
+    </style>
+</resources>

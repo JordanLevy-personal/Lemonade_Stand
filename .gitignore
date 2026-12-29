@@ -27,3 +27,10 @@ output/
 
 # Generated from ios/project.yml
 /ios/MarketWeek.xcodeproj/
+
+# Android build output and this computer's SDK path
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/app/build/
+/android/local.properties
