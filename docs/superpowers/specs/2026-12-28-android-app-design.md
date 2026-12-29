@@ -1,6 +1,6 @@
 # Market Week for Android
 
-Status: draft for Jordan's review, December 28, 2026. "Call" marks a choice made for them.
+Status: approved by Jordan on December 28, 2026. "Call" marks a choice made for them.
 
 ## Why
 

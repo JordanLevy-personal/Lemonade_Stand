@@ -24,7 +24,10 @@
     "test:mac": "node mac/build.mjs --verify",
     "playtests:ios": "tsx scripts/phone-playtests.ts",
     "prepare:ios": "node ios/prepare.mjs",
-    "build:ios": "npm run prepare:ios && xcodebuild -project ios/MarketWeek.xcodeproj -scheme MarketWeek -configuration Debug -destination \"generic/platform=iOS Simulator\" -derivedDataPath output/iphone/DerivedData build"
+    "build:ios": "npm run prepare:ios && xcodebuild -project ios/MarketWeek.xcodeproj -scheme MarketWeek -configuration Debug -destination \"generic/platform=iOS Simulator\" -derivedDataPath output/iphone/DerivedData build",
+    "prepare:android": "node android/prepare.mjs",
+    "test:android": "npm run prepare:android && cd android && ./gradlew testDebugUnitTest",
+    "build:android": "npm run prepare:android && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
     "react": "^19.2.4",
