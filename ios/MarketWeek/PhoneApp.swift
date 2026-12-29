@@ -30,7 +30,7 @@ struct MarketWeekPhone: App {
                     if phase == .active {
                         do {
                             try await PhoneAudioSession.shared.activate()
-                            if !Task.isCancelled { store.audio.start() }
+                            if !Task.isCancelled && !store.classic { store.audio.start() }
                         } catch {
                             if !Task.isCancelled { store.audio.issue = error.localizedDescription }
                         }
@@ -41,7 +41,7 @@ struct MarketWeekPhone: App {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
                     if let kind = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                       kind == AVAudioSession.InterruptionType.ended.rawValue && phase == .active {
+                       kind == AVAudioSession.InterruptionType.ended.rawValue && phase == .active && !store.classic {
                         store.audio.start()
                     }
                 }
@@ -54,6 +54,7 @@ enum PhoneSheet: String, Identifiable {
     case music = "Sound"
     case ledger = "Daily ledger"
     case scores = "Compare runs"
+    case investments = "Gear & scouting"
     case shop = "Shopping list"
     var id: String { rawValue }
 }
@@ -102,6 +103,7 @@ struct PhoneRoot: View {
         .onChange(of: store.home) { _, home in
             if home { finalReceipt = false }
         }
+        .fullScreenCover(isPresented:$store.classic,onDismiss:{ store.audio.start() }) { Classic() }
         .sheet(item: $sheet) { item in
             PhonePanel(store: store, item: item).preferredColorScheme(.light)
         }
@@ -112,9 +114,14 @@ struct PhoneRoot: View {
 
     private var topBar: some View {
         HStack(spacing: 1) {
-            Label("Lemonade Stand", systemImage: "sun.max.fill")
-                .font(face(18, .heavy)).foregroundStyle(Color.lemon)
-                .padding(.leading, 8)
+            Button {
+                store.audio.suspend()
+                store.classic = true
+            } label: {
+                Label("Classic · Online", systemImage:"person.2.fill")
+                    .font(face(16,.heavy)).foregroundStyle(Color.lemon)
+                    .frame(minHeight:44).padding(.leading,8)
+            }.accessibilityHint("Original web game with single player and multiplayer rooms")
             Spacer()
             if !(store.snapshot?.records.isEmpty ?? true) {
                 Button { sheet = .scores } label: {

@@ -25,6 +25,9 @@ struct Plan: Codable {
     var price: Double
     var cups: Int
     var extra: Ingredients?
+    var edition: Int?
+    var equipment: String?
+    var scout: Int?
 }
 struct Visit: Decodable {
     let id: Int
@@ -47,7 +50,25 @@ struct Report: Decodable {
     let effects: [String:Int]
     let pick: String?
 }
+struct Board: Decodable {
+    struct Supply: Decodable { let key, band, trend: String; let price: Double }
+    struct Gear: Decodable { let key, name, description: String; let price: Double; let owned: Bool }
+    struct Recipe: Decodable { let day: Int; let label: String; let recipe: Ingredients }
+    struct Combo: Decodable { let a, b, name, detail: String; let active: Bool }
+    let gear: [Gear]
+    let recipes: [Recipe]
+    let combos: [Combo]
+    let supplies: [Supply]
+    let cost, scoutPrice: Double
+    let coverage: Int
+    let breakEven: Int?
+    let taste, intel: String
+}
+struct Balance: Decodable {
+    let profit, pantry, waste, expired, purchases: Double
+}
 struct Closed: Decodable {
+    let feedback: [String]
     let reputation: [Double]
     let visits: [Visit]
     let results: [Report]
@@ -64,6 +85,7 @@ struct Market: Decodable {
     let prices: Ingredients
 }
 struct LedgerRow: Decodable {
+    let balance: Balance
     let day, sold, cups: Int
     let weather, flavor: String
     let price, cash, change: Double
@@ -84,6 +106,7 @@ struct Catalog: Decodable {
     let perks, variants: [String:LabelInfo]
 }
 struct Game: Decodable {
+    let board: Board
     let config: Setup
     let receipt, decided, tie: Bool
     let market: Market
@@ -154,6 +177,7 @@ final class Store: ObservableObject {
     let catalog: Catalog
     @Published var snapshot: Snapshot?
     @Published var setup = Setup()
+    @Published var classic = false
     @Published var home = true
     @Published var playing = false
     @Published var error: String?

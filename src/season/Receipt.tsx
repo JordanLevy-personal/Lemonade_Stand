@@ -1,3 +1,4 @@
+import { accounts, feedback } from '../game/season/insights'
 import { exportSheet } from '../game/season/book'
 import type { RecordSheet, Session } from '../game/season/book'
 import { perkInfo, supplySavings } from '../game/season/market'
@@ -28,6 +29,7 @@ function outcome(run: Season) {
 
 export function Ledger({ session }: {session: Session}) {
   const { config, history } = session.run
+  const balances = accounts(session.run)
   function save() {
     const a = document.createElement('a')
     const data = new Blob([JSON.stringify(exportSheet(session), null, 2)], {type:'application/json'})
@@ -38,12 +40,13 @@ export function Ledger({ session }: {session: Session}) {
   }
   return <details className="ledger">
     <summary>Daily ledger · #{config.seed}</summary>
-    <table><thead><tr><th>Day</th><th>Drink</th><th>Price</th><th>Sold</th><th>Cash Δ</th></tr></thead>
-      <tbody>{history.map(day => {
+    <table><thead><tr><th>Day</th><th>Drink</th><th>Price</th><th>Sold</th><th>Profit</th><th>Cash Δ</th></tr></thead>
+      <tbody>{history.map((day,i) => {
         const r = day.results[0]
         return <tr key={day.market.day}><td>{day.market.day} · {weather[day.market.weather]}</td>
           <td>{r.plan.cups ? fruit[r.plan.flavor] : 'Closed'}</td><td>{money(r.plan.price)}</td>
-          <td>{r.sold}/{r.plan.cups}</td><td>{change(r.stand.cash - day.starting[0].cash)}</td></tr>
+          <td>{r.sold}/{r.plan.cups}</td><td className={balances[i].profit < 0 ? 'loss' : 'gain'}>{change(balances[i].profit)}</td>
+          <td className={balances[i].change < 0 ? 'loss' : 'gain'}>{change(balances[i].change)}</td></tr>
       })}</tbody>
     </table>
     <button onClick={save}>Download run data (.json)</button>
@@ -57,6 +60,7 @@ export function Receipt({ session, records, advance }: {
   const day = run.history.at(-1)!
   const me = day.results[0]
   const end = run.history.length === run.config.days
+  const balance = accounts(run).at(-1)!
   const net = me.stand.cash - day.starting[0].cash
   const rep = Math.round(me.stand.reputation) - Math.round(day.starting[0].reputation)
   const saved = supplySavings(day.starting[0], day.market, me.plan, me.quote)
@@ -65,14 +69,20 @@ export function Receipt({ session, records, advance }: {
   const fee = day.picks[0] ? variants[run.config.variant].price : 0
   return <>
     <div className="news"><b>{end ? outcome(run) : 'Closing time'}</b>
-      <span>{me.sold} of {me.plan.cups} sold · {change(net)} today</span></div>
+      <span>{me.sold} of {me.plan.cups} sold · {change(net)} cash</span></div>
     <div className="ticket receipt">
       <div className="split">
         <div><h2>Day {day.market.day} receipt</h2>
           <div className="line">Sales <b>{money(me.revenue)}</b></div>
           <div className="line">Supplies <b>{money(-me.quote.spend)}</b></div>
           {!!fee && <div className="line">Upgrade <b>{money(-fee)}</b></div>}
-          <div className="line sum">Cash change <b>{change(net)}</b></div>
+          {!!balance.purchases && <div className="line">Equipment & scouting <b>{money(-balance.purchases)}</b></div>}
+          <div className="line">Pantry at cost <b>{money(balance.pantry)}</b></div>
+          {!!balance.waste && <div className="line">Unused flavoring <b>{money(balance.waste)}</b></div>}
+          {!!balance.expired && <div className="line">Stock written off <b>{money(balance.expired)}</b></div>}
+          <div className="line sum">Profit <b className={balance.profit < 0 ? 'loss' : 'gain'}>{change(balance.profit)}</b></div>
+          <p>Profit includes the change in pantry value. Waste is already deducted.</p>
+          <div className="line sum">Cash change <b className={net < 0 ? 'loss' : 'gain'}>{change(net)}</b></div>
         </div>
         <div><h2>{day.market.visitors} visitors</h2>
           {me.plan.cups > 0 ? <>
@@ -83,6 +93,7 @@ export function Receipt({ session, records, advance }: {
           </> : <p>You stayed closed.</p>}
         </div>
       </div>
+      {feedback(run,day).map(note => <p key={note}>{note}</p>)}
       <p className="advice">{advice(day, end)}</p>
       <p>{me.sold ? pct(me.satisfaction) + ' satisfaction · ' : ''}{me.returning} returning buyers · Rep {rep > 0 ? '+' : ''}{rep}</p>
       {me.plan.cups > 0 && matching.length > 0 && <p>{matchedSales} of {matching.length} visitors who preferred {fruit[me.plan.flavor]} bought from you.</p>}

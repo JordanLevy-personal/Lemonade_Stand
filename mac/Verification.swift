@@ -44,7 +44,7 @@ struct Verification {
         try capture(s,"offers",compact:true)
         s.choose(nil)
         s.choose("freezer")
-        s.send("weather")
+        s.edit { $0.recipe = Ingredients(lemons:2,sugar:2,ice:4) }
         s.edit { plan in plan.flavor = "strawberry"; plan.price = 2.45; plan.cups = 99 }
         s.open()
         precondition(!s.playing && !s.game!.bill.affordable)

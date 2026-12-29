@@ -4,6 +4,7 @@ import Foundation
 // advances a day or re-simulates a historical market using newer rules.
 struct RunReport: Decodable {
     struct Result: Decodable {
+        let balance: Balance?
         let starting, stand: Stand
         let plan: Plan
         let pick: String?
@@ -87,7 +88,7 @@ enum RaceMetric: String, CaseIterable {
     func value(_ row: RunReport.Result) -> Double {
         switch self {
         case .cash: row.stand.cash
-        case .profit: (row.profit * 100).rounded() / 100
+        case .profit: row.balance?.profit ?? (row.profit * 100).rounded() / 100
         case .cups: Double(row.sold)
         case .reputation: row.stand.reputation
         }

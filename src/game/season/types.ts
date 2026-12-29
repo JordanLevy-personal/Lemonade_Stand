@@ -23,6 +23,7 @@ export interface Stand {
   reputation: number
   inventory: Inventory
   perks: Perk[]
+  tasting?: boolean
   lastFlavor?: Flavor
   // Prior buyers and purchase counts, per persistent customer.
   regulars: Record<string, number>
@@ -31,6 +32,9 @@ export interface Plan extends Omit<DailyPlan, 'purchases'> {
   flavor: Flavor
   cups: number
   extra?: Inventory
+  edition?: 2
+  equipment?: 'press' | 'freezer' | 'tasting'
+  scout?: number
 }
 export interface Quote {
   purchases: Inventory
@@ -52,6 +56,7 @@ export interface DayResult {
   tooPricey: number
   lostToRival: number
   // Benefits that actually applied and how many cups/visits were affected.
+  combos?: Record<string, number>
   effects: Partial<Record<Perk, number>>
   stand: Stand
 }
