@@ -12,16 +12,16 @@ const pitchers = Object.fromEntries([...flavors, 'empty' as const].map(f =>
 
 export function Seller({ name }: { name:string }) {
   return <svg aria-hidden="true" viewBox="0 0 180 180">
-    <image width="180" height="180" href={portraits[owners.indexOf(name)][0]}/>
+    <image width="180" height="180" href={(portraits[owners.indexOf(name)] ?? portraits[0])[0]}/>
   </svg>
 }
 
-export function StaffedCart({ name, operator, serving, className, drinks, seat = 0 }: {
-  name:string; operator?:number; serving?:boolean; className?:string
+export function StaffedCart({ name, operator, seller, serving, className, drinks, seat = 0 }: {
+  name:string; operator?:number; seller?:string; serving?:boolean; className?:string
   seat?:number
   drinks?: (Flavor | 'empty')[]
 }) {
-  const poses = portraits[operator ?? owners.indexOf(name)] ?? portraits[0]
+  const poses = portraits[operator ?? owners.indexOf(seller ?? name)] ?? portraits[0]
   const filter = useId()
   return <svg className={className ?? 'staffed-cart'} viewBox="0 0 445 514" preserveAspectRatio="xMidYMax meet"
     role="img" aria-label={name + ' stand'}>

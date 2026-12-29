@@ -195,3 +195,18 @@ export function seatSession(view: RoomView, saved?: { day: number; draft: Draft 
     return { ...fresh, draft: { plan: quote(ready, today(run), plan).affordable ? plan : fitPlan(ready, today(run), splitBatch(plan, plan.cups)) } }
   }
 }
+
+const list = (names: string[]) => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1)
+
+// What the viewer is waiting for, or nothing if the next step is theirs.
+export function waitingOn(view: RoomView): string {
+  const others = view.people.slice(1)
+  const away = others.filter(p => !p.here).map(p => p.name)
+  const done = (p: RoomSeat) => view.phase === 'planning' ? p.locked : p.ready
+  const busy = others.filter(p => p.here && !done(p)).map(p => p.name)
+  const verb = (names: string[]) => names.length > 1 ? ' are ' : ' is '
+  const notes = []
+  if (busy.length) notes.push(list(busy) + verb(busy) + (view.phase === 'planning' ? 'still planning.' : 'still looking at the receipt.'))
+  if (away.length) notes.push(list(away) + verb(away) + 'away. The game waits for ' + (away.length > 1 ? 'everyone.' : 'them.'))
+  return notes.join(' ')
+}
