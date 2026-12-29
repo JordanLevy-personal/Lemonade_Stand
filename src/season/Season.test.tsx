@@ -4,6 +4,10 @@ import { storageKey, unpack } from '../game/season/book'
 import { promenade } from '../game/season/street'
 import Season from './Season'
 
+// These play whole days through the real screens, which can outlast the
+// default five seconds on a busy machine.
+vi.setConfig({ testTimeout: 20_000 })
+
 afterEach(() => {
   cleanup()
   localStorage.clear()

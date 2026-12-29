@@ -8,6 +8,10 @@ import type { Move, Season as Run } from '../../game/season/season'
 import Season from '../Season'
 import { readCode, roomLink, roomsKey } from './rooms'
 
+// These play whole days through the real screens, which can outlast the
+// default five seconds on a busy machine.
+vi.setConfig({ testTimeout: 20_000 })
+
 // A socket the test answers by hand.
 class FakeSocket {
   static OPEN = 1
