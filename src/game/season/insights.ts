@@ -2,7 +2,7 @@ import { defaultBalanceConfig } from '../balance'
 import { _effectiveWtp, calculateSellableCups, emptyInventory } from '../engine'
 import type { Recipe } from '../types'
 import { closingReputation, fatigue, pairs, perkInfo, quote, resolveDay, ratePercent, tastePanel } from './market'
-import { announcement, applyPick, prepareOrder, prices, purchaseCost, rivalOrder, scoutFee, shop, today, variants } from './season'
+import { announcement, applyPick, isPerson, prepareOrder, prices, purchaseCost, rivalOrder, scoutFee, shop, today, variants } from './season'
 import { spoilage, storage, storeOvernight } from './storage'
 import type { Day, Season } from './season'
 import { flavors } from './types'
@@ -62,7 +62,7 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
   // The order is reversible until opening. Never reveal samples for a kit
   // that can still be returned, or turn past unmeasured days into readings.
   const samples = history.filter(d => !modern || d.results[0].stand.tasting).flatMap(d => d.visits.map(v => v.taste))
-  const panel = modern && run.stands[0].tasting ? tastePanel(run.config.seed, market, run.stands.length) : []
+  const panel = modern && run.stands[0].tasting ? run.sealed?.panel ?? tastePanel(run.config.seed, market, run.stands.length) : []
   const taste = [panel.length ? 'Morning sample (' + panel.length + ') · ' + average(panel) : '',
     samples.length ? 'Average preference (' + samples.length + ' visits) · ' + average(samples) : ''].filter(Boolean).join('\n')
   const recipes = history.slice().reverse().map(day => {
@@ -77,13 +77,24 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
     ...key === 'tasting' ? equipment.tasting : perkInfo[key],
   }))
   const scout = plan.scout
-  const report = scout ? rivalOrder(run, scout, modern ? 3 : 2).plan : null
+  // A person may not have ordered yet, so a scout can only bring back what
+  // they did yesterday. Computer rivals have already committed to today.
+  const human = run.stands.length > 1 && isPerson(run, 1)
+  const report = !scout ? null : human ? run.history.at(-1)!.results[scout].plan : rivalOrder(run, scout, modern ? 3 : 2).plan
   const split = report?.second
   const menu = report && split ? (report.cups-split.cups) + ' ' + report.flavor + ' + ' + split.cups + ' ' + split.flavor :
     report?.flavor
-  const intel = scout && report ? run.stands[scout].name + (report.cups ? ' will sell ' + menu +
+  const intel = !scout || !report ? '' : human ? 'Yesterday ' + run.stands[scout].name + (report.cups ? ' stocked ' + menu +
+    ' · ' + report.cups + (report.cups === 1 ? ' cup' : ' cups') + ' at $' + report.price.toFixed(2) +
+    '. Mix ' + mix(report) + ' (lemons / sugar / ice).' : ' stayed closed.') : run.stands[scout].name + (report.cups ? ' will sell ' + menu +
     ' · ' + report.cups + (report.cups === 1 ? ' cup' : ' cups') + ' at $' + report.price.toFixed(2) + '.' +
-    (yesterday ? ' Last mix ' + mix(run.history.at(-1)!.results[scout].plan) + ' (lemons / sugar / ice).' : '') : ' will be closed.') : ''
+    (yesterday ? ' Last mix ' + mix(run.history.at(-1)!.results[scout].plan) + ' (lemons / sugar / ice).' : '') : ' will be closed.')
+  const scouting = {
+    open: run.stands.length > 1 && (!human || !!yesterday),
+    hint: human ? (yesterday ? 'See yesterday’s full order, including the mix. One report a day.' : 'Scouting opens on day two, once there is an order to see.') :
+      'See today’s flavor, price and batch' + (yesterday ? ' plus yesterday’s mix' : '') + '.',
+    subject: human ? 'yesterday’s order' : 'today’s order',
+  }
   const combos = plan.edition ? pairs.map(({a,b,condition}) => ({
     a,b, name: perkInfo[a].name + ' + ' + perkInfo[b].name,
     detail: 'Up to 12¢ more from ' + condition + '.',
@@ -101,7 +112,7 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
   const protectedValue = cents(saved.lemons * market.prices.lemons + saved.ice * market.prices.ice)
   const protection = 'Up to ' + storage.lemons + ' lemons and ' + storage.ice + ' ice. If you sell out and the forecast holds, ' +
     'you’ll save $' + protectedValue.toFixed(2) + ' in stock at today’s prices.'
-  return { gear, cost, supplies, coverage, recipes, taste, intel, scoutPrice:scoutFee(plan), combos, breakEven,
+  return { gear, cost, supplies, coverage, recipes, taste, intel, scoutPrice:scoutFee(plan), scouting, combos, breakEven,
     wear, news, risk, spoilage, power:storage.power, protectedValue, protection, reputation:reputationHint(stand.reputation),
     pitcher:!!stand.pitcher, cooler:!!stand.cooler, tasting:!!stand.tasting }
 }
@@ -137,15 +148,16 @@ export function accounts(run: Season, seat = 0) {
   })
 }
 
-export function feedback(run: Season, day: Day) {
-  const me = day.results[0]
+export function feedback(run: Season, day: Day, seat = 0) {
+  if (run.sealed) return run.sealed.notes
+  const me = day.results[seat]
   const notes: string[] = []
   const modern = me.plan.edition === 3
   if (me.plan.cups && day.visits.length) {
     const numbers = !modern || me.stand.tasting ? ' Crowd average ' + average(day.visits.map(v => v.taste)) + '.' : ''
     notes.push('Lemons / sugar / ice · You mixed ' + mix(me.plan) + '.' + numbers)
     if (modern && !me.stand.tasting && me.sold) {
-      const buyers = day.visits.filter(v => v.winner === 0)
+      const buyers = day.visits.filter(v => v.winner === seat)
       const gaps = keys.map(key => ({ key, gap: buyers.reduce((n,v) => n + v.taste[key],0) / buyers.length - me.plan.recipe[key] }))
       const {key,gap} = gaps.sort((a,b) => Math.abs(b.gap) - Math.abs(a.gap))[0]
       notes.push(Math.abs(gap) < 0.3 ? 'Buyers liked the balance.' :
@@ -169,15 +181,16 @@ export function feedback(run: Season, day: Day) {
       const { stand,plan } = day.results[i]
       return { ...before, pitcher:stand.pitcher, perks:stand.perks, cash:cents(before.cash-purchaseCost(plan)) }
     })
-    const baseline = resolveDay(run.config.seed, day.market, stands, day.results.map(r => r.plan), 'withoutPlayerBoosts').results[0]
+    const baseline = resolveDay(run.config.seed, day.market, stands, day.results.map(r => r.plan), 'withoutPlayerBoosts', false, seat).results[seat]
     notes.push('Same crowd without your demand perks · ' + baseline.sold + ' sold vs ' + me.sold + ' with them.')
   }
   for (const {a,b} of pairs) {
     const count = me.combos?.[a + '+' + b] ?? 0
     if (count) notes.push(perkInfo[a].name + ' + ' + perkInfo[b].name + ' raised budgets on ' + count + ' purchases.')
   }
-  day.results.slice(1).forEach((r,i) => {
-    const fans = day.visits.filter(v => v.winner === i+1 && v.preferred === r.plan.flavor).length
+  day.results.forEach((r,i) => {
+    if (i === seat) return
+    const fans = day.visits.filter(v => v.winner === i && v.preferred === r.plan.flavor).length
     if (r.sold) notes.push(r.stand.name + ' · ' + fans + ' of ' + r.sold + ' buyers preferred ' + r.plan.flavor + '.')
   })
   return notes

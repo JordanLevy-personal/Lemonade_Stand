@@ -7,6 +7,8 @@ export type Perk = (typeof perks)[number]
 export type Variant = 'classic' | 'draft' | 'invest'
 export type Strategy = 'bargain' | 'premium' | 'seasonal'
 export type Equipment = 'cooler' | 'pitcher' | 'tasting'
+export const sellers = ['Lou', 'Pip', 'Bea', 'Sol'] as const
+export type Seller = (typeof sellers)[number]
 export interface Forecast {
   likely: Weather
   odds: Record<Weather, number>
@@ -31,6 +33,8 @@ export interface Market {
 }
 export interface Stand {
   name: string
+  // Who stands behind the cart. Solo stands use their name.
+  seller?: Seller
   cash: number
   reputation: number
   inventory: Inventory

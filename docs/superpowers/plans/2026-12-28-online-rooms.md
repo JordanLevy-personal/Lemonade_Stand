@@ -53,7 +53,7 @@
 - `playDay(run, move)` becomes `openDay(run, [move])`.
 - `Season.sealed?: { market: Market; offers: Perk[]; panel: Recipe[]; notes: string[] }`, honored by `today`, `offersFor`, `morning` and `feedback`.
 - `feedback(run, day, seat = 0)`; `resolveDay(..., mode, lastDay, seat = 0)`.
-- `morning()` adds `scouting: { open: boolean; hint: string; confirm: string }`.
+- `morning()` adds `scouting: { open: boolean; hint: string; subject: string }`.
 
 - [ ] Before editing the engine, write `golden.test.ts`: play 6 solo configurations (0 to 3 rivals, all three variants, 7 and 14 days) with picks, gear, split batches and scouting; assert an FNV-1a hash of each final season plus every `morning` and `feedback`. Record hashes from the unmodified engine. Run: PASS.
 - [ ] Write `people.test.ts`:
