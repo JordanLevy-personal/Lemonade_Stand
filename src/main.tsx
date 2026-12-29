@@ -1,10 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.tsx'
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const entry = new URLSearchParams(location.search).get('play') === 'market'
+  ? import('./season/Season')
+  : import('./App')
+
+const root = createRoot(document.getElementById('root')!)
+void entry.then(({ default: Game }) => {
+  root.render(<StrictMode><Game /></StrictMode>)
+})

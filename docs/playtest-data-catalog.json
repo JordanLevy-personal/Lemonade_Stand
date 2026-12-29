@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "updatedAt": "2026-03-21",
+  "version": 3,
+  "updatedAt": "2026-12-26",
   "purpose": "Canonical catalog of raw playtest telemetry logged for solo and multiplayer balancing and post-run analysis.",
   "reviewPolicy": {
     "requiredForFeatureTypes": [
@@ -438,6 +438,161 @@
           "source": "telemetry classification",
           "implemented": true,
           "rationale": "Stores selected, not_selected, price_rejected, or selected_but_sold_out for each selection round."
+        }
+      ]
+    },
+    {
+      "name": "marketWeekRun",
+      "source": "Local Market Week ledger download from src/game/season/book.ts",
+      "rationale": "Compare management strategies, lemonade flavors, upgrades and computer rivals under matching conditions. Player-initiated JSON export only. No room database writes.",
+      "implemented": true,
+      "fields": [
+        {
+          "name": "version",
+          "type": "integer",
+          "source": "Local export schema",
+          "implemented": true,
+          "rationale": "Separates the Market Week rules from later revisions."
+        },
+        {
+          "name": "seed",
+          "type": "integer",
+          "source": "Market number",
+          "implemented": true,
+          "rationale": "Reproduces the daily forecast, visitors and offers."
+        },
+        {
+          "name": "days",
+          "type": "integer",
+          "source": "Run length",
+          "implemented": true,
+          "rationale": "Distinguishes short and long investment horizons."
+        },
+        {
+          "name": "variant",
+          "type": "enum",
+          "source": "Selected upgrade rule",
+          "implemented": true,
+          "rationale": "Identifies no upgrades, free picks or two-dollar picks."
+        },
+        {
+          "name": "rivals",
+          "type": "enum[]",
+          "source": "Selected CPU seats",
+          "implemented": true,
+          "rationale": "Makes head-to-head comparisons reproducible, preserving opponent order."
+        },
+        {
+          "name": "daysPlayed[].market",
+          "type": "object",
+          "source": "Public morning market",
+          "implemented": true,
+          "rationale": "Records day, weather, prices, visitors, headline, favorite and forecast demand by flavor."
+        },
+        {
+          "name": "daysPlayed[].stands[].starting",
+          "type": "object",
+          "source": "Before upgrade selection",
+          "implemented": true,
+          "rationale": "Tracks opening cash, reputation, inventory, previous flavor, owned perks and prior customer purchase counts."
+        },
+        {
+          "name": "daysPlayed[].stands[].offers",
+          "type": "enum[]",
+          "source": "Upgrade draw",
+          "implemented": true,
+          "rationale": "Distinguishes passing on a choice from receiving no offer."
+        },
+        {
+          "name": "daysPlayed[].stands[].pick",
+          "type": "enum or null",
+          "source": "Committed human or CPU choice",
+          "implemented": true,
+          "rationale": "Identifies the purchased or free perk. Null means no selection."
+        },
+        {
+          "name": "daysPlayed[].stands[].plan",
+          "type": "object",
+          "source": "Committed order",
+          "implemented": true,
+          "rationale": "Captures recipe, flavor, price, cups and extra base supplies."
+        },
+        {
+          "name": "daysPlayed[].stands[].quote",
+          "type": "object",
+          "source": "Supply bill after upgrades",
+          "implemented": true,
+          "rationale": "Preserves purchases, spend, available cups, unit cost, flavor cost, affordability and active perks."
+        },
+        {
+          "name": "daysPlayed[].stands[].effects",
+          "type": "map",
+          "source": "Applied upgrades",
+          "implemented": true,
+          "rationale": "Counts eligible purchases or benefiting customers per perk. These counts do not estimate incremental sales."
+        },
+        {
+          "name": "daysPlayed[].stands[].sold",
+          "type": "integer",
+          "source": "Sales resolution",
+          "implemented": true,
+          "rationale": "Counts fulfilled cups."
+        },
+        {
+          "name": "daysPlayed[].stands[].revenue",
+          "type": "number",
+          "source": "Sales resolution",
+          "implemented": true,
+          "rationale": "Keeps gross sales separate from the change in cash."
+        },
+        {
+          "name": "daysPlayed[].stands[].satisfaction",
+          "type": "number",
+          "source": "Customer scoring",
+          "implemented": true,
+          "rationale": "Mean satisfaction among buyers. Zero if no sales."
+        },
+        {
+          "name": "daysPlayed[].stands[].returning",
+          "type": "integer",
+          "source": "Prior stand purchases",
+          "implemented": true,
+          "rationale": "Counts returning buyers who purchased again."
+        },
+        {
+          "name": "daysPlayed[].stands[].soldOut",
+          "type": "integer",
+          "source": "Customer queue",
+          "implemented": true,
+          "rationale": "Counts customers who reached this stand after supply ran out."
+        },
+        {
+          "name": "daysPlayed[].stands[].tooPricey",
+          "type": "integer",
+          "source": "Customer queue",
+          "implemented": true,
+          "rationale": "Counts customers who could not justify this price at this mix."
+        },
+        {
+          "name": "daysPlayed[].stands[].lostToRival",
+          "type": "integer",
+          "source": "Customer queue",
+          "implemented": true,
+          "rationale": "Counts affordable offers passed over for another seller."
+        },
+        {
+          "name": "daysPlayed[].stands[].stand",
+          "type": "object",
+          "source": "End of day",
+          "implemented": true,
+          "rationale": "Retains closing resources, actual reputation, perks and regulars for replay checks."
+        },
+        {
+          "name": "daysPlayed[].visitors",
+          "type": "object[]",
+          "source": "Seeded customer visits in order",
+          "implemented": true,
+          "rationale": "Each visit records the simulated neighbor id, preferred flavor, budget, taste, winner seat or null, satisfaction and outOfStock seats. No real customer or account identifiers."
         }
       ]
     }

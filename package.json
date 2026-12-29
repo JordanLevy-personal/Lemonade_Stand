@@ -13,6 +13,7 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:lan": "concurrently -k \"npm:dev:server\" \"npm:dev:client\"",
     "build": "tsc -b && vite build",
+    "build:season": "node scripts/build-season.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "server:start": "tsx server/index.ts",

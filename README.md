@@ -1,35 +1,38 @@
 # Roguelike Lemonade Stand
 
-A browser-based roguelike business sim where each day is a lemonade-stand management puzzle and each night is a card draft that bends the rules of the run.
+Run a lemonade stand, adjust your recipe for the weather, stock ingredients and set a price before the crowd arrives. Play classic solo, host a multiplayer room or try the local Market Week experiment.
 
-## Tech Stack
+## Run locally
 
-- React 19
-- TypeScript
-- Vite
-- Vitest + React Testing Library
+Use Node 22.12+ and npm 10+. The project pins the Node 22 line in `.nvmrc`.
 
-## Runtime Requirements
+- `npm ci` installs dependencies.
+- `npm run dev:lan` starts the client and the room server. Open the client URL and use the lobby for classic solo or multiplayer.
+- `npm run dev` is sufficient for Market Week. Select **Try Market Week** in the lobby or add `?play=market` to the client URL.
+- `npm run build:season` creates a self-contained `output/market-week.html` that plays offline. Open that file in a browser.
 
-- Node.js 22.12+ recommended
-- npm 10+ recommended
+## Compare the rules
 
-## Scripts
+Try **seven days against Bea on market 2**. The first morning is hot with a berry festival. Consider whether to buy an ice house, play for repeat orders or prepare for more expensive lemons later. Pick one flavor each morning. Specialty flavoring is paid upfront for the whole batch. Unused lemons, sugar and ice carry over. The highest final cash wins, with reputation breaking ties.
 
-- `npm install`
-- `npm run dev`
-- `npm test -- --run`
-- `npm run lint`
-- `npm run build`
+Choose **Compare runs** at the end. Keep the same number, length and rivals to see comparable results. Change only the upgrade rule. Both draft modes offer the same opening choices, available to all stands. Weather, prices and simulated visitors use independent random streams. Competition changes who wins each sale.
 
-## Architecture
+| Rule | Upgrade decision |
+| --- | --- |
+| No upgrades | Price, product, inventory and reputation only |
+| Free picks | Take one of three or pass |
+| Paid picks | Take one of the same three for $2 or pass |
 
-- `src/game/engine.ts` contains the pure simulation loop, turn transitions, and save/load helpers.
-- `src/game/cards.ts` defines the hook-based card catalog.
-- `src/App.tsx` is the UI shell that drives the engine and persists the current run to local storage.
+In seven days the offers appear on days 1 and 4. Fourteen days give four offers, and thirty days give six. Picks expire at the end of the run. Select up to three rivals or turn them all off. Pip competes on price, Bea sells specialty drinks and Sol responds to the local favorite. Their orders depend on public conditions, their own stock and previous receipts.
 
-## Current Scope
+The browser stores one current run and completed scores under `lemonade.market-week.v1`. Closing during service restores the committed receipt. Storage is separate for each browser and origin and can be unavailable in restricted viewers. Use **Daily ledger → Download run data** before replacing a run to keep its complete JSON record. The export is local and does not contact the room server. See [the playtest catalog](docs/playtest-data-catalog.json).
 
-- Instant day resolution with weather, inventory purchasing, recipe tuning, pricing, rent pressure, and bankruptcy game over.
-- Full starter card deck with permanent, temporary, and instant effects.
-- Local save/resume, desktop-first responsive UI, and automated coverage for both engine rules and key screens.
+## Implementation and checks
+
+Classic sessions run through `src/App.tsx`, `src/game/engine.ts` and the WebSocket room service in `server/`. Market Week uses the same balance data, recipe checks, customer counts, reputation helpers and RNG. The local controller, market rules, rivals and save replay are in `src/game/season/`. The client and standalone entry live in `src/season/`.
+
+- `npm run test:run` runs Vitest.
+- `npm run build` type-checks and bundles the client.
+- `npm run lint` runs ESLint.
+- `npm exec -- tsx scripts/compare-seasons.ts` reports seven-day results by style over 100 seeds, with each strategy playing both alternatives.
+- `npm exec -- tsx scripts/compare-picks.ts` compares a single opening perk with passing, holding the same seed and opponent. The test seat passes on day four. Individual perk rows force that one perk even when it was absent from the draw. The policy row uses only choices the rival strategy would make from the actual draw, including passes. These experiments measure outcomes under scripted play.

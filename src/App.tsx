@@ -1,3 +1,4 @@
+import { RangeSliderField } from './RangeSliderField'
 import { startTransition, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, JSX } from 'react'
 import {
@@ -1678,53 +1679,6 @@ function NumberField({
   )
 }
 
-function RangeSliderField({
-  label,
-  value,
-  min,
-  max,
-  step,
-  onChange,
-  displayValue,
-  minLabel,
-  maxLabel,
-}: {
-  label: string
-  value: number
-  min: number
-  max: number
-  step: number
-  onChange: (value: number) => void
-  displayValue?: string
-  minLabel?: string
-  maxLabel?: string
-}): JSX.Element {
-  return (
-    <label className="field range-field">
-      <span className="field-heading">
-        <span className="field-label">{label}</span>
-        <span className="field-value" aria-hidden="true">
-          {displayValue ?? value}
-        </span>
-      </span>
-      <input
-        className="field-range-input"
-        type="range"
-        aria-label={label}
-        value={value}
-        min={min}
-        max={max}
-        step={step}
-        onChange={(event) => onChange(numberValue(event.target.value))}
-      />
-      <span className="range-scale" aria-hidden="true">
-        <span>{minLabel ?? min}</span>
-        <span>{maxLabel ?? max}</span>
-      </span>
-    </label>
-  )
-}
-
 function LobbyScreen({
   form,
   reconnectSession,
@@ -1747,11 +1701,15 @@ function LobbyScreen({
   return (
     <section className="app-stage">
       <div className="panel hero-panel">
-        <p className="eyebrow">Room-Based MVP</p>
+        <p className="eyebrow">The neighborhood market</p>
         <h1>Lemonade Stand</h1>
         <p className="muted">
-          Start a solo run instantly or host a room on this device, share the client URL or room code, and let the market decide who wins the rush.
+          Play solo or host a room and share the code with friends.
         </p>
+        <a className="week-link" href="?play=market">
+          <img src={StandSprite} alt="" />
+          <span><strong>Try Market Week →</strong>Solo playtest · Three flavors, upgrades and computer rivals</span>
+        </a>
       </div>
 
       <div className="panel-grid">
