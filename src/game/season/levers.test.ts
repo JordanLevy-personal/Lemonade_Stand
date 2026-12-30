@@ -178,6 +178,14 @@ describe('flyers', () => {
     expect(short.results[0].stand.reputation).toBeLessThan(plain.results[0].stand.reputation)
   })
 
+  it('say how many found you sold out, be it one or several', () => {
+    const run = playDay(playDay(createSeason(config), { plan:{ ...base, cups:4, flyer:'classic' }, pick:null }), { plan:{ ...base, cups:1 }, pick:null })
+    const [, day] = run.history
+    const told = (letDown: number) => aftermath(run, { ...day, results:[{ ...day.results[0], letDown }, ...day.results.slice(1)] }).flyers
+    expect(told(1)).toContain(' 1 found you sold out and left an unhappy rating.')
+    expect(told(2)).toContain(' 2 found you sold out, and each left an unhappy rating.')
+  })
+
   it('go elsewhere if you stay closed', () => {
     const { visits, results } = resolveDay(9, crowd(40),
       [stand({ invited:{ flavor:'mint', low:6, high:6 } }), stand({ name:'Pip', cash:200 })], [{ ...base, cups:0 }, { ...base, cups:40, price:0.5 }])

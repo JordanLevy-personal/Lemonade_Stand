@@ -164,6 +164,7 @@ struct Balance: Decodable {
 }
 // What anybody could count from the boardwalk at noon.
 func people(_ n: Int) -> String { n == 1 ? "1 person" : "\(n) people" }
+func counted(_ n: Int, _ one: String) -> String { "\(n) \(one)" + (n == 1 ? "" : "s") }
 
 struct NoonView: Decodable {
     struct Drink: Decodable { let flavor: String; let sold, left: Int }

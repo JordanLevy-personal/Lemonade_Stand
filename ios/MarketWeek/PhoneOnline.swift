@@ -303,7 +303,7 @@ struct PhoneLocked: View {
                 Spacer()
                 Text("Day \(g.market.day) of \(g.config.days)")
             }
-            Text(g.plan.cups > 0 ? "\(g.plan.cups) cups at " + dollars(g.plan.price) : "Closed today").font(face(25,.heavy))
+            Text(g.plan.cups > 0 ? counted(g.plan.cups,"cup") + " at " + dollars(g.plan.price) : "Closed today").font(face(25,.heavy))
             if g.plan.cups > 0 { Text(g.plan.drinkNames + " · " + dollars(g.bill.spend) + " in supplies") }
             Seats(people:room.people) { !$0.here ? "Away" : $0.locked ? "Locked in" : "Planning" }
             if !store.waiting.isEmpty { Text(store.waiting).fixedSize(horizontal:false,vertical:true) }

@@ -5,7 +5,7 @@ import { recordRun } from '../game/season/book'
 import { review } from '../game/season/review'
 import type { Books } from '../game/season/review'
 import { perkInfo } from '../game/season/market'
-import { accounts, equipment } from '../game/season/insights'
+import { accounts, counted, equipment } from '../game/season/insights'
 import type { Season } from '../game/season/season'
 import { flavors } from '../game/season/types'
 import type { DayResult } from '../game/season/types'
@@ -228,7 +228,7 @@ export function RunReport({ run }: { run:Season }) {
         <div className="line">Found you too pricey <b>{total(r => r.tooPricey)}</b></div>
         {!!report.picks.length && <h3>Upgrades in action</h3>}
         {report.picks.map(p => <div className="line" key={p}>{perkInfo[p].name}
-          <b>{total(r => r.effects[p] ?? 0)} {['press','freezer','value','tour'].includes(p) ? 'discounted cups' : 'qualifying sales'}</b></div>)}
+          <b>{counted(total(r => r.effects[p] ?? 0), ['press','freezer','value','tour'].includes(p) ? 'discounted cup' : 'qualifying sale')}</b></div>)}
       </div>
     </div>
   </section>

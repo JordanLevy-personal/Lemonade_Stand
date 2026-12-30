@@ -106,14 +106,14 @@ struct RunReport: Decodable {
         if let rival = bestRival, let other = finish.stands.first(where: { $0.stand.name == rival.name }) {
             let gap = finish.me.starting.cash - other.starting.cash
             if gap < 0 && won {
-                return "You started the last day \(dollars(-gap)) behind \(rival.name) and sold \(finish.me.sold) cups to take the lead."
+                return "You started the last day \(dollars(-gap)) behind \(rival.name) and sold \(counted(finish.me.sold,"cup")) to take the lead."
             }
             if gap > 0 && !won && rival.cash > me.cash {
                 return "\(rival.name) overtook you on day \(days) with \(delta(other.cashChange)) in net cash."
             }
         }
         if sold == 0 { return "No cups sold. Check your stock and price against the daily demand." }
-        return "Best day for cash was day \(best.market.day). You sold \(best.me.sold) cups from your \(best.me.plan.drinkNames) menu for \(delta(best.me.cashChange)) net."
+        return "Best day for cash was day \(best.market.day). You sold \(counted(best.me.sold,"cup")) from your \(best.me.plan.drinkNames) menu for \(delta(best.me.cashChange)) net."
     }
 
     static func read(_ data: Data) throws -> RunReport {

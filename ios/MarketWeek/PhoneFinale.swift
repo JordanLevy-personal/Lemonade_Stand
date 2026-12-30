@@ -228,7 +228,7 @@ struct ReportPage<Actions: View, Extras: View>: View {
                     let uses = days.reduce(0) { $0 + ($1.me.effects[pick] ?? 0) }
                     let supply = ["freezer", "press", "value", "tour"].contains(pick)
                     row("Day \(d.market.day) · \(catalog.perks[pick]?.name ?? pick)",
-                        supply ? "\(uses) cups discounted" : "\(uses) qualifying sales")
+                        supply ? counted(uses,"cup") + " discounted" : counted(uses,"qualifying sale"))
                 }
             }
         }

@@ -13,6 +13,7 @@ const keys = ['lemons', 'sugar', 'ice'] as const
 export const cents = (n: number) => Math.round(n * 100) / 100
 export const dollars = (n: number) => '$' + n.toFixed(2)
 export const people = (n: number) => n === 1 ? '1 person' : n + ' people'
+export const counted = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's')
 const mix = (plan: Plan) => keys.map(k => plan.recipe[k]).join(' / ')
 const average = (samples: Recipe[]) => keys.map(k =>
   (samples.reduce((n,taste) => n + taste[k],0) / samples.length).toFixed(1)).join(' / ')
@@ -353,7 +354,7 @@ export function aftermath(run: Season, day: Day, seat = 0) {
   const { letDown = 0 } = me
   const flyers = !guests.length ? '' : 'Your flyers brought ' + people(guests.length) + '. ' +
     (!me.plan.cups ? 'You were closed.' : 'You served ' + (served === guests.length ? 'all of them.' : (served || 'none') + '.') +
-    (letDown ? ' ' + letDown + ' found you sold out, and each left an unhappy rating.' : ''))
+    (letDown ? ' ' + letDown + ' found you sold out' + (letDown === 1 ? ' and' : ', and each') + ' left an unhappy rating.' : ''))
   const lost = me.overnight?.lost.sugar ?? 0
   return { ...verdicts(run, day, seat), mix: mixNote(run, day, seat), profit: profitNote(run, day, seat), flyers,
     ants: lost ? 'Ants took ' + lost + ' sugar.' : '' }
@@ -405,7 +406,7 @@ export function feedback(run: Season, day: Day, seat = 0) {
   }
   for (const {a,b} of pairs) {
     const count = me.combos?.[a + '+' + b] ?? 0
-    if (count) notes.push(perkInfo[a].name + ' + ' + perkInfo[b].name + ' raised budgets on ' + count + ' purchases.')
+    if (count) notes.push(perkInfo[a].name + ' + ' + perkInfo[b].name + ' raised budgets on ' + counted(count, 'purchase') + '.')
   }
   day.results.forEach((r,i) => {
     if (i === seat) return

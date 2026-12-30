@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { accounts, aftermath, equipment, feedback } from '../game/season/insights'
+import { accounts, aftermath, counted, equipment, feedback } from '../game/season/insights'
 import { exportSheet } from '../game/season/book'
 import type { RecordSheet, Session } from '../game/season/book'
 import { perkInfo, supplySavings } from '../game/season/market'
@@ -135,7 +135,7 @@ export function Receipt({ session, records, advance, action }: {
       {saved > 0 && <p><b>Upgrades saved {money(saved)}</b> on today’s supplies.</p>}
       {!!me.stand.perks.length && <div className="tools">{me.stand.perks.map(perk =>
         <details key={perk} className={me.effects[perk] ? 'active' : ''}>
-          <summary>{icons[perk]} {perkInfo[perk].name} · {me.effects[perk] ?? 0} cups</summary>
+          <summary>{icons[perk]} {perkInfo[perk].name} · {counted(me.effects[perk] ?? 0, 'cup')}</summary>
           <p>{perkInfo[perk].description} Counts cups that got the benefit, including ones you might have sold anyway.</p>
         </details>)}</div>}
       {run.stands.length > 1 && <table><thead><tr>
