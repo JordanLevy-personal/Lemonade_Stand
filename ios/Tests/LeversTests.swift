@@ -93,7 +93,7 @@ final class LeversTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(store.game?.open?.clock),twelve + 15,accuracy:0.001)
         let g = try XCTUnwrap(store.game)
         let day = try XCTUnwrap(g.closed), me = day.results[0]
-        XCTAssertEqual(me.posted,"$2.60 → $2.00 · 3 changes")
+        XCTAssertEqual(me.posted,"$2.00 to $2.60")
         XCTAssertEqual(me.quote.available,8)
         XCTAssertEqual(me.sale.cups,8)
         // The till counts what each buyer paid, and the cart starts from the noon cash.
@@ -116,7 +116,7 @@ final class LeversTests: XCTestCase {
         XCTAssertNil(store.game?.open)
         XCTAssertFalse(store.playing)
         let after = try XCTUnwrap(store.game?.closed?.after)
-        XCTAssertEqual(after.prices?.title,"You changed the price 3 times")
+        XCTAssertEqual(after.prices?.title,"You changed the price")
         XCTAssertEqual(after.noon?.title.hasPrefix("You made 2 more"),true)
         XCTAssertEqual(after.mix?.crowd,day.visits.count)
         XCTAssertTrue(after.profit.contains("Each cup cost"))
@@ -357,7 +357,7 @@ final class LeversTests: XCTestCase {
         XCTAssertEqual(try posted(#","noon":{"price":2.2}"#).posted,"$2.50 → $2.20")
         XCTAssertEqual(try posted(#","noon":{"price":2.5}"#).posted,"$2.50")
         XCTAssertEqual(try posted(#","noon":{"price":2.2},"prices":[{"price":2.4},{"price":2.2}]"#).posted,"$2.50 → $2.40 → $2.20")
-        XCTAssertEqual(try posted(#","prices":[{"price":2.4},{"price":2.2},{"price":2.3}]"#).posted,"$2.50 → $2.30 · 3 changes")
+        XCTAssertEqual(try posted(#","prices":[{"price":2.4},{"price":2.2},{"price":2.3}]"#).posted,"$2.20 to $2.50")
         XCTAssertEqual(stepped(1.83,1,ceiling:1.85),1.85)
         XCTAssertEqual(stepped(0.05,-2,ceiling:nil),0)
     }

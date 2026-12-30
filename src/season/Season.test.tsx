@@ -284,7 +284,7 @@ it('changes the price while open and at noon, prints flyers and explains it all 
   click(/See receipt/)
   expect(saved().run.history[0].results[0].prices).toHaveLength(4)
   expect(onSale(saved().run.history[0].results[0]).price).toBe(2.8)
-  expect(screen.getByText('You changed the price 4 times')).toBeTruthy()
+  expect(screen.getByText('You changed the price')).toBeTruthy()
   expect(screen.getByText(/all day you’d have sold/)).toBeTruthy()
   expect(screen.getByText(/Flyers for tomorrow/)).toBeTruthy()
   expect(screen.getByText('Your recipe')).toBeTruthy()

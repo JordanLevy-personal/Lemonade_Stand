@@ -326,7 +326,7 @@ export function verdicts(run: Season, day: Day, seat = 0) {
     const { result } = again(run, day, seat, 'whatIf', { prices: undefined })
     const carried = stock(result)
     prices = {
-      title: me.prices.length > 1 ? 'You changed the price ' + me.prices.length + ' times' : step(me.plan.price, me.prices[0].price),
+      title: me.prices.length > 1 ? 'You changed the price' : step(me.plan.price, me.prices[0].price),
       detail: 'You sold ' + me.sold + ' for ' + dollars(me.revenue) + '. At ' + dollars(me.plan.price) + ' all day you’d have sold ' +
         result.sold + ' for ' + dollars(result.revenue) + '.' + (Math.abs(carried) < 0.01 ? '' : ' You ' +
         (carried > 0 ? 'kept ' : 'used ') + dollars(Math.abs(carried)) + ' more in ingredients.'),

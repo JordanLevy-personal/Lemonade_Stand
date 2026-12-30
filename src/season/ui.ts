@@ -13,10 +13,10 @@ export const tip: Record<Weather, string> = {
 }
 export const fruit: Record<Flavor, string> = { classic: 'Classic', mint: 'Mint', strawberry: 'Strawberry' }
 export const drinks = (plan: Plan) => !plan.cups ? 'Closed' : fruit[plan.flavor] + (plan.second ? ' + ' + fruit[plan.second.flavor] : '')
-// Every price of the day, or the first and last when there were many.
+// Every price of the day, or the range when there were many.
 export function postedPrice(result: DayResult) {
   const all = postings(result).map(p => p.price).filter((price, i, list) => price !== list[i - 1])
-  return (all.length > 3 ? [all[0], all.at(-1)!] : all).map(money).join(' → ') + (all.length > 3 ? ' · ' + (all.length - 1) + ' changes' : '')
+  return all.length > 3 ? money(Math.min(...all)) + ' to ' + money(Math.max(...all)) : all.map(money).join(' → ')
 }
 export const icons: Record<Perk, string> = {
   press: '🍋', freezer: '🧊', local: '🏡', special: '⭐', tour: '🚲', value: '🏷️', reserve: '🏆', loyalty: '💌',

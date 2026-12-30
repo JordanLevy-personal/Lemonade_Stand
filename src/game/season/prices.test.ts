@@ -139,6 +139,12 @@ describe('a price that changes while you are open', () => {
     expect(postedPrice(played(closeDay(book)).results[0])).toBe('$2.00 → $2.50 → $2.20')
   })
 
+  it('reads as a range on a day with many prices', () => {
+    let book = commitMorning(start({ price:2 }))
+    for (const [clock, price] of [[6, 2.5], [10, 1.9], [14, 2.2]]) book = reprice(book, price, clock)
+    expect(postedPrice(opened(book).results[0])).toBe('$1.90 to $2.50')
+  })
+
   it('keeps prices saved before people paid at the counter', () => {
     // Build 13 charged from the first person who hadn’t come into view.
     const at = 12, old: PriceChange = { at, price:1.6, time:16 }
@@ -235,7 +241,7 @@ describe('what the player is told', () => {
     const after = playDay(run, { plan:{ ...base, prices }, pick:null })
     const kept = playDay(run, { plan:base, pick:null })
     const verdict = aftermath(after, played({ records:[], session:{ ...planMorning(run), run:after } }))
-    expect(verdict.prices!.title).toBe('You changed the price 2 times')
+    expect(verdict.prices!.title).toBe('You changed the price')
     const value = (r: Season) => dayValue(r, r.history[0], r.history[0].results[0])
     expect(verdict.prices!.gain).toBeCloseTo(value(after) - value(kept), 1)
     expect(verdict.noon).toBeNull()

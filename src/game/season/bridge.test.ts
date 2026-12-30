@@ -129,7 +129,7 @@ it('takes new prices all day and closes on the ledger the web plays', () => {
   expect(closed.receipt).toBe(true)
   expect(closed.open).toBeUndefined()
   expect(closed.closed.results).toEqual(afternoon.closed.results)
-  expect(closed.closed.after.prices.title).toBe('You changed the price 2 times')
+  expect(closed.closed.after.prices.title).toBe('You changed the price')
   expect(closed.closed.after.noon.title).toMatch(/You made 2 more/)
   expect(closed.closed.after.mix.crowd).toBe(visits.length)
   const start = planMorning(createSeason(config))
