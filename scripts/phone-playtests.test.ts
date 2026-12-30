@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { callNoon, commitMorning, exportSheet, pack, planMorning } from '../src/game/season/book'
+import { answerNoon, callNoon, closeDay, commitMorning, exportSheet, pack, planMorning, reprice } from '../src/game/season/book'
 import type { Book } from '../src/game/season/book'
 import { createSeason } from '../src/game/season/season'
 import { phoneReport } from './phone-playtests'
@@ -56,6 +56,31 @@ it('reports each noon call and what the flyers brought', () => {
   expect(second.plan.noon).toEqual({ kind: 'hold' })
   expect(second.guests).toBeGreaterThan(0)
   expect(second.guestsServed).toBeLessThanOrEqual(second.guests)
+})
+
+it('reports every price and both cold units once the stand closes', () => {
+  const morning = (book: Book, equipment: 'fridge' | 'chest', cold: 'fridge' | 'both') => {
+    const session = planMorning(book.session!.run)
+    session.draft = { pick: null, plan: { ...session.draft.plan, cups: 3, price: 2, equipment, cold } }
+    return commitMorning({ ...book, session })
+  }
+  const run0 = createSeason({ variant: 'invest', seed: 2, days: 7, rivals: ['premium'], rules: 5 })
+  let book = morning({ records: [], session: planMorning(run0) }, 'fridge', 'fridge')
+  book = reprice(morning(closeDay(answerNoon(book, { price: 2 })), 'chest', 'both'), 1.8, 10)
+  book = reprice(answerNoon(book, { price: 1.8 }), 1.6, 30)
+  // Day two is still open, so only the first has a result.
+  writeFileSync(join(folder, 'MarketWeek-v1.json'), pack(book))
+  expect(phoneReport(folder).runs[0].days).toHaveLength(1)
+  writeFileSync(join(folder, 'MarketWeek-v1.json'), pack(closeDay(book)))
+  const [run] = phoneReport(folder).runs
+  expect(run.rules).toBe(5)
+  expect(run.days[0].stands[0].prices).toEqual([])
+  const me = run.days[1].stands[0]
+  expect(me.plan).toMatchObject({ price: 2, cold: 'both', noon: { kind: 'hold' }, prices: [{ price: 1.8 }, { price: 1.6 }] })
+  expect(me.prices!.map(p => p.price)).toEqual([1.8, 1.6])
+  expect(me.prices![0].sold).toBeLessThanOrEqual(me.prices![1].sold)
+  expect(me.prices![1].sold).toBeLessThanOrEqual(me.sold)
+  expect(me.overnight!.power).toBe(1)
 })
 
 it('counts identical markets independently and keeps partial runs distinct', () => {

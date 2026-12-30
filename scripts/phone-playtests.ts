@@ -46,8 +46,9 @@ function summarize(source: string, ledger: Ledger) {
         batches: s.quote.batches, sales: s.sales, overnight: s.overnight, inventory: s.stand.inventory,
         equipment: { cooler: !!s.stand.cooler, pitcher: !!s.stand.pitcher, tasting: !!s.stand.tasting,
           fridge: !!s.stand.fridge, chest: !!s.stand.chest, jars: !!s.stand.jars },
-        // The call is in plan.noon. This is what the street looked like then.
-        noon: s.noon, letDown: s.letDown,
+        // The choices are in plan.noon and plan.prices. These say how many cups
+        // had sold when each was made.
+        noon: s.noon, prices: s.prices, letDown: s.letDown,
         guests: visitors.filter(v => v.flyer === seat).length,
         guestsServed: visitors.filter(v => v.flyer === seat && v.winner === seat).length,
         spend: s.quote.spend, sold: s.sold, revenue: s.revenue,

@@ -131,7 +131,7 @@ On build 7, choosing for the day beat the first offer in 30 markets, lost in nin
 
 ## Edition 4: noon, flyers, ants and cold storage
 
-Web and iPhone solo games started from this version use edition 4. Its rules are in `docs/superpowers/specs/2026-12-29-market-levers-design.md`. Games saved earlier, rooms, Android and Mac stay on edition 3, which the rest of this document describes. Flyers cost **$3**, down from $4 in the design. The trial behind $4 had advertised tomorrow's favorite drink, which a player cannot know.
+Web and iPhone solo games started on builds 10 and 11 use edition 4. Its rules are in `docs/superpowers/specs/2026-12-29-market-levers-design.md`. Games saved earlier, rooms, Android and Mac stay on edition 3, which the rest of this document describes. Edition 5 below replaced the noon price and the storage choice. Flyers cost **$3**, down from $4 in the design. The trial behind $4 had advertised tomorrow's favorite drink, which a player cannot know.
 
 ### Is there a right answer at noon?
 
@@ -166,6 +166,64 @@ Scripts play the same fresh markets, starting at 30001. They see only what the c
 
 These scripts compare rules. They cannot say whether a decision was enjoyable.
 
+## Edition 5: price any time, two kinds of cold storage
+
+Web and iPhone solo games started from build 12 use edition 5. Markets begun under edition 4 finish under its rules.
+
+- **The price can change whenever the stand is open.** The street waits while you choose. The new price reaches everybody who has not come into view yet, so the same people walk by whatever you do. Each one judges the price that was showing when they arrived.
+- **Noon is only for making more cups.** You can set a new price in the same step.
+- **The fridge keeps 40 lemons and the freezer keeps 60 ice.** Each costs $7 and 50¢ a night. You can own both and run either or both. Lemons no longer go in the freezer.
+
+### Does the price need a waiting time?
+
+No. These are 200 matched 14-day markets, starting at 5001, against all three rivals. Each script reads the street a set number of times a day and moves the price toward what sales so far suggest. The control answers noon with extra cups and never touches its price. It ended with $171.07 on average and won 33%.
+
+| Price checks a day | Changes made | Cash against the control | Wins |
+| --- | ---: | ---: | ---: |
+| 1 | 0.9 | +$4.76 ± 1.46 | 42.5% |
+| 2 | 1.7 | +$6.29 ± 1.71 | 49.5% |
+| 3 | 2.4 | +$6.75 ± 1.93 | 50% |
+| 5 | 3.9 | +$4.25 ± 1.99 | 52% |
+| 10 | 7.0 | −$4.98 ± 2.53 | 45.5% |
+| 20 | 12.3 | −$25.59 ± 2.90 | 21.5% |
+
+Two or three changes help. Constant fiddling chases noise and loses money, so a cooldown would only punish the players who don't need one. No blind habit is worth much either:
+
+| Habit, every day | Cash against the control | Wins |
+| --- | ---: | ---: |
+| Cut 30¢ late in the day | +$1.58 ± 1.86 | 39.5% |
+| Cut, raise and cut again by 20¢ | +$1.17 ± 1.86 | 41.5% |
+| Open 20¢ low, finish 10¢ high | −$2.89 ± 1.81 | 35% |
+| Open 20¢ high, then back to normal | −$7.46 ± 1.73 | 17% |
+| Raise 20¢ late in the day | −$12.03 ± 1.79 | 19% |
+
+Three checks a day were worth $4.03 ± 1.20 over 7 days and $11.22 ± 3.26 over 30. Against a single rival they made no clear difference to cash (−$1.67 ± 1.75), but the lead over that rival grew by $6.54 and wins rose from 66.5% to 71.5%.
+
+Changing the price mostly corrects a poor opening price. In a separate one-day test over 50 markets, a player who had already found the best opening price gained nothing from the best change after noon (−$0.01 ± 0.05).
+
+### Is either appliance automatic?
+
+Cash against the same player without it. The careful player orders to the forecast. The heavy player makes 60% more cups than their share.
+
+| Player | Fridge | Freezer | Both |
+| --- | ---: | ---: | ---: |
+| Careful, 7 days | −$4.78 ± 0.55 | −$5.54 ± 0.58 | |
+| Careful, 14 days | −$0.53 ± 0.74 | −$2.64 ± 0.81 | −$3.67 ± 1.11 |
+| Careful, 30 days | +$10.41 ± 1.11 | +$3.49 ± 1.20 | |
+| Heavy, 7 days | −$2.75 ± 0.51 | −$3.71 ± 0.65 | |
+| Heavy, 14 days | +$4.03 ± 0.76 | +$1.45 ± 0.98 | +$5.22 ± 1.40 |
+| Heavy, 30 days | +$21.77 ± 1.62 | +$12.29 ± 1.59 | +$38.35 ± 1.96 |
+
+In edition 4 the freezer paid for everybody at 14 days because it also held 100 lemons. Now each unit pays only if you leave that ingredient behind, and only with enough mornings left. A script that plays every lever by forecast won 75.5% of 14-day markets with neither, 66% with a fridge, 63% with a freezer and 60% with both.
+
+### Where a day's profit comes from
+
+The receipt runs from sales to cash to profit. Stock from earlier days that was used up today is a cost on its own line, valued at the price paid for it. In market 378766, day 14 took $36.10 and spent $14.75, so cash rose $21.35. It also used up $25.89 of older stock, which makes the day a $4.54 loss. The 25 cups cost $1.54 each at the prices paid and sold for $1.44 on average.
+
+### What the recipe is worth
+
+Each receipt replays the day with a plain 2/2/2 and with the mix closest to the crowd's average taste, at the same prices, and counts who would have paid. Over 66 days of real play the player's mixes sold 1,203 cups. The closest mix would have sold about 1,217 and 2/2/2 about 840. The recipe matters a great deal and is solved almost at once. `ideas/market-week-events.md` in the workspace proposes how to make it a daily choice again.
+
 ## Reproduce the main comparisons
 
 Run these from the game directory with the pinned Node version and installed dependencies. Each line of output has the policy, length, seed range and a row per completed market in seed order. Compare the same row indexes between strategies. Use the included edition 2 controls to reproduce the earlier game without changing checkouts.
@@ -177,6 +235,9 @@ npm run --silent compare:decisions -- 31001 200 > output/decisions-fresh.ndjson
 npm run --silent compare:decisions -- 21001 2400 14 duel,duelFinal,duelBusy > output/decisions-scout.ndjson
 # Edition 4. `read4` answers the noon panel and is the row the others are compared with.
 npm run --silent compare:decisions -- 30001 300 14 read4,hold4,price4,more4,flyer4,busy4,quiet4 > output/decisions-levers.ndjson
+# Edition 5. `more5` keeps its opening price and `stock5` owns no appliance.
+npm run --silent compare:decisions -- 5001 200 14 more5,looks1,looks2,looks3,looks5,looks10,looks20 > output/decisions-prices.ndjson
+npm run --silent compare:decisions -- 5001 200 14 stock5,fridge5,freezer5,both5,heavy5,heavyFridge5,heavyFreezer5,heavyBoth5 > output/decisions-cold.ndjson
 ```
 
 For a quick check use `npm run compare:decisions -- 31001 10 14 oldClassic,newClassic,fridge,forecast`. The `rep` field is measured on day ten, or on day seven for the shorter run. The `finalRep` field is the closing score. The `wins` summary is a count. Other numeric summaries are means.
@@ -198,4 +259,4 @@ Rooms use the edition 3 rules above with a person at every stand. These choices 
 - The production site route and standalone browser file were exercised in Chromium and WebKit. The 14-day and 30-day UI runs finished with $109.27 and $269.81 respectively. Both runs use the same strategy with different calendars for draft offers.
 - Replaying those browser orders through iOS produced equal exported ledgers across all 44 days and 2,826 visitors. Each walking buyer's drink matched the sale. Reopening during service restores the committed receipt. Pausing and rotating in either direction preserve the live position.
 - The simulator checks cover solo and four-stand play, all three lengths, purchasing, storage, receipt recovery, audio selection and history. The shared Mac verification also exercises sound, interruptions and the crowd paths.
-- Web and iPhone solo markets use edition 4. Rooms, Mac and Android use edition 3. Earlier saved orders retain their original prices, shop, demand and storage rules. The local ledger records the forecast, rival announcement, plan, per-flavor orders and sales, overnight stock and actual choices. Raw exports intentionally retain individual tastes for analysis. The normal game only displays exact readings from measured days. Existing saves remain local. Solo play uploads nothing. Rooms are stored on the room server until they expire.
+- Web and iPhone solo markets use edition 5. Rooms, Mac and Android use edition 3. Earlier saved orders retain their original prices, shop, demand and storage rules. The local ledger records the forecast, rival announcement, plan, per-flavor orders and sales, overnight stock and actual choices. Raw exports intentionally retain individual tastes for analysis. The normal game only displays exact readings from measured days. Existing saves remain local. Solo play uploads nothing. Rooms are stored on the room server until they expire.

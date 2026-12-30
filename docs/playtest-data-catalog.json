@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "updatedAt": "2026-12-29",
   "purpose": "Canonical catalog of raw playtest telemetry logged for solo and multiplayer balancing and post-run analysis.",
   "reviewPolicy": {
@@ -487,7 +487,7 @@
           "type": "integer (optional)",
           "source": "Build that started the market",
           "implemented": true,
-          "rationale": "4 marks markets with noon calls, flyers, ants, fridge, freezer and jars. Absent in earlier markets, rooms, and the Mac and Android apps, which play edition 3. Never pool the two when judging prices or habits."
+          "rationale": "4 marks markets with noon calls, flyers, ants, fridge, freezer and jars. 5 marks markets where prices can change all day and the fridge and freezer can run together. Absent in earlier markets, rooms, and the Mac and Android apps, which play edition 3. Never pool them when judging prices or habits."
         },
         {
           "name": "daysPlayed[].market",
@@ -543,14 +543,21 @@
           "type": "object (optional)",
           "source": "Player at noon",
           "implemented": true,
-          "rationale": "Records the one call a day: hold, a new price, or a number of extra cups of one flavor. Present on every open edition 4 day, so holding is a recorded choice. Shows whether each call gets used and when. Rivals always hold."
+          "rationale": "Records the one call a day: hold, a new price, or a number of extra cups of one flavor. Present on every open day since edition 4, so holding is a recorded choice. Shows whether each call gets used and when. In edition 5 it only covers extra cups, and prices are in plan.prices. Rivals always hold."
+        },
+        {
+          "name": "daysPlayed[].stands[].plan.prices",
+          "type": "object[] (optional)",
+          "source": "Player while the stand is open",
+          "implemented": true,
+          "rationale": "Every price posted after opening: the price, the first place in line it reaches and the time on the street. Absent when the opening price stayed up all day. Shows how often players change it, how soon and in which direction. Solo rivals keep one price a day."
         },
         {
           "name": "daysPlayed[].stands[].plan.flyer, plan.cold",
           "type": "enum (optional)",
           "source": "Committed order",
           "implemented": true,
-          "rationale": "The drink printed on tomorrow’s flyers and the appliance run tonight. Compare with market.tomorrow to see whether spending follows the forecast."
+          "rationale": "The drink printed on tomorrow’s flyers and the appliance run tonight: fridge, chest (the freezer) or, since edition 5, both. Compare with market.tomorrow to see whether spending follows the forecast."
         },
         {
           "name": "daysPlayed[].stands[].quote",
@@ -578,7 +585,7 @@
           "type": "object (optional)",
           "source": "Resolved orders and weighted ingredient costs",
           "implemented": true,
-          "rationale": "Reconcile daily profit, cash change, equipment and scouting purchases, unused flavor cost, pantry basis and final write-off. Edition 3 separates spoiled pantry cost and power included in purchases."
+          "rationale": "Reconcile daily profit, cash change, equipment and scouting purchases, unused flavor cost, pantry basis and final write-off. `brought` is what the day’s opening stock had cost and `cup` is the cost of one cup at the prices paid. Edition 3 separates spoiled pantry cost and power included in purchases."
         },
         {
           "name": "daysPlayed[].stands[].effects",
@@ -607,6 +614,13 @@
           "source": "Street at noon",
           "implemented": true,
           "rationale": "Cups sold and left when the call was made, the afternoon price, and what a restock bought and cost. Replaying the day with a hold gives the value of the call."
+        },
+        {
+          "name": "daysPlayed[].stands[].prices",
+          "type": "object[] (optional)",
+          "source": "Street as each price went up",
+          "implemented": true,
+          "rationale": "Cups sold before each new price, so sales can be split by price. Empty when the opening price stayed up, absent before edition 5. Replaying the day at its opening price gives the value of changing it."
         },
         {
           "name": "daysPlayed[].stands[].letDown",
