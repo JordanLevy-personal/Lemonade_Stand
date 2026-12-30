@@ -218,7 +218,7 @@ export function noonView(half: Day) {
     return costs
   }
   const passed = [
-    me.tooPricey ? people(me.tooPricey) + ' found your price too high' : '',
+    me.tooPricey ? people(me.tooPricey) + ' found it too pricey' : '',
     me.soldOut ? people(me.soldOut) + ' found you sold out' : '',
     me.lostToRival ? people(me.lostToRival) + ' liked your offer but chose another stand' : '',
   ].filter(Boolean)

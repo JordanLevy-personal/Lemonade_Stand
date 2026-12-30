@@ -23,6 +23,16 @@ function remembered(): Panel[] {
   return [...panels]
 }
 
+// Round steps that cover the numbers, so every gridline has a plain label.
+function scale(values:number[]) {
+  const low = Math.min(...values), high = Math.max(...values)
+  const rough = Math.max(high-low,0.1)/3
+  const size = 10**Math.floor(Math.log10(rough))
+  const step = size * [1,2,5,10].find(n => n*size >= rough)!
+  const first = Math.floor(low/step + 1e-9), last = Math.max(first+1,Math.ceil(high/step - 1e-9))
+  return Array.from({ length:last-first+1 },(_,i) => Math.round((first+i)*step*100)/100)
+}
+
 // activeLabel can reflect the previous hover, and WebKit snaps click to
 // nearby paths. Use the pointer's own position and the actual plot bounds.
 function PlotBounds({ marker }: { marker?:Ref<SVGRectElement> }) {
@@ -32,9 +42,9 @@ function PlotBounds({ marker }: { marker?:Ref<SVGRectElement> }) {
 
 // One panel of the stack. Every panel has the same days in the same places
 // and its own single scale, so one line reads them all.
-function Chart({ title, note, data, height, day, last, domain, ticks, tick, marker, children }: {
+function Chart({ title, note, data, height, day, last, ticks, tick, marker, children }: {
   title:string; note:string; data:object[]; height:number; day:number; last:boolean
-  domain?:[number|'auto',number|'auto']; ticks?:number[]; tick:(n:number)=>string; marker?:Ref<SVGRectElement>; children:ReactNode
+  ticks:number[]; tick:(n:number)=>string; marker?:Ref<SVGRectElement>; children:ReactNode
 }) {
   return <figure aria-label={title}>
     <figcaption><b>{title}</b> {note}</figcaption>
@@ -42,8 +52,8 @@ function Chart({ title, note, data, height, day, last, domain, ticks, tick, mark
       <ComposedChart data={data} margin={{ top:6,right:8,left:0,bottom:2 }} accessibilityLayer={false}>
         <CartesianGrid vertical={false} stroke="#dcd8bc"/>
         <XAxis dataKey="day" scale="band" hide={!last} height={20} tickLine={false} tick={{fontSize:11}} minTickGap={10}/>
-        <YAxis width={44} tickLine={false} axisLine={false} tick={{fontSize:11}} tickCount={4} ticks={ticks}
-          domain={domain ?? ['auto','auto']} tickFormatter={tick}/>
+        <YAxis width={44} tickLine={false} axisLine={false} tick={{fontSize:11}} ticks={ticks}
+          domain={[ticks[0],ticks.at(-1)!]} tickFormatter={tick}/>
         <ReferenceLine x={day} stroke="#826344" strokeDasharray="3 2"/>
         {children}
         <PlotBounds marker={marker}/>
@@ -100,22 +110,25 @@ export function RunReport({ run }: { run:Season }) {
   const everyone = (field:'cash'|'rep') => stands.map(({name},i) =>
     <Line key={name} dataKey={field+'['+i+']'} stroke={inks[i]} strokeDasharray={lines[i]} strokeWidth={i ? 1.6 : 3}
       dot={false} isAnimationActive={false}/>).reverse()
-  const dollars = (n:number) => (n < 0 ? '−$' : '$') + Number(Math.abs(n).toFixed(2))
+  const dollars = (n:number) => (n < 0 ? '−$' : '$') + (Number.isInteger(n) ? Math.abs(n) : Math.abs(n).toFixed(2))
   const chart = (panel:Panel) => {
     const common = { data, day:index+1, last:panel === shown.at(-1), marker:panel === shown[0] ? plot : undefined }
     switch (panel) {
-      case 'Cash': return <Chart key={panel} {...common} title="Cash" note={stands.length > 1 ? 'every stand' : 'at closing'} height={130} tick={dollars}>
+      case 'Cash': return <Chart key={panel} {...common} title="Cash" note={stands.length > 1 ? 'every stand' : 'at closing'} height={130}
+        ticks={scale([0,...data.flatMap(d => d.cash)])} tick={dollars}>
         {everyone('cash')}</Chart>
-      case 'Price & cost': return <Chart key={panel} {...common} title="Price and cost per cup" note="the gap is your margin" height={96} tick={dollars}>
+      case 'Price & cost': return <Chart key={panel} {...common} title="Price and cost per cup" note="the gap is your margin" height={96}
+        ticks={scale(data.flatMap(d => d.margin ?? []).concat(data.some(d => d.margin) ? [] : [0]))} tick={dollars}>
         <Area dataKey="margin" stroke="none" fill="#04644f" fillOpacity={0.16} isAnimationActive={false}/>
-        <Line dataKey="cost" stroke="#874803" strokeWidth={1.8} strokeDasharray="5 3" dot={{ r:1.5 }} isAnimationActive={false}/>
+        <Line dataKey="cost" stroke="#874803" strokeWidth={1.8} strokeDasharray="5 3" dot={{ r:1.5, strokeDasharray:'' }} isAnimationActive={false}/>
         <Line dataKey="price" stroke="#04644f" strokeWidth={3} dot={{ r:1.5 }} isAnimationActive={false}/></Chart>
-      case 'Profit': return <Chart key={panel} {...common} title="Profit" note="each day, after waste and gear" height={84} tick={dollars}>
+      case 'Profit': return <Chart key={panel} {...common} title="Profit" note="each day, after waste and gear" height={84}
+        ticks={scale([0,...data.map(d => d.profit)])} tick={dollars}>
         <ReferenceLine y={0} stroke="#826344"/>
         <Bar dataKey="profit" maxBarSize={22} isAnimationActive={false}>{data.map(d =>
           <Cell key={d.day} fill={d.profit < 0 ? '#b02b43' : '#04644f'} fillOpacity={d.day === index+1 ? 1 : 0.55}/>)}</Bar></Chart>
       case 'Reputation': return <Chart key={panel} {...common} title="Reputation" note="out of 100" height={84}
-        domain={[0,100]} ticks={[0,50,100]} tick={String}>{everyone('rep')}</Chart>
+        ticks={[0,50,100]} tick={String}>{everyone('rep')}</Chart>
     }
   }
   return <section className="run-report" aria-label="Market report">

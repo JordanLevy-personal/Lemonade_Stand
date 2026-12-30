@@ -757,6 +757,9 @@ body:has(.season)::before { display: none; }
 .season .noon table { margin: 0; }
 .season .noon tbody th { text-align: left; font-weight: 750; }
 .season .noon .pour-count { justify-content: flex-start; }
+.season .noon th:last-child { text-align: left; }
+.season .noon :is(th,td):last-child { padding-left: 14px; }
+.season .waiting b { font-size: 1.25em; }
 .season .passed { margin: 9px 0; padding: 8px 12px; list-style: none; border-radius: 10px; background: #fff0bf; }
 .season .calls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .season .calls button { min-height: 48px; padding-block: 7px; }
@@ -787,8 +790,12 @@ body:has(.season)::before { display: none; }
 
 @container (max-width: 540px) {
   .season .readout { grid-template-columns: repeat(3,1fr); }
-  .season .noon .drink-name { font-size: .92em; }
 }
 @media (orientation: landscape) and (max-height: 525px) and (min-width: 600px) {
   .season[data-calling] { grid-template-columns: minmax(0,1fr) calc(318px + var(--safe-right)); }
+  .season .noon :is(th,td) { padding-block: 4px; }
+  .season .noon { padding-block: 6px; }
+  .season .noon .passed { margin-block: 4px; padding-block: 4px; }
+  .season .noon .calls { margin-top: 4px; }
+  .season .noon .calls button { min-height: 44px; padding-block: 4px; }
 }

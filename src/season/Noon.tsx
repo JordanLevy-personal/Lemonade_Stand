@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { noonView } from '../game/season/insights'
 import type { Day } from '../game/season/season'
 import type { Flavor, NoonCall } from '../game/season/types'
@@ -19,17 +19,21 @@ export function Noon({ half, call }: { half: Day; call: (call: NoonCall) => void
   const { costs } = more.find(m => m.flavor === flavor)!
   const batch = Math.min(cups, costs.length)
   const broke = more.every(m => !m.costs.length)
+  const panel = useRef<HTMLDivElement>(null)
+  // On a short screen the controls open below the fold.
+  useEffect(() => { if (mode) panel.current?.scrollIntoView?.({ block:'nearest' }) }, [mode])
   const pick = (next: typeof mode) => setMode(mode === next ? null : next)
   return <>
-    <div className="news"><b>Noon · {weather[half.market.weather]}</b><span>{waiting} people still to come</span></div>
+    <div className="news"><b>Noon · {weather[half.market.weather]}</b><span>Your call for the afternoon</span></div>
     <div className="ticket service noon" role="region" aria-label="Noon call">
+      <p className="waiting"><b>{waiting}</b> people still to come</p>
       <table><thead><tr><th>Stand</th><th>Price</th><th>Sold</th><th>Left</th></tr></thead>
         <tbody>{view.stands.map(s => <tr key={s.name}>
           <th scope="row">{s.name}</th>
           <td>{s.cups ? money(s.price) : 'Closed'}</td>
           <td>{s.cups ? s.sold : ''}</td>
           <td><span className="pour-count">{s.drinks.map(d => <span key={d.flavor} className={d.flavor}>
-            {d.left || 'Out'}<span className="drink-name"> {fruit[d.flavor]}</span></span>)}</span></td>
+            {d.left ? d.left + ' ' + fruit[d.flavor] : fruit[d.flavor] + ' gone'}</span>)}</span></td>
         </tr>)}</tbody>
       </table>
       {!!view.passed.length && <ul className="passed">{view.passed.map(line => <li key={line}>{line}</li>)}</ul>}
@@ -38,12 +42,12 @@ export function Noon({ half, call }: { half: Day; call: (call: NoonCall) => void
         <button aria-pressed={mode === 'more'} disabled={broke} onClick={() => pick('more')}><b>Make more</b>
           {broke ? 'Not enough cash' : 'From ' + money(Math.min(...more.filter(m => m.costs.length).map(m => m.costs[0])))}</button>
       </div>
-      {mode === 'price' && <div className="call">
+      {mode === 'price' && <div className="call" ref={panel}>
         <div className="line"><b>Price until 6 PM</b>
           <Stepper label="Afternoon price" step={0.05} value={price} edit={n => setPrice(ceiling === null ? n : Math.min(ceiling, n))}/></div>
         {ceiling !== null && <p>Happy hour already discounted your sugar, so stay at {money(ceiling)} or less.</p>}
       </div>}
-      {mode === 'more' && <div className="call">
+      {mode === 'more' && <div className="call" ref={panel}>
         {more.length > 1 && <div className="segments">{more.map(m => <button key={m.flavor} aria-pressed={m.flavor === flavor}
           disabled={!m.costs.length} onClick={() => setFlavor(m.flavor)}>{fruit[m.flavor]}</button>)}</div>}
         <div className="line"><b>Extra cups</b><Stepper label="Extra cups" value={batch} edit={n => setCups(Math.max(1, Math.min(costs.length, n)))}/></div>
