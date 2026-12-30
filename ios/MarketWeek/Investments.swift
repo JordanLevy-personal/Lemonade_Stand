@@ -103,9 +103,8 @@ struct ColdStorage: View {
             Text(g.board.levers == nil ? "Extra ice will melt. Switch on refrigeration or clear extras." : "Extra ice will melt. Only a freezer keeps it.")
                 .font(face(14,.heavy)).foregroundStyle(Color.berry)
         }
-        if let ants = g.board.levers?.sugar, !ants.isEmpty {
-            Text(ants).font(face(14,ants.contains("chance") ? .heavy : .medium))
-                .foregroundStyle(ants.contains("chance") ? Color.berry : .darkPine).fixedSize(horizontal:false,vertical:true)
+        if let ants = g.board.levers?.sugar, ants.contains("chance") {
+            Text(ants).font(face(14,.heavy)).foregroundStyle(Color.berry).fixedSize(horizontal:false,vertical:true)
         }
     }
 

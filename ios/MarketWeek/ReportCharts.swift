@@ -47,9 +47,9 @@ struct ReportCharts: View {
     }
 
     var body: some View {
-        VStack(alignment:.leading,spacing:8) {
+        VStack(alignment:.leading,spacing:12) {
             ForEach(panels,id:\.self) { panel in
-                VStack(alignment:.leading,spacing:3) {
+                VStack(alignment:.leading,spacing:9) {
                     (Text(title(panel)).font(face(15,.heavy)) + Text(" " + note(panel)).font(face(14,.medium)))
                         .lineLimit(1).minimumScaleFactor(0.75)
                     chart(panel).frame(height:height(panel) + (panel == panels.last ? 18 : 0))
@@ -122,7 +122,7 @@ struct ReportCharts: View {
         .chartXAxis {
             AxisMarks(values:days) { tick in
                 if lastPanel, let day = tick.as(Int.self) {
-                    AxisValueLabel(centered:false,anchor:.top,collisionResolution:.disabled) {
+                    AxisValueLabel(centered:false,anchor:.top,collisionResolution:.disabled,horizontalSpacing:0) {
                         Text("\(day)").foregroundStyle(Color.darkPine).font(face(12))
                     }
                 }

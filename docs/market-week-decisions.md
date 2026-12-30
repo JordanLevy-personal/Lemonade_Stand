@@ -175,6 +175,8 @@ mkdir -p output
 npm run --silent compare:decisions -- 5001 200 > output/decisions-original.ndjson
 npm run --silent compare:decisions -- 31001 200 > output/decisions-fresh.ndjson
 npm run --silent compare:decisions -- 21001 2400 14 duel,duelFinal,duelBusy > output/decisions-scout.ndjson
+# Edition 4. `read4` answers the noon panel and is the row the others are compared with.
+npm run --silent compare:decisions -- 30001 300 14 read4,hold4,price4,more4,flyer4,busy4,quiet4 > output/decisions-levers.ndjson
 ```
 
 For a quick check use `npm run compare:decisions -- 31001 10 14 oldClassic,newClassic,fridge,forecast`. The `rep` field is measured on day ten, or on day seven for the shorter run. The `finalRep` field is the closing score. The `wins` summary is a count. Other numeric summaries are means.
@@ -196,4 +198,4 @@ Rooms use the edition 3 rules above with a person at every stand. These choices 
 - The production site route and standalone browser file were exercised in Chromium and WebKit. The 14-day and 30-day UI runs finished with $109.27 and $269.81 respectively. Both runs use the same strategy with different calendars for draft offers.
 - Replaying those browser orders through iOS produced equal exported ledgers across all 44 days and 2,826 visitors. Each walking buyer's drink matched the sale. Reopening during service restores the committed receipt. Pausing and rotating in either direction preserve the live position.
 - The simulator checks cover solo and four-stand play, all three lengths, purchasing, storage, receipt recovery, audio selection and history. The shared Mac verification also exercises sound, interruptions and the crowd paths.
-- New orders use edition 3. Earlier saved orders retain their original prices, shop, demand and storage rules. The local ledger records the forecast, rival announcement, plan, per-flavor orders and sales, overnight stock and actual choices. Raw exports intentionally retain individual tastes for analysis. The normal game only displays exact readings from measured days. Existing saves remain local. Solo play uploads nothing. Rooms are stored on the room server until they expire.
+- Web and iPhone solo markets use edition 4. Rooms, Mac and Android use edition 3. Earlier saved orders retain their original prices, shop, demand and storage rules. The local ledger records the forecast, rival announcement, plan, per-flavor orders and sales, overnight stock and actual choices. Raw exports intentionally retain individual tastes for analysis. The normal game only displays exact readings from measured days. Existing saves remain local. Solo play uploads nothing. Rooms are stored on the room server until they expire.

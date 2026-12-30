@@ -1,6 +1,6 @@
 {
-  "version": 5,
-  "updatedAt": "2026-12-28",
+  "version": 6,
+  "updatedAt": "2026-12-29",
   "purpose": "Canonical catalog of raw playtest telemetry logged for solo and multiplayer balancing and post-run analysis.",
   "reviewPolicy": {
     "requiredForFeatureTypes": [
@@ -483,6 +483,13 @@
           "rationale": "Makes head-to-head comparisons reproducible, preserving opponent order."
         },
         {
+          "name": "rules",
+          "type": "integer (optional)",
+          "source": "Build that started the market",
+          "implemented": true,
+          "rationale": "4 marks markets with noon calls, flyers, ants, fridge, freezer and jars. Absent in earlier markets, rooms, and the Mac and Android apps, which play edition 3. Never pool the two when judging prices or habits."
+        },
+        {
           "name": "daysPlayed[].market",
           "type": "object",
           "source": "Public morning market",
@@ -508,7 +515,7 @@
           "type": "object",
           "source": "Before upgrade selection",
           "implemented": true,
-          "rationale": "Tracks opening cash, reputation, inventory, previous flavor, owned perks and prior customer purchase counts. Edition 3 includes equipment ownership and consecutive days per flavor."
+          "rationale": "Tracks opening cash, reputation, inventory, previous flavor, owned perks and prior customer purchase counts. Edition 3 includes equipment ownership and consecutive days per flavor. Edition 4 adds fridge, freezer (chest) and jar ownership, and `invited`, the flavor and expected range from flyers bought the day before."
         },
         {
           "name": "daysPlayed[].stands[].offers",
@@ -532,11 +539,25 @@
           "rationale": "Captures recipe, flavor, price, cups, extra base supplies and optional equipment, scout seat and edition. Edition 2 adds local taste bias, stronger taste sensitivity and pair bonuses. Earlier decisions replay unchanged. Edition 3 adds cooler and pitcher purchases, the nightly chill choice and a second flavor with its reserved portion of total cups. Scout identifies the real report. Tasting kit samples use the first eight local visitors after ownership."
         },
         {
+          "name": "daysPlayed[].stands[].plan.noon",
+          "type": "object (optional)",
+          "source": "Player at noon",
+          "implemented": true,
+          "rationale": "Records the one call a day: hold, a new price, or a number of extra cups of one flavor. Present on every open edition 4 day, so holding is a recorded choice. Shows whether each call gets used and when. Rivals always hold."
+        },
+        {
+          "name": "daysPlayed[].stands[].plan.flyer, plan.cold",
+          "type": "enum (optional)",
+          "source": "Committed order",
+          "implemented": true,
+          "rationale": "The drink printed on tomorrow’s flyers and the appliance run tonight. Compare with market.tomorrow to see whether spending follows the forecast."
+        },
+        {
           "name": "daysPlayed[].stands[].quote",
           "type": "object",
           "source": "Supply bill after upgrades",
           "implemented": true,
-          "rationale": "Preserves purchases, spend, available cups, unit cost, flavor cost, affordability and active perks."
+          "rationale": "Preserves purchases, spend, available cups, unit cost, flavor cost, affordability and active perks. In edition 4 it covers the whole day, so `available` and `spend` include a noon restock while `plan.cups` stays the morning order."
         },
         {
           "name": "daysPlayed[].stands[].quote.batches",
@@ -581,11 +602,25 @@
           "rationale": "Separate lead and second pitcher sales and identify unequal stockouts."
         },
         {
+          "name": "daysPlayed[].stands[].noon",
+          "type": "object (optional)",
+          "source": "Street at noon",
+          "implemented": true,
+          "rationale": "Cups sold and left when the call was made, the afternoon price, and what a restock bought and cost. Replaying the day with a hold gives the value of the call."
+        },
+        {
+          "name": "daysPlayed[].stands[].letDown",
+          "type": "integer (optional)",
+          "source": "Flyer guests",
+          "implemented": true,
+          "rationale": "Guests who found their stand sold out and left a zero rating. Measures the risk side of flyers."
+        },
+        {
           "name": "daysPlayed[].stands[].overnight",
           "type": "object (optional)",
           "source": "Spoilage before the next morning",
           "implemented": true,
-          "rationale": "Record actual weather, loss percentage, power fee, pre-loss leftovers, protected amounts and losses. Closed days age stock too. No overnight processing on the final day."
+          "rationale": "Record actual weather, loss percentage, power fee, pre-loss leftovers, protected amounts and losses. Edition 4 also counts sugar lost to ants. Closed days age stock too. No overnight processing on the final day."
         },
         {
           "name": "daysPlayed[].stands[].revenue",
@@ -641,7 +676,7 @@
           "type": "object[]",
           "source": "Seeded customer visits in order",
           "implemented": true,
-          "rationale": "Each visit records the simulated neighbor id, preferred flavor, budget, taste, winner seat or null, satisfaction and outOfStock seats. No real customer or account identifiers. Edition 3 records served for purchases so a substitute can be distinguished from a preferred drink."
+          "rationale": "Each visit records the simulated neighbor id, preferred flavor, budget, taste, winner seat or null, satisfaction and outOfStock seats. No real customer or account identifiers. Edition 3 records served for purchases so a substitute can be distinguished from a preferred drink. Edition 4 records flyer, the seat whose flyer brought this visitor."
         }
       ]
     },

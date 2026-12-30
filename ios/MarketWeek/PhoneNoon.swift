@@ -1,32 +1,44 @@
 import SwiftUI
 
+/// A call in progress. The service keeps it, so turning the phone doesn't
+/// lose the price somebody was setting.
+struct NoonDraft {
+    enum Mode { case price, more }
+    var mode: Mode?
+    var price: Double
+    var flavor: String
+    var cups = 1
+    init(_ noon: NoonView?) {
+        price = noon?.price ?? 0
+        flavor = noon?.more.first { !$0.costs.isEmpty }?.flavor ?? noon?.more.first?.flavor ?? "classic"
+    }
+}
+
 /// The one call of the day. Holding is always a single tap, and nothing here
 /// hints at what anybody would have paid.
 struct PhoneNoon: View {
-    enum Mode { case price, more }
     @ObservedObject var store: Store
     let noon: NoonView
-    @State private var mode: Mode?
-    @State private var price: Double
-    @State private var flavor: String
-    @State private var cups = 1
+    @Binding var draft: NoonDraft
     @Environment(\.phoneLandscape) private var wide
 
-    init(store: Store, noon: NoonView) {
-        self.store = store
-        self.noon = noon
-        _price = State(initialValue:noon.price)
-        _flavor = State(initialValue:noon.more.first { !$0.costs.isEmpty }?.flavor ?? noon.more.first?.flavor ?? "classic")
-    }
-
+    private var mode: NoonDraft.Mode? { draft.mode }
+    private var price: Double { draft.price }
+    private var flavor: String { draft.flavor }
     private var costs: [Double] { noon.more.first { $0.flavor == flavor }?.costs ?? [] }
-    private var batch: Int { min(cups,costs.count) }
+    private var batch: Int { min(draft.cups,costs.count) }
     private var cheapest: Double? { noon.more.compactMap(\.costs.first).min() }
 
     var body: some View {
         VStack(spacing:wide ? 5 : 10) {
             if wide {
-                ScrollView { sheet }.scrollBounceBehavior(.basedOnSize)
+                ScrollViewReader { page in
+                    ScrollView { sheet }.scrollBounceBehavior(.basedOnSize)
+                        .onChange(of:mode) { _,open in
+                            if open != nil { withAnimation { page.scrollTo("controls",anchor:.bottom) } }
+                        }
+                        .onAppear { if mode != nil { page.scrollTo("controls",anchor:.bottom) } }
+                }
             } else {
                 // Large text can outgrow a small phone. The street keeps its
                 // place and the sheet scrolls instead.
@@ -55,8 +67,8 @@ struct PhoneNoon: View {
                 choice("Make more",cheapest.map { "From " + dollars($0) } ?? "Not enough cash",.more).disabled(cheapest == nil)
             }
             switch mode {
-            case .price: pricing
-            case .more: stocking
+            case .price: pricing.id("controls")
+            case .more: stocking.id("controls")
             case nil: EmptyView()
             }
         }.padding(.horizontal,wide ? 10 : 14).padding(.vertical,wide ? 7 : 12)
@@ -68,17 +80,17 @@ struct PhoneNoon: View {
     private var table: some View {
         Grid(alignment:.leading,horizontalSpacing:wide ? 8 : 14,verticalSpacing:wide ? 3 : 5) {
             GridRow {
-                Text("Stand")
-                Text("Price").gridColumnAlignment(.trailing)
-                Text("Sold").gridColumnAlignment(.trailing)
-                Text("Left")
+                Text("Stand").fixedSize()
+                Text("Price").fixedSize().gridColumnAlignment(.trailing)
+                Text("Sold").fixedSize().gridColumnAlignment(.trailing)
+                Text("Left").frame(maxWidth:.infinity,alignment:.leading)
             }.font(face(13,.bold)).foregroundStyle(Color.pine).accessibilityHidden(true)
             ForEach(noon.stands,id:\.name) { stand in
                 Divider().gridCellUnsizedAxes(.horizontal)
                 GridRow {
-                    Text(stand.name).font(face(15,.heavy))
-                    Text(stand.cups == 0 ? "Closed" : dollars(stand.price))
-                    Text(stand.cups == 0 ? "" : "\(stand.sold)")
+                    Text(stand.name).font(face(15,.heavy)).frame(maxWidth:86,alignment:.leading).fixedSize()
+                    Text(stand.cups == 0 ? "Closed" : dollars(stand.price)).fixedSize()
+                    Text(stand.cups == 0 ? "" : "\(stand.sold)").fixedSize()
                     VStack(alignment:.leading,spacing:1) {
                         ForEach(stand.drinks,id:\.flavor) { drink in
                             HStack(spacing:5) {
@@ -96,8 +108,8 @@ struct PhoneNoon: View {
         }.font(face(14,.semibold)).lineLimit(1).minimumScaleFactor(0.75)
     }
 
-    private func choice(_ title: String, _ detail: String, _ next: Mode) -> some View {
-        Button { withAnimation(.easeOut(duration:0.15)) { mode = mode == next ? nil : next } } label: {
+    private func choice(_ title: String, _ detail: String, _ next: NoonDraft.Mode) -> some View {
+        Button { withAnimation(.easeOut(duration:0.15)) { draft.mode = mode == next ? nil : next } } label: {
             VStack(spacing:0) {
                 Text(title).font(face(15,.heavy))
                 Text(detail).font(face(13,.semibold))
@@ -107,9 +119,9 @@ struct PhoneNoon: View {
 
     private var pricing: some View {
         VStack(alignment:.leading,spacing:4) {
-            stepper("Price until 6 PM",dollars(price),down:price > 0.001,up:noon.ceiling.map { price < $0 - 0.001 } ?? true) { step in
-                price = max(0,((price * 20).rounded() + Double(step)) / 20)
-                if let ceiling = noon.ceiling { price = min(ceiling,price) }
+            stepper(wide ? "Until 6 PM" : "Price until 6 PM",dollars(price),down:price > 0.001,up:noon.ceiling.map { price < $0 - 0.001 } ?? true) { step in
+                draft.price = max(0,((price * 20).rounded() + Double(step)) / 20)
+                if let ceiling = noon.ceiling { draft.price = min(ceiling,price) }
             }
             if let ceiling = noon.ceiling {
                 Text("Happy hour already discounted your sugar, so stay at \(dollars(ceiling)) or less.")
@@ -123,14 +135,14 @@ struct PhoneNoon: View {
             if noon.more.count > 1 {
                 HStack(spacing:6) {
                     ForEach(noon.more,id:\.flavor) { drink in
-                        Button { flavor = drink.flavor } label: {
+                        Button { draft.flavor = drink.flavor } label: {
                             Text(drink.flavor.capitalized).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth:.infinity)
                         }.buttonStyle(Press(active:flavor == drink.flavor,compact:true)).disabled(drink.costs.isEmpty)
                             .accessibilityAddTraits(flavor == drink.flavor ? .isSelected : [])
                     }
                 }
             }
-            stepper("Extra cups","\(batch)",down:batch > 1,up:batch < costs.count) { cups = max(1,min(costs.count,batch + $0)) }
+            stepper("Extra cups","\(batch)",down:batch > 1,up:batch < costs.count) { draft.cups = max(1,min(costs.count,batch + $0)) }
             Text("Your pantry goes in first. Anything you buy now costs 25% more than this morning.")
                 .font(face(13,.medium)).fixedSize(horizontal:false,vertical:true)
         }
@@ -155,7 +167,9 @@ struct PhoneNoon: View {
                 Text(dollars(noon.cash)).font(face(18,.heavy)).foregroundStyle(Color.lemon)
             }.lineLimit(1).fixedSize().accessibilityElement(children:.combine)
             Button { store.call(["kind":"hold"]) } label: {
-                Text(mode == nil ? "Hold at " + dollars(noon.price) : "Hold").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
+                if mode == nil {
+                    Text("Hold at " + dollars(noon.price)).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
+                } else { Text("Hold").fixedSize().frame(minWidth:44) }
             }.buttonStyle(Press(primary:mode == nil)).accessibilityLabel("Hold at " + dollars(noon.price))
             if mode == .price {
                 Button { store.call(["kind":"price","price":price]) } label: {

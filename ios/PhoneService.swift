@@ -17,6 +17,7 @@ struct PhoneService: View {
     @State private var started: Date?
     @State private var paused = false
     @State private var speed = 1.0
+    @State private var call: NoonDraft
     @Environment(\.scenePhase) private var phase
     @Environment(\.phoneLandscape) private var landscape
     @Environment(\.phoneEdges) private var edges
@@ -29,6 +30,7 @@ struct PhoneService: View {
         self.day = day
         self.still = still
         opened = store.online?.opened
+        _call = State(initialValue:NoonDraft(g.noon))
         street = Promenade(day)
     }
 
@@ -79,8 +81,8 @@ struct PhoneService: View {
                     }.padding(.horizontal,10).padding(.vertical,6)
                     waterfront(now)
                     if calling(now), let noon = g.noon {
-                        PhoneNoon(store:store,noon:noon).layoutPriority(1)
-                            .padding(.horizontal,10).padding(.top,8).padding(.bottom,10)
+                        PhoneNoon(store:store,noon:noon,draft:$call)
+                            .padding(.horizontal,10).padding(.top,8).padding(.bottom,10).layoutPriority(1)
                     } else {
                         totals(now)
                         HStack(spacing:8) {
@@ -134,7 +136,7 @@ struct PhoneService: View {
                     Spacer(minLength:0)
                     Text("Day \(g.market.day)").font(face(15,.heavy)).foregroundStyle(.white)
                 }.lineLimit(1).minimumScaleFactor(0.8)
-                PhoneNoon(store:store,noon:noon)
+                PhoneNoon(store:store,noon:noon,draft:$call)
             }.padding(.horizontal,8).padding(.top,6).padding(.bottom,10).frame(width:304)
         } else { live(now) }
     }

@@ -144,6 +144,7 @@ struct PhoneRoot: View {
     @State private var sheet: PhoneSheet?
     @State private var finalReceipt = false
     @State private var cameraOnRight: Bool?
+    private var onStreet: Bool { store.playing || store.game?.noon != nil }
     var body: some View {
         let wide = verticalSize == .compact
         GeometryReader { geo in
@@ -152,8 +153,9 @@ struct PhoneRoot: View {
                 leading:!wide ? 0 : cameraOnRight == true ? min(16,safe.leading) : safe.leading,
                 bottom:0,
                 trailing:!wide ? 0 : cameraOnRight == false ? min(16,safe.trailing) : safe.trailing)
+            // The street runs to the edges and insets its own controls.
             content
-                .padding(store.playing ? EdgeInsets() : edges)
+                .padding(onStreet ? EdgeInsets() : edges)
                 .environment(\.phoneEdges,edges)
                 .ignoresSafeArea(.container,edges:wide ? .horizontal : [])
         }
@@ -173,7 +175,7 @@ struct PhoneRoot: View {
                 PhoneWelcome(store: store)
             } else if let g = store.game {
                 if let day = g.closed {
-                    if store.playing || g.noon != nil {
+                    if onStreet {
                         PhoneService(store: store, g: g, day: day, covered: sheet != nil) { sheet = .menu }
                     } else if g.completed && !finalReceipt {
                         PhoneFinale(store: store, receipt: { finalReceipt = true }, show: { sheet = $0 })

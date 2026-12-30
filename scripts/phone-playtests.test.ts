@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { commitMorning, exportSheet, pack, planMorning } from '../src/game/season/book'
+import { callNoon, commitMorning, exportSheet, pack, planMorning } from '../src/game/season/book'
 import type { Book } from '../src/game/season/book'
 import { createSeason } from '../src/game/season/season'
 import { phoneReport } from './phone-playtests'
@@ -37,6 +37,25 @@ it('keeps score-only results separate from the active replay and ignores unplaye
   expect(result.runs[0].days[0].stands[0]).toMatchObject({
     cash: first.stand.cash, owned: first.stand.perks, active: first.quote.active, sold: first.sold,
   })
+})
+
+it('reports each noon call and what the flyers brought', () => {
+  const start = planMorning(createSeason({ variant: 'invest', seed: 2, days: 7, rivals: ['premium'], rules: 4 }))
+  start.draft = { pick: null, plan: { ...start.draft.plan, cups: 6, equipment: 'jars', flyer: 'mint' } }
+  let book = callNoon(commitMorning({ session: start, records: [] }), { kind: 'price', price: 1.7 })
+  book = commitMorning({ ...book, session: planMorning(book.session!.run) })
+  // Stopped at noon on day two, so only the first day counts.
+  writeFileSync(join(folder, 'MarketWeek-v1.json'), pack(book))
+  expect(phoneReport(folder).runs[0].days).toHaveLength(1)
+  book = callNoon(book, { kind: 'hold' })
+  writeFileSync(join(folder, 'MarketWeek-v1.json'), pack(book))
+  const [run] = phoneReport(folder).runs
+  expect(run.rules).toBe(4)
+  const [first, second] = run.days.map(d => d.stands[0])
+  expect(first).toMatchObject({ plan: { noon: { kind: 'price', price: 1.7 } }, noon: { price: 1.7 }, equipment: { jars: true, chest: false } })
+  expect(second.plan.noon).toEqual({ kind: 'hold' })
+  expect(second.guests).toBeGreaterThan(0)
+  expect(second.guestsServed).toBeLessThanOrEqual(second.guests)
 })
 
 it('counts identical markets independently and keeps partial runs distinct', () => {

@@ -34,17 +34,22 @@ export function phoneReport(folder: string) {
 }
 
 function summarize(source: string, ledger: Ledger) {
-  const { seed, variant, rivals, days, daysPlayed } = ledger
+  const { seed, variant, rivals, rules, days, daysPlayed } = ledger
   return {
-    source, seed, variant, rivals, length: days, complete: daysPlayed.length === days,
+    source, seed, variant, rivals, rules: rules ?? 3, length: days, complete: daysPlayed.length === days,
     days: daysPlayed.map(({ market, announcement, stands, visitors }) => ({
       market, announcement, noSale: visitors.filter(v => v.winner === null).length,
-      stands: stands.map(s => ({
+      stands: stands.map((s, seat) => ({
         balance: s.balance, combos: s.combos,
         name: s.stand.name, offers: s.offers, pick: s.pick, effects: s.effects,
         owned: s.stand.perks, active: s.quote.active, plan: s.plan, unitCost: s.quote.unitCost,
         batches: s.quote.batches, sales: s.sales, overnight: s.overnight, inventory: s.stand.inventory,
-        equipment: { cooler: !!s.stand.cooler, pitcher: !!s.stand.pitcher, tasting: !!s.stand.tasting },
+        equipment: { cooler: !!s.stand.cooler, pitcher: !!s.stand.pitcher, tasting: !!s.stand.tasting,
+          fridge: !!s.stand.fridge, chest: !!s.stand.chest, jars: !!s.stand.jars },
+        // The call is in plan.noon. This is what the street looked like then.
+        noon: s.noon, letDown: s.letDown,
+        guests: visitors.filter(v => v.flyer === seat).length,
+        guestsServed: visitors.filter(v => v.flyer === seat && v.winner === seat).length,
         spend: s.quote.spend, sold: s.sold, revenue: s.revenue,
         missedAfterSellout: s.soldOut, tooPricey: s.tooPricey, lostToRival: s.lostToRival,
         satisfaction: s.sold ? s.satisfaction : null, returning: s.returning,
