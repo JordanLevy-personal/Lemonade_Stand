@@ -3,7 +3,7 @@ import { defaultBalanceConfig } from '../balance'
 import { feedback, morning } from './insights'
 import { quote } from './market'
 import { createSeason, fitPlan, offersFor, playDay, prepareOrder, starterPlan, today } from './season'
-import type { Config } from './season'
+import type { Config, Season } from './season'
 import { flavors } from './types'
 import type { Plan, Strategy, Variant } from './types'
 
@@ -54,6 +54,11 @@ it.each<[number, Config['days'], Variant, Strategy[], string]>([
   expect(play({ seed, days, variant, rivals })).toBe(expected)
 })
 
+// A morning now suggests last night's switches, and a batch that leaves cash
+// for them. The orders below were made without that, and set their own.
+const unplugged = (run: Season): Season => ({ ...run, history: run.history.map(day =>
+  ({ ...day, results: day.results.map(r => ({ ...r, plan: { ...r.plan, cold: undefined } })) })) })
+
 // The same for the two editions with levers, recorded before there were
 // events. Between them these runs pull every lever.
 function pull(config: Config) {
@@ -63,7 +68,7 @@ function pull(config: Config) {
     const me = run.stands[0]
     const market = today(run)
     const { idealRecipe, baseWillingnessToPay } = defaultBalanceConfig.weatherProfiles[market.weather]
-    const plan: Plan = { ...starterPlan(run), flavor: market.favorite, recipe: idealRecipe, price: cents(baseWillingnessToPay + 0.4) }
+    const plan: Plan = { ...starterPlan(unplugged(run)), flavor: market.favorite, recipe: idealRecipe, price: cents(baseWillingnessToPay + 0.4) }
     const pick = me.cash > 8 ? offersFor(run, me)[0] ?? null : null
     if (day < config.days) {
       const item = (['fridge', 'pitcher', 'chest', 'jars', 'tasting'] as const).find(key => !me[key])

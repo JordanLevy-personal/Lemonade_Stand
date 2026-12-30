@@ -4,9 +4,9 @@ import { dayName } from './events'
 import { accounts } from './insights'
 import { levered, onSale } from './market'
 import { review } from './review'
-import { nextArrival, promenade } from './street'
-import { flexible, perks } from './types'
-import type { Flavor, NoonCall, Perk, Plan } from './types'
+import { arrived, promenade, served } from './street'
+import { arriving, flexible, perks } from './types'
+import type { NoonCall, Perk, Plan, PriceChange } from './types'
 
 export interface Draft {
   plan: Plan
@@ -67,8 +67,9 @@ export function commitMorning(book: Book): Book {
 // The day as it would end if nothing else changed.
 const afternoon = (run: Season, plan: Plan, pick: Draft['pick']) => playDay(run, { plan, pick: pick ?? null }).history.at(-1)!
 
-// Edition 4 made its one decision here, so its day closes at once. Since then
-// the afternoon stays open for new prices.
+// The one time of day you can make more. Edition 4 made its last decision
+// here, so its day closes at once. Since then the afternoon stays open for new
+// prices.
 export function callNoon(book: Book, noon: NoonCall): Book {
   const { session } = book
   if (session?.open?.waiting === undefined) throw new Error('There is no noon call to make.')
@@ -78,37 +79,26 @@ export function callNoon(book: Book, noon: NoonCall): Book {
   return { ...book, session: { ...session, draft: { ...draft, plan }, open: afternoon(run, plan, draft.pick), clock: promenade(session.open).duration } }
 }
 
-export interface NoonAnswer { price: number; more?: { flavor: Flavor; cups: number } }
-
-// What the noon panel sends. Edition 4 takes a new price or extra cups, and
-// since then it can be both.
-export function answerNoon(book: Book, { price, more }: NoonAnswer): Book {
-  const { session } = book
-  const open = session?.open
-  if (open?.waiting === undefined) throw new Error('There is no noon call to make.')
-  const changed = price !== postedNow(open)
-  const call: NoonCall = more ? { kind: 'more', ...more } : { kind: 'hold' }
-  if (session!.draft.plan.edition === 4) {
-    if (changed && more) throw new Error('Choose a new price or extra cups.')
-    return callNoon(book, changed ? { kind: 'price', price } : call)
-  }
-  return callNoon(changed ? reprice(book, price, promenade(open).duration) : book, call)
-}
-
-// Post a new price `clock` seconds into the street. Changing your mind before
-// anybody new turns up replaces the last one.
+// Put a new price on the cart `clock` seconds into the street. Everybody who
+// hasn't been served by then pays it.
 export function reprice(book: Book, price: number, clock: number): Book {
   const { session } = book
   if (!session?.open || !flexible(session.draft.plan.edition)) throw new Error('The stand is not open for a new price.')
   const { run, draft, open } = session
-  const at = nextArrival(promenade(open), clock)
+  // The street only moves on, whatever the caller's clock says.
+  clock = Math.max(clock, session.clock ?? 0)
+  const street = promenade(open)
+  const at = served(street, clock), next = arrived(street, clock)
   if (at >= open.visits.length && open.waiting === undefined) throw new Error('Nobody else is coming today.')
-  const earlier = (draft.plan.prices ?? []).filter(p => p.at < at)
-  const same = (earlier.at(-1)?.price ?? draft.plan.price) === price
-  const plan = { ...draft.plan, prices: same ? earlier : [...earlier, { at, price, time: Math.round(clock * 1000) / 1000 }] }
+  const underway = street.walks.slice(at, next).map(({ seat, direction }) => ({ seat, direction }))
+  // The next person sets out a moment later, so a second tap finds the same street.
+  const change: PriceChange = { at, price, time: (Math.floor(clock * 1000) + 1) / 1000, ...(underway.length ? { underway } : {}) }
+  // Nobody has seen the last price if nobody was served or turned up since.
+  const seen = (draft.plan.prices ?? []).filter(c => c.at < at || arriving(c) < next)
+  const plan = { ...draft.plan, prices: [...seen, change] }
   if (!validPlan(plan)) throw new Error('Check the price.')
-  const next = open.waiting === undefined ? afternoon(run, plan, draft.pick) : openMorning(run, { plan, pick: draft.pick ?? null })
-  return { ...book, session: { ...session, draft: { ...draft, plan }, open: next, clock } }
+  const after = open.waiting === undefined ? afternoon(run, plan, draft.pick) : openMorning(run, { plan, pick: draft.pick ?? null })
+  return { ...book, session: { ...session, draft: { ...draft, plan }, open: after, clock } }
 }
 
 export function closeDay(book: Book): Book {
@@ -119,13 +109,6 @@ export function closeDay(book: Book): Book {
 
 // The price on your cart now.
 export const postedNow = (open: Day) => onSale(open.results[0]).price
-
-// Whether somebody left while the street was waiting on a surprise. They get
-// the same question when they come back.
-export function unanswered({ open, clock }: Session) {
-  const stop = open && promenade(open).turn?.stop
-  return stop !== undefined && clock !== undefined && Math.abs(clock - stop) < 0.001
-}
 
 function settle(book: Book, { run }: Session, move: Move): Book {
   const after = playDay(run, move)

@@ -9,12 +9,14 @@ import { prepareOrder, drawDays, fitPlan, offersFor, today, variants } from '../
 import { modern as isModern, perkInfo, quote, splitBatch, supplySavings } from '../game/season/market'
 import { coolingFor, roomFor, roomIn, switchCold } from '../game/season/storage'
 import type { Draft, Session } from '../game/season/book'
-import { flavors, flexible } from '../game/season/types'
+import { flavors } from '../game/season/types'
 import type { Cooling, Flavor, Perk, Plan } from '../game/season/types'
 import { change, fruit, icons, ingredients, money, tip, weather } from './ui'
 
-export function Stepper({ label, value, edit, step = 1, disabled = false, onFocus, onBlur }: {
+export function Stepper({ label, value, edit, step = 1, disabled = false, late = false, onFocus, onBlur }: {
   label: string; value: number; edit: (value: number) => void; step?: number; disabled?: boolean
+  // Waits for you to finish typing. The buttons still act at once.
+  late?: boolean
   onFocus?: () => void; onBlur?: () => void
 }) {
   const [text, setText] = useState<string>()
@@ -28,7 +30,11 @@ export function Stepper({ label, value, edit, step = 1, disabled = false, onFocu
     <button aria-label={'Decrease ' + label} disabled={disabled || !value} onClick={() => changeBy(-step)}>−</button>
     <input aria-label={label} disabled={disabled} inputMode={amount ? 'decimal' : 'numeric'}
       value={text ?? (amount ? value.toFixed(2) : value)}
-      onFocus={e => { e.target.select(); onFocus?.() }} onBlur={() => { setText(undefined); onBlur?.() }}
+      onFocus={e => { e.target.select(); onFocus?.() }} onBlur={() => {
+        if (late && text) edit(normalized(Number(text)))
+        setText(undefined)
+        onBlur?.()
+      }}
       onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
       onChange={e => {
         const str = e.target.value.replace(',', '.')
@@ -36,7 +42,7 @@ export function Stepper({ label, value, edit, step = 1, disabled = false, onFocu
         const n = Number(str || '0')
         if (Number.isSafeInteger(Math.round(n * (amount ? 100 : 1)))) {
           setText(str)
-          edit(normalized(n))
+          if (!late) edit(normalized(n))
         }
       }}/>
     <button aria-label={'Increase ' + label} disabled={disabled} onClick={() => changeBy(step)}>+</button>
@@ -77,13 +83,18 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
   const modern = isModern(plan)
   const { levers } = board
   const keepsIce = roomFor(plan).ice > 0
-  const apart = flexible(plan.edition)
   // Sending back an appliance also switches it off.
   const cooled = coolingFor(plan).find(unit => unit === plan.equipment)
   const refund = cooled ? roomIn(cooled as Cooling, plan.edition).power : 0
   function changeGear(equipment: Plan['equipment']) {
+    const item = board.gear.find(g => g.key === equipment)
+    const power = item && 'power' in item && item.power
+    // A new fridge or freezer goes straight to work if you can pay for tonight.
+    const ready = power && stand.cash + (gearbox?.price ?? 0) + refund >= item.price + power
+    const cold = cooled && cooled !== 'cooler' ? switchCold(plan, cooled) : plan.cold
     edit({ equipment, chill:cooled === 'cooler' ? undefined : plan.chill,
-      cold:cooled && cooled !== 'cooler' ? switchCold(plan, cooled) : plan.cold, second: plan.equipment === 'pitcher' ? undefined : second })
+      cold:ready ? switchCold({ ...plan, cold }, equipment as 'fridge' | 'chest') : cold,
+      second: plan.equipment === 'pitcher' ? undefined : second })
   }
   const chooseFlavor = (flavor: Flavor) => edit({flavor,second:
     second?.flavor === flavor ? {...second,flavor:plan.flavor} : second})
@@ -96,7 +107,7 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
       <b>{news?.title ?? (market.headline || weather[market.weather] + ' day')}</b><span>{news?.detail ?? tip[market.weather]}</span></div>
     <div className="ticket counter">
       <div className="line briefing">
-        {modern && market.tomorrow ? <Outlook forecast={market.tomorrow} usual={run.config.rules === 6}/> :
+        {modern && market.tomorrow ? <Outlook forecast={market.tomorrow} usual={(run.config.rules ?? 3) >= 6}/> :
           <b>{modern ? 'Last day · only cash counts' : 'Saved order · original rules for today'}</b>}
         {(canShop || crowded) && <button onClick={() => {
           const panel = gearShop.current
@@ -212,17 +223,11 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
         <p>{board.protection}</p>
       </div>}
       {!!levers?.cold.length && <div className="cooler">
-        <div className="line"><b>Tonight</b>{!apart && <div className="segments" role="group" aria-label="Overnight storage">
-          <button aria-pressed={!plan.cold} onClick={() => edit({cold:undefined})}>Off</button>
-          {levers.cold.map(c => <button key={c.key} aria-pressed={plan.cold === c.key}
-            disabled={plan.cold !== c.key && stand.cash + roomFor(plan).power < c.power}
-            onClick={() => edit({cold:c.key})}>{c.name} {money(c.power)}</button>)}
-        </div>}</div>
+        <b>Tonight</b>
         {levers.cold.map(c => {
           const on = coolingFor(plan).includes(c.key)
-          return apart ? <label key={c.key}><input type="checkbox" checked={on} disabled={!on && stand.cash < c.power}
-            onChange={() => edit({cold:switchCold(plan,c.key)})}/><span><b>{c.name} on · {money(c.power)}</b>{c.detail}</span></label> :
-            <p key={c.key}><b>{c.name}</b> {c.detail}</p>
+          return <label key={c.key}><input type="checkbox" checked={on} disabled={!on && stand.cash < c.power}
+            onChange={() => edit({cold:switchCold(plan,c.key)})}/><span><b>{c.name} on · {money(c.power)}</b>{c.detail}</span></label>
         })}
       </div>}
       {levers?.flyer && <div className="flyers">

@@ -2,13 +2,13 @@ import XCTest
 @testable import MarketWeek
 
 // Events, played the way the phone does. The shared code writes events.json,
-// so the phone's own clock and count of people have to match the web's.
+// so the phone's own clock has to match the web's.
 final class EventsTests: XCTestCase {
     private struct Surprise: Decodable {
         let kind: String
         let seed, day: Int
         let turn: ServiceTimeline.Turn
-        // Seconds into the street, how far the clock is, and who is still to come.
+        // Seconds into the street, and how far the clock is.
         let samples: [[Double]]
         // Yours, after each close.
         let cash: [Double]
@@ -23,7 +23,7 @@ final class EventsTests: XCTestCase {
     @MainActor private func open() -> Store { Store(folder:folder,defaults:defaults) }
 
     @MainActor
-    func testASurpriseStopsTheStreetOnceAndMatchesTheWeb() throws {
+    func testASurpriseComesWithoutStoppingTheStreetAndMatchesTheWeb() throws {
         let url = try XCTUnwrap(Bundle(for:Self.self).url(forResource:"events",withExtension:"json"))
         let surprises = try JSONDecoder().decode([Surprise].self,from:Data(contentsOf:url))
         XCTAssertEqual(surprises.map(\.kind),["bus","shower"])
@@ -40,7 +40,7 @@ final class EventsTests: XCTestCase {
                     XCTAssertNil(morning.closed?.street.turn)
                     XCTAssertEqual(noon.news,expected.kind == "bus" ? "A tour bus is due around two." : "")
                 }
-                store.answer(price:morning.plan.price)
+                store.carryOn()
                 if day == expected.day { break }
                 store.finish()
                 XCTAssertEqual(store.game?.stands[0].cash,expected.cash[day-1])
@@ -50,37 +50,31 @@ final class EventsTests: XCTestCase {
             let song = store.audio.track
             let g = try XCTUnwrap(store.game)
             let street = Promenade(try XCTUnwrap(g.closed))
-            let turn = try XCTUnwrap(street.turn), stop = try XCTUnwrap(turn.stop)
+            let turn = try XCTUnwrap(street.turn), soon = turn.time + 1
             XCTAssertEqual(turn.at,expected.turn.at)
             XCTAssertEqual(turn.time,expected.turn.time,accuracy:1e-9)
             for sample in expected.samples {
                 XCTAssertEqual(street.progress(at:sample[0]),sample[1],accuracy:1e-9)
-                XCTAssertEqual(street.coming(at:sample[0]),Int(sample[2]))
             }
             XCTAssertNil(g.market.event)
 
-            // The street stops by itself, with nobody new in view yet.
-            XCTAssertEqual(street.stop(after:0),stop)
-            XCTAssertEqual(street.stop(after:stop),street.duration)
-            XCTAssertEqual(street.arrived(at:stop),turn.at)
+            // It is announced as it starts, with a moment before anybody new shows up.
             XCTAssertNil(street.call(at:turn.time - 0.01).flatMap { $0.kind == expected.kind ? $0 : nil })
-            XCTAssertEqual(street.call(at:stop)?.kind,expected.kind)
+            XCTAssertEqual(street.call(at:turn.time)?.kind,expected.kind)
+            XCTAssertTrue(street.walks.dropFirst(turn.at).allSatisfy { $0.start > turn.time + 2 })
             let wet = expected.kind == "shower"
-            XCTAssertEqual([turn.time,stop,street.duration].map(street.rain),wet ? [0,1,1] : [0,0,0])
+            XCTAssertEqual([turn.time,turn.time + 1.2,street.duration].map(street.rain),wet ? [0,1,1] : [0,0,0])
 
-            // Leave while it is asking. The question, the sky and the song are still there.
-            store.keep(stop)
+            // Leave just after it starts. The sky and the song are still there.
+            store.keep(soon)
             store = open()
-            XCTAssertEqual(store.game?.open?.asking,true)
+            XCTAssertEqual(try XCTUnwrap(store.game?.open?.clock),soon,accuracy:1e-9)
             XCTAssertEqual(store.game?.market.event,expected.kind)
             XCTAssertEqual(store.audio.track,wet ? .rain : song)
-            XCTAssertTrue(store.charge(((g.plan.price*100).rounded() - 30)/100,at:stop))
-            XCTAssertEqual(store.game?.open?.asking,false)
+            XCTAssertTrue(store.charge(((g.plan.price*100).rounded() - 30)/100,at:soon))
             XCTAssertEqual(store.audio.track,wet ? .rain : song)
             let answered = Promenade(try XCTUnwrap(store.game?.closed))
-            XCTAssertEqual(answered.stop(after:0),answered.duration)
-            XCTAssertEqual(answered.progress(at:stop),street.progress(at:stop),accuracy:1e-9)
-            XCTAssertTrue(answered.walks.dropFirst(turn.at).allSatisfy { $0.start > stop })
+            XCTAssertEqual(answered.progress(at:soon),street.progress(at:soon),accuracy:1e-9)
             var last = -1.0
             for t in stride(from:0,through:answered.duration,by:0.2) {
                 XCTAssertGreaterThanOrEqual(answered.progress(at:t),last)
@@ -113,7 +107,7 @@ final class EventsTests: XCTestCase {
             XCTAssertEqual(morning.market.event,bulletin?.kind)
             XCTAssertEqual(morning.market.headline,bulletin?.title ?? "")
             store.open()
-            if let noon = store.game?.noon { store.answer(price:noon.price) }
+            store.carryOn()
             store.finish()
             let g = try XCTUnwrap(store.game), close = try XCTUnwrap(g.closed)
             let event = close.after?.event
@@ -167,7 +161,6 @@ final class EventsTests: XCTestCase {
             XCTAssertNil(g.market.event)
             XCTAssertEqual(store.audio.track,song)
             let street = Promenade(try XCTUnwrap(g.closed))
-            XCTAssertNil(street.turn?.stop)
             XCTAssertEqual(street.turn?.kind,day == 2 ? "shower" : nil)
             store.finish()
             XCTAssertEqual(store.audio.track,day == 2 ? .rain : song)

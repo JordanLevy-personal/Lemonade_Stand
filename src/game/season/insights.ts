@@ -2,7 +2,7 @@ import { defaultBalanceConfig } from '../balance'
 import { _effectiveWtp, calculateSellableCups, customerCountForWeather, emptyInventory } from '../engine'
 import type { Recipe, Weather } from '../types'
 import { announced, crowdOf, events, noonLimit } from './events'
-import { closingReputation, fatigue, flavorInfo, guestRange, levered, modern as isModern, neighborhood, noonMarkup, onSale, pairs, perkInfo, postings, priceCeiling, quote, rating, resolveDay, ratePercent, restock, supplySavings, takingsAt, tastePanel } from './market'
+import { closingReputation, fatigue, flavorInfo, guestRange, levered, modern as isModern, neighborhood, noonMarkup, pairs, perkInfo, postings, quote, rating, resolveDay, ratePercent, restock, supplySavings, takingsAt, tastePanel } from './market'
 import type { Replay } from './market'
 import { announcement, applyPick, batchLimit, gearFor, isPerson, prepareOrder, prices, purchaseCost, rivalOrder, scoutFee, today, variants } from './season'
 import { ants, antRisk, cooling, gearPrice, roomIn, spoilage, storage, storeOvernight } from './storage'
@@ -108,6 +108,8 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
   })
   const gear = modern ? gearFor(run).map(key => ({
     key, price: gearPrice(key, plan.edition), owned: !!run.stands[0][key], ...gearInfo(key, plan.edition),
+    // A new fridge or freezer comes plugged in if you can also pay for tonight.
+    ...(flexible(plan.edition) && (key === 'fridge' || key === 'chest') ? { power: roomIn(key, plan.edition).power } : {}),
   })) : (['press','freezer','tasting'] as const).map(key => ({
     key, price: prices[key], owned: key === 'tasting' ? !!run.stands[0].tasting : run.stands[0].perks.includes(key) || pick === key,
     ...key === 'tasting' ? equipment.tasting : perkInfo[key],
@@ -157,7 +159,7 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
     const { saved } = storeOvernight(left, room, forecast?.likely ?? 'sunny')
     const value = cents(saved.lemons * market.prices.lemons + saved.ice * market.prices.ice)
     return { key, name: equipment[key].name, power, value, detail: 'Keeps ' + [lemons && lemons + ' lemons', ice && ice + ' ice'].filter(Boolean).join(' and ') +
-      '. Saves about ' + dollars(value) + ' tonight if you sell out and the forecast holds.' }
+      (value ? '. Saves about ' + dollars(value) + ' tonight if you sell out and the forecast holds.' : '. Nothing to keep tonight if you sell out.') }
   })
   const bite = antRisk(left.sugar, !!stand.jars, market.weather)
   const sugar = !levers || !forecast ? '' : bite.loss ?
@@ -233,12 +235,11 @@ export function dayValue(run: Season, day: Day, r: DayResult) {
 }
 const pantryValue = (day: Day, r: DayResult) => keys.reduce((sum,k) => sum + r.stand.inventory[k] * day.market.prices[k], 0)
 
-// What the panel may say at noon. Every number here is something anybody
-// could count from the boardwalk. Budgets and tastes stay with the customers.
+// What the panel may say at noon: only what helps you decide on making more.
+// Budgets and tastes stay with the customers.
 export function noonView(half: Day) {
   const me = half.results[0]
-  const waiting = half.waiting ?? 0
-  const limit = noonLimit(half.market, waiting)
+  const limit = noonLimit(half.market, half.waiting ?? 0)
   const cash = me.stand.cash
   const most = (flavor: Plan['flavor']) => {
     const costs: number[] = []
@@ -257,14 +258,9 @@ export function noonView(half: Day) {
   return {
     // Anybody on the boardwalk has heard about the bus by now.
     news: half.market.event === 'bus' ? events.bus.news : '',
-    waiting, cash, price: onSale(me).price, ceiling: priceCeiling(me), passed,
-    stands: half.results.map(r => ({
-      name: r.stand.name, price: onSale(r).price, sold: r.sold, left: r.quote.available - r.sold, cups: r.plan.cups,
-      drinks: (r.plan.cups ? r.quote.batches ?? [] : []).map(b => ({
-        flavor: b.flavor, sold: r.sales?.[b.flavor] ?? 0, left: b.cups - (r.sales?.[b.flavor] ?? 0) })),
-    })),
-    // costs[n - 1] is the price of making n more.
-    more: (me.quote.batches ?? []).map(b => ({ flavor: b.flavor, costs: most(b.flavor) })),
+    cash, passed: passed.length ? passed : ['Everybody who came by bought from you'],
+    // Each pitcher on your cart. costs[n - 1] is the price of making n more.
+    more: (me.quote.batches ?? []).map(b => ({ flavor: b.flavor, left: b.cups - (me.sales?.[b.flavor] ?? 0), costs: most(b.flavor) })),
   }
 }
 
@@ -294,7 +290,7 @@ export function mixes(run: Season, day: Day, seat = 0) {
   const me = day.results[seat]
   if (run.sealed || !me.plan.cups || !day.visits.length) return null
   const row = (r: DayResult) => ({ won: day.visits.length - r.tooPricey, value: dayValue(run, day, r) })
-  const pour = (recipe: Recipe) => row(again(run, day, seat, 'whatIf', { recipe }).result)
+  const pour = (recipe: Recipe) => keys.every(k => recipe[k] === me.plan.recipe[k]) ? row(me) : row(again(run, day, seat, 'whatIf', { recipe }).result)
   const { taste } = crowdOf(day.market)
   return { crowd: day.visits.length, yours: row(me), plain: pour(plain), favorite: pour(favoriteMix(day)),
     ...(keys.some(k => taste[k]) ? { usual: pour(usualMix(run, day.market)) } : {}) }

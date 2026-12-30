@@ -1,6 +1,6 @@
 # More levers for Market Week
 
-Status: approved by Jordan on December 29, 2026. "Call" marks a choice made for them.
+Status: approved by Jordan on December 29, 2026. "Call" marks a choice made for them. This is the plan for builds 10 and 11. Builds 12 and 14 changed how prices, noon and cold storage work, as described in `docs/market-week-decisions.md`.
 
 ## Why
 

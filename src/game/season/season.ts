@@ -3,10 +3,10 @@ import { emptyInventory } from '../engine'
 import { nextInt } from '../rng'
 import { calendar } from './calendar'
 import { announced, events } from './events'
-import { forecast, levered, marketFor, modern, pairs, quote, resolveDay, resolveMorning, splitBatch, validSplit } from './market'
+import { forecast, levered, marketFor, modern, onSale, pairs, quote, resolveDay, resolveMorning, splitBatch, validSplit } from './market'
 import { coolingFor, gearPrice, prices, roomFor } from './storage'
 import { choosePerk, rivalInfo, rivalIntent, rivalPlan, rivalSupplies } from './rivals'
-import { flavors, flexible, perks, sellers } from './types'
+import { arriving, flavors, flexible, perks, sellers } from './types'
 import type { Announcement, Equipment, Market, NoonCall, Perk, Plan, PriceChange, Resolution, Seller, Stand, Strategy, Variant } from './types'
 import type { Recipe } from '../types'
 
@@ -81,7 +81,7 @@ export function today(run: Season): Market {
   if (run.sealed) return run.sealed.market
   const market = marketFor(run.config.seed, run.history.length + 1, run.stands.length)
   if (market.day < run.config.days) market.tomorrow = forecast(run.config.seed, market.day, run.stands.length)
-  if (run.config.rules !== 6) return market
+  if ((run.config.rules ?? 3) < 6) return market
   const event = calendar(run.config.seed)[run.history.length]
   return { ...market, headline: event && announced(event) ? events[event].name : '', ...(event ? { event } : {}) }
 }
@@ -240,9 +240,15 @@ function validCall(call: NoonCall) {
   }
 }
 
-// Later prices reach later people, whoever sent the order.
-const validPrices = (changes: PriceChange[]) => Array.isArray(changes) && changes.every(({ at, price, time }, i) =>
-  Number.isSafeInteger(at) && at > (changes[i - 1]?.at ?? -1) && validPrice(price) && Number.isFinite(time) && time >= (changes[i - 1]?.time ?? 0))
+// The street only moves on, so each price finds more people served, or at
+// least more of them in view.
+const validPrices = (changes: PriceChange[]) => Array.isArray(changes) && changes.every((change, i) => {
+  const { at, price, time, underway = [] } = change
+  const before = changes[i - 1] ?? { at: -1, time: 0 }
+  return Number.isSafeInteger(at) && validPrice(price) && Number.isFinite(time) && time >= before.time &&
+    at >= before.at && arriving(change) >= arriving(before) && (at > before.at || arriving(change) > arriving(before)) &&
+    Array.isArray(underway) && underway.every(({ seat, direction }) => [0, 1, 2, 3].includes(seat) && Math.abs(direction) === 1)
+})
 
 export function validPlan(plan: Plan): boolean {
   const { edition, recipe, cups, price, extra } = plan
@@ -263,6 +269,7 @@ export function validPlan(plan: Plan): boolean {
 
 export function starterPlan(run: Season): Plan {
   const market = today(run)
+  const yesterday = run.history.at(-1)?.results[0]
   // Yesterday's carnival mix would be a poor start for an ordinary day.
   const last = run.history.findLast(d => !announced(d.market.event))?.results[0].plan
   const comparable = run.history.findLast(d => d.market.weather === market.weather && !d.market.event && d.results[0].sold)
@@ -270,7 +277,8 @@ export function starterPlan(run: Season): Plan {
   const plan: Plan = {
     edition: run.config.rules ?? 3,
     recipe: last?.recipe ?? { lemons: 2, sugar: 2, ice: 2 },
-    price: last?.price ?? 2,
+    // The sign still says what it said when you closed.
+    price: yesterday ? onSale(yesterday).price : 2,
     flavor: last?.flavor ?? 'classic',
     cups: comparable ? Math.min(market.visitors, Math.ceil(comparable.results[0].sold * 1.1)) :
       last?.cups ? Math.min(last.cups, Math.ceil(share * 1.5)) :
@@ -279,8 +287,18 @@ export function starterPlan(run: Season): Plan {
   if (last?.second && plan.cups >= 2) {
     plan.second = { ...last.second, cups: Math.min(plan.cups - 1, Math.max(1, Math.round(last.second.cups * plan.cups / last.cups))) }
   }
-  if (!quote(run.stands[0], market, plan).affordable) return fitPlan(run.stands[0], market, plan)
-  return plan
+  const fitted = (order: Plan) => {
+    const ready = prepareOrder(run, order, null)
+    return quote(ready, market, order).affordable ? order : fitPlan(ready, market, order)
+  }
+  // What you left plugged in stays on, even if the batch has to be smaller for
+  // it. Before edition 5 you chose what to run every day.
+  const cold = flexible(plan.edition) && market.day < run.config.days ? yesterday?.plan.cold : undefined
+  if (cold && purchaseCost({ ...plan, cold }) <= run.stands[0].cash) {
+    const chilled = fitted({ ...plan, cold })
+    if (chilled.cups) return chilled
+  }
+  return fitted(plan)
 }
 
 // Everything a stand must satisfy before its order can open or lock in.

@@ -1,15 +1,15 @@
 import { expect, it } from 'vitest'
 import { dispatch, exportRun } from '../../../mac/bridge'
 import { accounts } from './insights'
-import { answerNoon, callNoon, closeDay, commitMorning, exportSheet, planMorning, reprice } from './book'
+import { callNoon, closeDay, commitMorning, exportSheet, planMorning, reprice } from './book'
 import { calendar } from './calendar'
 import { announced, events } from './events'
 import { quote } from './market'
 import { sealSeason } from './online'
 import type { RoomView } from './online'
 import { createSeason, offersFor, openDay, prepareOrder, today } from './season'
-import type { Day, Move, Season } from './season'
-import { dayProgress, stillToCome } from './street'
+import type { Move, Season } from './season'
+import { dayProgress } from './street'
 import type { Plan } from './types'
 
 const base: Plan = { edition: 3, recipe: { lemons: 2.3, sugar: 2.1, ice: 2 }, flavor: 'classic', price: 1.9, cups: 6 }
@@ -66,34 +66,35 @@ it('stops at noon for one call, then closes on the ledger the web plays', () => 
   const { game: counter } = act('start', config)
   expect(counter.board.levers.flyer.price).toBe(3)
   expect(counter.board.gear.map((g: { key: string }) => g.key)).toEqual(['fridge','chest','jars','pitcher','tasting'])
-  const plan = { ...counter.plan, price: 2.6, cups: 6, flyer: 'mint' }
+  const plan = { ...counter.plan, price: 1.8, cups: 6, flyer: 'mint' }
   act('draft', { plan })
   const { game: half, save } = act('open')
   expect(half.receipt).toBe(false)
-  expect(half.noon.waiting).toBeGreaterThan(0)
+  expect(half.open.live).toBe(false)
+  expect(half.noon.more[0]).toMatchObject({ flavor: plan.flavor, left: 6 - half.closed.results[0].sold })
   expect(half.closed.street.noon).toBe(half.closed.street.duration)
   expect(half.stands[0].cash).toBe(half.noon.cash)
   expect(() => act('draft', { plan })).toThrow(/open/)
   expect(() => act('open')).toThrow(/open/)
   // Closing the app here comes back to the same call.
   expect(act('load', save).game).toEqual(half)
-  const call = { kind: 'price', price: 1.8 } as const
-  const { game: closed } = act('noon', { price: 1.8 })
+  const more = { flavor: plan.flavor, cups: 2 }
+  const { game: closed } = act('noon', more)
   expect(closed.receipt).toBe(true)
   expect(closed.noon).toBeUndefined()
   const me = closed.closed.results[0]
   expect(me.sold).toBeGreaterThan(me.noon.sold)
-  expect([me.posted, me.sale.price, me.till.at(-1)]).toEqual(['$2.60 → $1.80', 1.8, me.revenue])
-  expect(closed.closed.after.noon.title).toBe('You cut the price to $1.80')
+  expect([me.posted, me.sale.cups, me.till.at(-1)]).toEqual(['$1.80', 8, me.revenue])
+  expect(closed.closed.after.noon.title).toMatch(/You made 2 more/)
   // The street picks up exactly where the morning left it.
   expect(closed.closed.street.noon).toBe(half.closed.street.noon)
   expect(closed.closed.street.walks.slice(0, half.closed.visits.length)).toEqual(half.closed.street.walks)
   const start = planMorning(createSeason(config))
-  const web = callNoon(commitMorning({ session: { ...start, draft: { plan } }, records: [] }), call)
+  const web = callNoon(commitMorning({ session: { ...start, draft: { plan } }, records: [] }), { kind: 'more', ...more })
   expect(JSON.parse(exportRun())).toEqual(JSON.parse(JSON.stringify(exportSheet(web.session!))))
-  expect(() => act('noon', { price: 1.8 })).toThrow(/closed/)
+  expect(() => act('noon')).toThrow(/closed/)
   act('continue')
-  expect(() => act('noon', { price: 1.8 })).toThrow(/no noon call/)
+  expect(() => act('noon')).toThrow(/no noon call/)
 })
 
 it('takes new prices all day and closes on the ledger the web plays', () => {
@@ -102,20 +103,23 @@ it('takes new prices all day and closes on the ledger the web plays', () => {
   const plan = { ...counter.plan, price: 2.6, cups: 6 }
   act('draft', { plan, pick: null })
   const { game: half } = act('open')
-  expect(half.open).toEqual({ clock: 0, live: true, ceiling: null, asking: false })
+  expect(half.open).toEqual({ clock: 0, live: true, ceiling: null })
   const { game: cheaper } = act('price', { price: 2.2, clock: 8 })
   expect(cheaper.open.clock).toBe(8)
   expect(cheaper.closed.results[0].posted).toBe('$2.60 → $2.20')
-  expect(cheaper.noon.price).toBe(2.2)
+  expect(cheaper.closed.results[0].sale.price).toBe(2.2)
+  // The same button works while the stand waits at noon.
+  const noon = cheaper.closed.street.duration
+  expect(act('price', { price: 2, clock: noon }).game).toMatchObject({ open: { clock: noon }, noon: { cash: cheaper.noon.cash } })
   const more = { flavor: plan.flavor, cups: 2 }
-  const { game: afternoon, save } = act('noon', { price: 2, more })
+  const { game: afternoon, save } = act('noon', more)
   expect(afternoon.receipt).toBe(false)
   expect(afternoon.noon).toBeUndefined()
   const { street, visits, results: [me] } = afternoon.closed
   expect(afternoon.open.clock).toBeCloseTo(street.noon, 9)
   // The cart holds the day's takings until closing, like a finished day.
   expect(afternoon.stands[0].cash).toBe(me.stand.cash)
-  // The till counts what each buyer paid, in the order they paid it.
+  // The till counts what each buyer paid, which is what the sign said.
   const paid = visits.filter((v: { winner: number }) => v.winner === 0).map((v: { paid: number }) => v.paid)
   paid.forEach((_: number, i: number) => expect(me.till[i + 1] - me.till[i]).toBeCloseTo(paid[i], 9))
   // Leaving the app keeps the moment. Coming back carries on from it.
@@ -130,7 +134,7 @@ it('takes new prices all day and closes on the ledger the web plays', () => {
   expect(closed.closed.after.mix.crowd).toBe(visits.length)
   const start = planMorning(createSeason(config))
   let web = commitMorning({ session: { ...start, draft: { plan, pick: null } }, records: [] })
-  web = closeDay(answerNoon(reprice(web, 2.2, 8), { price: 2, more }))
+  web = closeDay(callNoon(reprice(reprice(web, 2.2, 8), 2, noon), { kind: 'more', ...more }))
   expect(JSON.parse(exportRun())).toEqual(JSON.parse(JSON.stringify(exportSheet(web.session!))))
   expect(() => act('price', { price: 1, clock: 50 })).toThrow(/closed/)
 })
@@ -156,7 +160,7 @@ it.each(['carnival', 'bus', 'shower'] as const)('tells the phone the news, and n
   const hinted = (text: unknown) => new RegExp(events[kind].name + '|"' + kind + '"', 'i').test(JSON.stringify(text))
   while (game.market.day < on + 1) {
     act('open')
-    act('noon', { price: game.plan.price })
+    act('noon')
     game = act('close').game
     if (game.market.day === on) {
       expect(game.closed.bulletin).toEqual(announced(kind) ? { kind, title: events[kind].name, detail: events[kind].news } : undefined)
@@ -170,7 +174,7 @@ it.each(['carnival', 'bus', 'shower'] as const)('tells the phone the news, and n
   game = act('open').game
   expect(game.noon.news).toBe(kind === 'bus' ? events.bus.news : '')
   expect(hinted({ ...game, noon: null })).toBe(announced(kind))
-  game = act('noon', { price }).game
+  game = act('noon').game
   expect(game.closed.street.turn?.kind).toBe(announced(kind) ? undefined : kind)
   expect(game.closed.shower?.soundtrack).toBe(kind === 'shower' ? 'Rain Check' : undefined)
   // The top of the screen still describes an ordinary day.
@@ -178,11 +182,11 @@ it.each(['carnival', 'bus', 'shower'] as const)('tells the phone the news, and n
   const { turn } = game.closed.street
   if (turn) {
     // Then the music follows the sky, whatever the player does next.
-    expect(act('clock', turn.time - 0.1).game).toMatchObject({ soundtrack: game.soundtrack, open: { asking: false } })
-    const { game: now } = act('clock', turn.stop)
-    expect(now).toMatchObject({ market: { event: kind }, open: { asking: true } })
+    expect(act('clock', turn.time - 0.1).game.soundtrack).toBe(game.soundtrack)
+    const { game: now } = act('clock', turn.time)
+    expect(now.market.event).toBe(kind)
     expect(now.soundtrack).toBe(kind === 'shower' ? 'Rain Check' : game.soundtrack)
-    expect(act('price', { price: price - 0.1, clock: turn.stop }).game).toMatchObject({ soundtrack: now.soundtrack, open: { asking: false } })
+    expect(act('price', { price: Math.round(price * 100 - 10) / 100, clock: turn.time + 1 }).game.soundtrack).toBe(now.soundtrack)
   }
   const { closed, ledger } = act('close').game
   expect(closed.after.event).toMatchObject({ kind, title: events[kind].name })
@@ -190,7 +194,7 @@ it.each(['carnival', 'bus', 'shower'] as const)('tells the phone the news, and n
   expect(JSON.parse(exportRun()).daysPlayed[on].market).toMatchObject({ event: kind, headline: events[kind].name })
 })
 
-// The phone reads the clock and counts the people to come for itself.
+// The phone reads the clock for itself.
 it('keeps the surprises the iPhone tests play current', async () => {
   const days = (['bus', 'shower'] as const).map(kind => {
     const seed = 1 + Array.from({ length: 400 }, (_, i) => calendar(i + 1).indexOf(kind)).findIndex(on => on > 1 && on < 5)
@@ -199,19 +203,19 @@ it('keeps the surprises the iPhone tests play current', async () => {
     const cash: number[] = []
     const open = () => {
       act('open')
-      return game = act('noon', { price: game.plan.price }).game
+      return game = act('noon').game
     }
     while (game.market.day < day) {
       open()
       cash.push(act('close').game.stands[0].cash)
       game = act('continue').game
     }
-    const { street, visits } = open().closed
+    const { street } = open().closed
     const { turn, duration } = street
-    const at = [...Array.from({ length: 13 }, (_, i) => duration * i / 12), turn.time - 0.01, turn.time, turn.time + 0.01, turn.stop].sort((a, b) => a - b)
-    const samples = at.map(time => [time, dayProgress(street, time), stillToCome({ visits } as unknown as Day, street, time)])
-    // One lower price for whoever is left, posted while the street waits.
-    game = act('price', { price: Math.round(game.plan.price * 100 - 30) / 100, clock: turn.stop }).game
+    const at = [...Array.from({ length: 13 }, (_, i) => duration * i / 12), turn.time - 0.01, turn.time, turn.time + 0.01].sort((a, b) => a - b)
+    const samples = at.map(time => [time, dayProgress(street, time)])
+    // One lower price for whoever is left, a second after it starts.
+    game = act('price', { price: Math.round(game.plan.price * 100 - 30) / 100, clock: turn.time + 1 }).game
     cash.push(act('close').game.stands[0].cash)
     return { kind, seed, day, turn, samples, cash }
   })

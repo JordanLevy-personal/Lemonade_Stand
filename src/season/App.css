@@ -313,8 +313,6 @@ body:has(.season)::before { display: none; }
 .season .receipt h2 { margin-bottom: 8px; }
 .season .receipt p { margin: 7px 0 10px; }
 .season .advice { padding: 9px 12px; background: #f8eab3; border-radius: 10px; }
-.season .service progress { width: 100%; accent-color: #07815e; }
-.season .service .line { margin-top: 15px; }
 .season .ledger { background: var(--paper); padding: 11px 16px; }
 .season .choices button[aria-pressed="true"]:hover:not(:disabled) { background: #d4f2cc; }
 @container (max-width: 640px) {
@@ -444,7 +442,6 @@ body:has(.season)::before { display: none; }
     border-radius: 0;
   }
   .season[data-phase="simulating"] .park { flex: 1 0 295px; height: auto; }
-  .season[data-phase="simulating"] .service .line { margin-top: 9px; }
   .season[data-phase="simulating"] .park:not(.terraces) .street {
     top: auto;
     bottom: 23%;
@@ -475,7 +472,7 @@ body:has(.season)::before { display: none; }
   padding: 8px 13px;
   border-radius: 99px;
 }
-.season[data-phase="simulating"] .park { height: clamp(212px, min(44cqw,100dvh - 362px), 374px); }
+.season[data-phase="simulating"] .park { height: clamp(212px, min(44cqw,100dvh - 330px), 374px); }
 .season[data-phase="simulating"] .street { inset: 26% 0 26%; }
 .season[data-phase="simulating"] .stall { width: 22.67%; }
 .season[data-phase="simulating"] .stalls-1 .stall { width: 38%; }
@@ -495,8 +492,7 @@ body:has(.season)::before { display: none; }
 .season[data-phase="simulating"] .chalk.sold-out { background: #b02b43; }
 .season[data-phase="simulating"] .chalk.sold-out b { color: white; }
 .season[data-paused="true"] :is(.near-drops,.far-drops,.sale) { animation-play-state: paused; }
-.season .pour-count { display:flex; flex-wrap:wrap; gap:5px 16px; justify-content:center; }
-.season .pour-count span::before, .season .flavor-margin::before {
+.season .flavor-margin::before {
   content: '';
   display: inline-block;
   width: 10px;
@@ -520,8 +516,6 @@ body:has(.season)::before { display: none; }
   .season[data-phase="simulating"] .rail > button:not(.gold) { flex-shrink: 0; }
   .season[data-phase="simulating"] .rail button { padding-inline: 7px; }
   .season[data-phase="simulating"] .segments { width:auto; }
-  .season .service .line { grid-template-columns: 1fr 2fr 1fr; display: grid; }
-  .season .service .line > b:last-child { text-align: right; }
 }
 @media (prefers-reduced-motion: reduce) {
   .season .market-crowd .walking { display: none; }
@@ -641,11 +635,7 @@ body:has(.season)::before { display: none; }
   .season[data-phase="simulating"] .forecast { grid-area: forecast; padding-block: 5px; }
   .season[data-phase="simulating"] .park { grid-area: park; height: 100%; }
   .season[data-phase="simulating"] .service { grid-area: scores; overflow: auto; margin: 5px; padding: 8px; }
-  .season[data-phase="simulating"] .news { display: none; }
   .season[data-phase="simulating"] .rail { grid-area: controls; position: static; padding: 6px 12px 9px; }
-  .season[data-phase="simulating"] .service .line { display: grid; grid-template-columns: auto auto; row-gap: 0; margin-top: 4px; }
-  .season[data-phase="simulating"] .service .line b:last-child { grid-area: 1/2; text-align: right; }
-  .season[data-phase="simulating"] .pour-count { grid-column: 1 / -1; gap: 0 6px; font-size: .9em; justify-content: start; }
   .season[data-phase="simulating"] .street { top: max(52px,25%); }
   .season[data-phase="simulating"] .chalk { font-size: .85em; white-space: nowrap; }
   .season[data-phase="simulating"] .stalls-4 .chalk > span { display: none; }
@@ -768,23 +758,24 @@ body:has(.season)::before { display: none; }
 .season .room-banner { position: relative; z-index: 1; background: #ffe9a6; padding: 7px 14px; font-weight: 700; }
 .season[data-phase="simulating"] .room-banner { position: absolute; z-index: 6; top: calc(58px + var(--safe-top)); left: 50%; translate: -50%; padding: 6px 14px; border-radius: 14px; width: max-content; max-width: 90%; }
 
-/* Noon. The street above stands still while you decide. */
-.season .noon table { margin: 0; }
-.season .noon tbody th { text-align: left; font-weight: 750; }
-.season .noon .pour-count { justify-content: flex-start; }
-.season .noon th:last-child { text-align: left; }
-.season .noon :is(th,td):last-child { padding-left: 14px; }
-.season .waiting b { font-size: 1.25em; }
-.season .passed { margin: 7px 0; padding: 7px 12px; list-style: none; border-radius: 10px; background: #fff0bf; }
-.season :is(.call, .pricing) { margin-top: 7px; padding: 7px 12px; border-radius: 12px; background: #dcf3ef; }
-.season .service :is(.call, .pricing) .line { display: flex; margin-top: 0; }
-.season :is(.call, .pricing) .line > b { font-size: 1.12em; }
-.season :is(.call, .pricing) .stepper { background: var(--paper); }
-.season :is(.call, .pricing) .stepper button { min-width: 44px; min-height: 40px; }
-.season :is(.call, .pricing) p { margin-top: 3px; font-size: .95em; }
-.season .call .segments { margin-top: 8px; }
-.season .noon + .rail { flex-wrap: wrap; }
-.season .noon + .rail button { min-height: 44px; flex: 1; white-space: normal; line-height: 1.1; }
+/* While the stand is open you see your price and everybody's money. At noon
+   the money makes way for what you can still change. */
+.season .pricing { padding: 7px 12px; border-radius: 12px; background: #dcf3ef; }
+.season .pricing + .pricing { margin-top: 8px; }
+.season .pricing .line > b { font-size: 1.12em; }
+.season .pricing .stepper { background: var(--paper); }
+.season .pricing .stepper button { min-width: 44px; min-height: 40px; }
+.season .pricing p { margin-top: 3px; font-size: .95em; }
+.season .pricing .segments { margin-top: 8px; }
+.season .purses { display: grid; grid-template-columns: repeat(auto-fit,minmax(118px,1fr)); gap: 5px 28px; margin: 0 6px; font-size: 1.1em; font-weight: 750; }
+.season .pricing + .purses { margin-top: 11px; }
+.season .purses div { display: flex; justify-content: space-between; gap: 8px; }
+.season .purses dd { margin: 0; font-variant-numeric: tabular-nums; }
+.season .noon { display: grid; gap: 8px; }
+.season .noon .rival-news { margin: 0 0 8px; font-weight: 750; }
+.season .passed { padding: 8px 12px; border-radius: 10px; background: #fff0bf; }
+.season .passed p { margin-top: 2px; }
+.season .noon + .rail button { flex: 1; }
 .season .verdict { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: #fff0bf; }
 .season .verdict .line { font-size: 1.12em; }
 .season .verdict p { margin-top: 4px; }
@@ -813,38 +804,21 @@ body:has(.season)::before { display: none; }
 .season .ants g:nth-child(even) { animation-delay: -.55s; }
 @keyframes march { 50% { translate: 2px 1px; } }
 
-@media (min-width: 600px) {
-  .season .calls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-}
-
-/* A laptop window is wide but short. Give up some street to keep the price
-   and the noon choices on screen. */
 @media (min-width: 760px) and (min-height: 526px) {
-  .season[data-phase="simulating"]:has(.pricing, .noon) .park { height: clamp(212px, min(44cqw,100dvh - 440px), 374px); }
-  .season .noon { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 18px; align-items: center; }
-  .season .noon .passed { margin-top: 0; }
-  .season .noon .call .line { flex-wrap: wrap; }
+  .season .noon { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 14px; }
 }
 
+/* A phone on its side. The panel is a column beside the street. */
 @media (orientation: landscape) and (max-height: 525px) and (min-width: 600px) {
-  .season[data-calling] { grid-template-columns: minmax(0,1fr) calc(336px + var(--safe-right)); }
-  .season .noon :is(th,td) { padding-block: 2px; }
-  .season .noon { padding-block: 5px; }
-  .season .noon .waiting { font-size: .95em; line-height: 1.15; }
-  .season .noon .passed { margin-block: 4px; padding: 4px 8px; font-size: .87em; line-height: 1.2; }
-  .season .noon :is(.waiting, .rival-news) { display: inline; margin: 0; padding: 0; background: none; font-size: .95em; line-height: 1.15; }
-  .season .noon .waiting:has(+ .rival-news)::after { content: '. '; }
-  .season .noon:has(.rival-news) :is(th,td) { padding-block: 0; }
-  .season .calls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
-  .season .calls .hint { display: none; }
-  .season .service :is(.call, .pricing) { margin-top: 5px; padding: 5px 8px; }
-  .season .service .call .line { display: grid; grid-template-columns: none; gap: 3px; }
-  .season .service .call .line .stepper { grid-area: auto; justify-self: start; }
-  .season .service :is(.call, .pricing) .stepper input { width: 48px; padding: 0; }
-  .season .service :is(.call, .pricing) .stepper button { min-width: 42px; min-height: 36px; }
+  .season[data-phase="simulating"]:has(.noon) { grid-template-columns: minmax(0,1fr) calc(304px + var(--safe-right)); }
+  .season .service .pricing { padding: 5px 8px; }
   .season .service .pricing .line { gap: 4px; }
-  .season .service .pricing .line > b { font-size: 1em; }
-  .season .service :is(.call, .pricing) p { margin-top: 3px; font-size: .88em; line-height: 1.15; }
+  .season .service .pricing p { font-size: .88em; }
+  .season .service .pricing .stepper input { width: 48px; padding: 0; }
+  .season .service .purses { grid-template-columns: none; }
+  .season .noon { align-content: start; gap: 6px; }
+  .season .noon .rival-news { margin-bottom: 6px; }
+  .season .noon :is(.passed, .rival-news) { padding: 5px 9px; font-size: .92em; line-height: 1.2; }
 }
 
 /* Event days. The scenery sits behind the carts. A callout reads over the sky,

@@ -1,10 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { formatBusinessClock } from '../../game/daylight'
 import { storageKey } from '../../game/season/book'
 import { PROTOCOL, sealSeason, seatSession } from '../../game/season/online'
 import type { ClientMessage, RoomView, ServerMessage } from '../../game/season/online'
 import { createSeason, openDay } from '../../game/season/season'
 import type { Move, Season as Run } from '../../game/season/season'
+import { dayProgress, promenade } from '../../game/season/street'
 import Season from '../Season'
 import { readCode, roomLink, roomsKey } from './rooms'
 
@@ -120,7 +122,7 @@ it('plays from the lobby to the next morning without touching the solo save', ()
 
   run = openDay(run, [lock.move, { plan: { ...lock.move.plan, price: 1.85 }, pick: null }])
   room({ phase: 'receipt', elapsed: 0 })
-  expect(screen.getByText('Open for business')).toBeTruthy()
+  expect(screen.getByLabelText('Market time 8:00 AM')).toBeTruthy()
   expect(screen.queryByRole('button', { name: /Pause|2×/ })).toBeNull()
   click(/^See receipt$/)
   expect(screen.getByText('Day 1 receipt')).toBeTruthy()
@@ -169,7 +171,7 @@ it('reconnects by itself, keeps edits on the device and returns to a day in prog
   const plan = seatSession(view()).draft.plan
   run = openDay(run!, [{ plan, pick: null }, { plan, pick: null }])
   room({ phase: 'receipt', elapsed: 6000 })
-  expect(screen.getByRole('progressbar', { name: 'Day progress' })).toHaveValue(6)
+  expect(screen.getByLabelText('Market time ' + formatBusinessClock(dayProgress(promenade(run.history[0]), 6)))).toBeTruthy()
   FakeSocket.last.drop()
   act(() => vi.advanceTimersByTime(3000))
   FakeSocket.last.open()

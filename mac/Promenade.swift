@@ -69,14 +69,11 @@ struct ServiceTimeline: Decodable {
         let flyer: Bool?
         let wear: String?
     }
-    // A bus or a shower in the middle of the day. The street stops by itself at
-    // `stop` so you can answer it. That is missing once you have, or when you
-    // have nothing left to sell.
+    // A bus or a shower in the middle of the day, and the first person after it.
     struct Turn: Decodable {
         let kind: String
         let time, share: Double
-        let at, expected: Int
-        let stop: Double?
+        let at: Int
     }
     // A line worth reading out as the day goes by.
     struct Call: Decodable, Equatable {
@@ -127,19 +124,6 @@ struct Promenade {
         let part = walks.filter { $0.handoff >= from.time && $0.handoff < to.time }
         let passed = part.reduce(0.0) { $0 + max(0,min(1,(t - $1.start) / ($1.handoff + 1.7 - $1.start))) } / Double(max(1,part.count))
         return from.share + (to.share - from.share) * passed
-    }
-    // How many have come into view. Everybody after them sees a new price.
-    func arrived(at time: Double) -> Int { (walks.lastIndex { $0.start <= time } ?? -1) + 1 }
-    // Everybody still on their way, with those `waiting` for the afternoon. A
-    // surprise changes the number only once it has started.
-    func coming(at time: Double, waiting: Int = 0) -> Int {
-        if let turn, time < turn.time { return turn.expected - arrived(at:time) }
-        return walks.count + waiting - arrived(at:time)
-    }
-    // The next moment the street stops by itself.
-    func stop(after time: Double) -> Double {
-        if let stop = turn?.stop, time < stop { return stop }
-        return duration
     }
     func call(at time: Double) -> ServiceTimeline.Call? { calls.last { $0.time <= time && time < $0.time + 5 } }
     // How far a sudden shower has set in, from 0 to 1.

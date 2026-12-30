@@ -1,6 +1,6 @@
 // JavaScriptCore entry point. No browser globals or separate game simulation.
-import { answerNoon, closeDay, commitMorning, exportSheet, pack, planMorning, reprice, unanswered, unpack } from '../src/game/season/book'
-import type { Book, Draft, NoonAnswer } from '../src/game/season/book'
+import { callNoon, closeDay, commitMorning, exportSheet, pack, planMorning, reprice, unpack } from '../src/game/season/book'
+import type { Book, Draft } from '../src/game/season/book'
 import { announcement, fitPlan, prepareOrder, createSeason, offersFor, standings, today, validPlan, variants } from '../src/game/season/season'
 import type { Config, Day } from '../src/game/season/season'
 import { askedOf, flavorInfo, onSale, perkInfo, priceCeiling, quote, supplySavings, takingsAt } from '../src/game/season/market'
@@ -12,13 +12,15 @@ import { emptyInventory } from '../src/game/engine'
 import { lightFrames, promenade } from '../src/game/season/street'
 import { soundtrack } from '../src/game/season/soundtrack'
 import { flexible } from '../src/game/season/types'
+import type { Flavor } from '../src/game/season/types'
 import { postedPrice, tip, weather } from '../src/season/ui'
 
 type Action =
   | { kind: 'load'; data: string } | { kind: 'start'; data: Config }
   | { kind: 'room'; data: { view: RoomView; saved?: { day: number; draft: Draft } } }
-  | { kind: 'draft'; data: Draft } | { kind: 'noon'; data: NoonAnswer }
-  // Where the street is, in seconds. A new price reaches whoever comes next.
+  // Extra cups to make at noon, if any.
+  | { kind: 'draft'; data: Draft } | { kind: 'noon'; data: { flavor: Flavor; cups: number } | null }
+  // Where the street is, in seconds. Everybody not served by then pays a new price.
   | { kind: 'price'; data: { price: number; clock: number } } | { kind: 'clock'; data: number }
   | { kind: 'open' | 'continue' | 'fit' | 'close' }
 
@@ -36,7 +38,7 @@ function update(action: Action): Book {
     return { ...book, session: planMorning(run) }
   }
   if (s.receipt) throw Error('Already closed for the day.')
-  if (action.kind === 'noon') return answerNoon(book, action.data)
+  if (action.kind === 'noon') return callNoon(book, action.data ? { kind: 'more', ...action.data } : { kind: 'hold' })
   if (action.kind === 'price') return reprice(book, action.data.price, action.data.clock)
   if (action.kind === 'clock') return s.open ? { ...book, session: { ...s, clock: action.data } } : book
   if (action.kind === 'close') return closeDay(book)
@@ -124,7 +126,7 @@ function snapshot(candidate: Book) {
     } : open ? { ...traded(open), feedback: [], news: '' } : null,
     // A live stand takes a new price at any time and stays open to the end.
     // Mornings saved before build 12 have no clock and were left at noon.
-    ...(open ? { open: { clock, live: flexible(plan.edition), ceiling: priceCeiling(open.results[0]), asking: unanswered(s) } } : {}),
+    ...(open ? { open: { clock, live: flexible(plan.edition), ceiling: priceCeiling(open.results[0]) } } : {}),
     ...(open?.waiting === undefined ? {} : { noon: noonView(open) }),
   }}
 }

@@ -40,11 +40,11 @@ Two parts of the game run out of things to say. Once you know the weather's reci
 
 - The bus is news at noon, when you can still make more cups. The limit is the people you expect plus 20, which gives nothing away. It arrives at about 2 PM.
 - The shower starts somewhere between half past twelve and two. It was going to be one to three and take 40¢, but by then too few people were left for any price to matter.
-- The street stops just after either one starts, if you have cups left, and offers the price: "Keep $2.25" or "Charge $1.85" (call). "See receipt" stops there first. A surprise you can't answer would only be bad luck.
-- A price posted after it starts is your answer, so the street stops only once. Closing the game while it waits brings the question back.
+- The street carries on when either one starts. A callout names it, and nobody new turns up for two and a half seconds, which is time to look up and change the price. Build 13 stopped the street here and asked. Jordan called that bizarre, so build 14 dropped it.
+- "See receipt" goes straight to the receipt.
 - The sky, the weather label and the song change when the shower starts, and not before.
-- Until it starts, nothing on screen gives it away: not the count of people still to come, not the pace of the clock, not the page's debug text. One hint remains. Everybody ahead of it is served first, so the street is quiet for the last few seconds.
-- When a rival sells out, a short callout says so. The street does not stop for it.
+- Until it starts, nothing on screen gives it away: not the pace of the clock, not the page's debug text. One hint remains. Everybody ahead of it is served first, so the street is quiet for the last few seconds.
+- A rival that sells out has "Sold out" on its sign, and no callout.
 
 ## What the street looks like
 

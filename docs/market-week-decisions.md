@@ -170,13 +170,24 @@ These scripts compare rules. They cannot say whether a decision was enjoyable.
 
 Web and iPhone solo games started from build 12 use edition 5. Markets begun under edition 4 finish under its rules.
 
-- **The price can change whenever the stand is open.** The street waits while you choose. The new price reaches everybody who has not come into view yet, so the same people walk by whatever you do. Each one judges the price that was showing when they arrived.
-- **Noon is only for making more cups.** You can set a new price in the same step.
+- **The price can change whenever the stand is open.** The sign changes at once and the street carries on. Everybody pays what the sign says when they reach the stand. The same people walk by whatever you do.
+- **Noon is only for making more cups.** The price works there as it does all day.
 - **The fridge keeps 40 lemons and the freezer keeps 60 ice.** Each costs $7 and 50¢ a night. You can own both and run either or both. Lemons no longer go in the freezer.
+
+### What build 14 changed
+
+Jordan played build 13 on December 30 and found four things wrong with these rules in practice. The fixes apply to markets already under way.
+
+- **The iPhone let you run only one appliance.** The rules have allowed both since build 12. The phone's screen checked for edition 5 exactly, so edition 6 markets got the old one-or-the-other picker. Both appliances now have a switch in every market. A new one comes switched on if you can pay for the night, and a switch stays how you left it.
+- **The street paused for a price, a bus and a shower.** Nothing pauses it now except the player, the menu, leaving the app, and noon.
+- **People already in view paid the old price.** The sign said one thing and the till another. Now everybody judges and pays the sign they read at the stand. After a raise, somebody already on their way buys only if the stand would still have been their pick, so a low sign cannot bait them. After a cut, somebody walking past because of the price may stop. Prices posted before build 14 replay as they were played.
+- **Each morning went back to yesterday's opening price.** It now starts from the last price on the sign.
+
+The live screen lost its counts of people to come, cups left and cups sold, the sales total and the progress bar. The clock, the price signs, "Sold out" and each stand's cash are what remains. Noon says why people passed by, how many cups you have left and what more would cost.
 
 ### Does the price need a waiting time?
 
-No. These are 200 matched 14-day markets, starting at 5001, against all three rivals. Each script reads the street a set number of times a day and moves the price toward what sales so far suggest. The control answers noon with extra cups and never touches its price. It ended with $171.07 on average and won 33%.
+No. These are 200 matched 14-day markets, starting at 5001, against all three rivals. Each script reads the street a set number of times a day and moves the price toward what sales so far suggest. It does so between two customers, so nobody is on their way. The control answers noon with extra cups and never touches its price. It ended with $171.07 on average and won 33%.
 
 | Price checks a day | Changes made | Cash against the control | Wins |
 | --- | ---: | ---: | ---: |

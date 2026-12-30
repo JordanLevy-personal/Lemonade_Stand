@@ -13,7 +13,7 @@ import { defaultBalanceConfig as balance } from '../src/game/balance'
 import { emptyInventory } from '../src/game/engine'
 import { announced, events } from '../src/game/season/events'
 import { accounts, dayValue, noonView } from '../src/game/season/insights'
-import { fatigue, flavorInfo, quote, splitBatch, tastePanel } from '../src/game/season/market'
+import { fatigue, flavorInfo, priceCeiling, quote, splitBatch, tastePanel } from '../src/game/season/market'
 import { createSeason, fitPlan, offersFor, openMorning, playDay, prepareOrder, purchaseCost, rivalOrder, strategies, today } from '../src/game/season/season'
 import { ants, coolingFor, gearPrice, roomIn, spoilage, storeOvernight } from '../src/game/season/storage'
 import type { Weather } from '../src/game/types'
@@ -292,19 +292,19 @@ function order(run: Season, p: Policy) {
   return {plan,pick}
 }
 
-// Decide from the noon panel alone. The pace of the morning is the only
-// guide to the afternoon, as it is for a player.
+// Decide from what a player could see by noon. The pace of the morning is the
+// only guide to the afternoon.
 function atNoon(run: Season, move: { plan: Plan; pick: Perk | null }, p: Policy): NoonCall {
   const half = openMorning(run,move)
-  const view = noonView(half)
-  const you = view.stands[0]
+  const [you] = half.results
+  const left = you.quote.available - you.sold
   const { plan } = move
   const change = (step: number): NoonCall => {
     const price = Math.round(Math.max(0.05, plan.price + step) * 20) / 20
-    return { kind:'price', price: Math.min(view.ceiling ?? price, price) }
+    return { kind:'price', price: Math.min(priceCeiling(you) ?? price, price) }
   }
   const make = (cups: number): NoonCall => {
-    const best = view.more.find(b => b.flavor === plan.flavor)!
+    const best = noonView(half).more.find(b => b.flavor === plan.flavor)!
     const n = Math.min(cups, best.costs.length)
     return n > 0 ? { kind:'more', flavor:plan.flavor, cups:n } : { kind:'hold' }
   }
@@ -312,15 +312,15 @@ function atNoon(run: Season, move: { plan: Plan; pick: Perk | null }, p: Policy)
   if (p.noon === 'raise') return change(0.2)
   if (p.noon === 'double') return make(Math.max(1, Math.round(plan.cups / 2)))
   const seen = half.visits.length
-  const pace = you.sold / seen * view.waiting
+  const pace = you.sold / seen * half.waiting!
   // A share of a busload, for somebody who heard it was coming.
-  const bus = half.market.event === 'bus' ? (p.nerve ?? 0) * 16 / view.stands.length : 0
-  const need = pace + (you.left ? 0 : half.results[0].soldOut * 0.5) + bus
+  const bus = half.market.event === 'bus' ? (p.nerve ?? 0) * 16 / half.results.length : 0
+  const need = pace + (left ? 0 : you.soldOut * 0.5) + bus
   const unit = supplies.reduce((n,k) => n + plan.recipe[k] * half.market.prices[k],0) * 1.25 + flavorInfo[plan.flavor].cost
-  if (p.noon !== 'price' && need > you.left * 1.15 + 1 && plan.price - unit > 0.1) return make(Math.round(need - you.left))
+  if (p.noon !== 'price' && need > left * 1.15 + 1 && plan.price - unit > 0.1) return make(Math.round(need - left))
   if (p.noon !== 'more' && !flexible(p.rules)) {
-    if (pace < you.left * 0.75) return change(-0.2)
-    if (need > you.left * 1.15 + 1) return change(0.2)
+    if (pace < left * 0.75) return change(-0.2)
+    if (need > left * 1.15 + 1) return change(0.2)
   }
   return { kind:'hold' }
 }

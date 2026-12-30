@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { answerNoon, closeDay, commitMorning, planMorning, reprice, unanswered } from './book'
+import { callNoon, closeDay, commitMorning, planMorning, reprice } from './book'
 import type { Book } from './book'
 import { calendar } from './calendar'
 import { announced, events, newsFor, publicMarket } from './events'
 import { aftermath, morning, noonView } from './insights'
-import { marketFor, neighborhood } from './market'
+import { askedOf, marketFor, neighborhood } from './market'
 import { review } from './review'
 import { createSeason, fitPlan, playDay, starterPlan, today } from './season'
 import type { Config, Day, Season } from './season'
 import { soundtrack } from './soundtrack'
-import { dayProgress, nextArrival, promenade, stillToCome } from './street'
+import { dayProgress, promenade } from './street'
 import { eventKinds } from './types'
 import type { EventKind, Market, Plan } from './types'
 
@@ -36,7 +36,7 @@ const opened = (run: Season, plan: Partial<Plan> = {}): Book => {
 }
 const afternoon = (run: Season, plan: Partial<Plan> = {}) => {
   const book = opened(run, plan)
-  return answerNoon(book, { price:book.session!.draft.plan.price })
+  return callNoon(book, { kind:'hold' })
 }
 const shown = (book: Book) => book.session!.open!
 // The same day as it would have been with nothing going on.
@@ -57,12 +57,11 @@ describe('a surprise on the street', () => {
       expect(street.calls.filter(c => c.time < time)).toEqual(ordinary.calls.filter(c => c.time < time))
       expect(street.noon).toBe(ordinary.noon)
       // Until somebody from further back would have come into view, the clock
-      // and the count of people still to come are those of any other day.
+      // is that of any other day.
       const until = Math.min(time, ...ordinary.walks.slice(at).map(w => w.start))
       expect(until).toBeGreaterThan(street.noon!)
       for (let t = 0; t < until; t += 0.5) {
         expect(dayProgress(street, t)).toBeCloseTo(dayProgress(ordinary, t), 9)
-        expect(stillToCome(day, street, t)).toBe(stillToCome(usual, ordinary, t))
       }
     }
   })
@@ -72,8 +71,7 @@ describe('a surprise on the street', () => {
       const day = shown(afternoon(run)), { walks, turn, duration } = promenade(day)
       const { at, expected } = day.turn!
       expect(walks.slice(0, at).every(w => w.handoff < turn!.time)).toBe(true)
-      expect(walks.slice(at).every(w => w.start > turn!.stop!)).toBe(true)
-      expect(turn!.stop).toBeGreaterThan(turn!.time)
+      expect(walks.slice(at).every(w => w.start > turn!.time + 2.5)).toBe(true)
       expect(turn).toMatchObject({ kind, expected })
       const street = promenade(day), hour = 8 + 10 * dayProgress(street, turn!.time)
       if (kind === 'bus') expect(Math.abs(hour - 14)).toBeLessThan(0.35)
@@ -88,85 +86,53 @@ describe('a surprise on the street', () => {
         last = now
       }
       expect(dayProgress(street, duration)).toBeCloseTo(1, 1)
-      expect(stillToCome(day, street, turn!.time)).toBe(day.visits.length - at)
     }
   })
 
-  it('offers the price to exactly the people it brings or leaves', () => {
+  it('gives you time to put up a price for exactly the people it brings or leaves', () => {
     for (const kind of ['bus','shower'] as const) for (const run of mornings(kind, 4)) {
-      const book = afternoon(run), day = shown(book), street = promenade(day), { stop } = street.turn!
-      expect(nextArrival(street, stop!)).toBe(day.turn!.at)
-      const after = reprice(book, 1.5, stop!)
-      expect(after.session!.draft.plan.prices).toEqual([{ at:day.turn!.at, price:1.5, time:expect.closeTo(stop!, 3) }])
-      const next = promenade(shown(after))
-      expect(next.turn).toEqual({ ...street.turn, stop:undefined })
-      expect(next.walks.slice(0, day.turn!.at)).toEqual(street.walks.slice(0, day.turn!.at))
-      expect(next.walks.slice(day.turn!.at).every(w => w.start > stop!)).toBe(true)
+      const book = afternoon(run), day = shown(book), street = promenade(day), { at } = day.turn!
+      const { time } = street.turn!
+      for (const late of [0.01, 1, 4]) {
+        const after = reprice(book, 1.5, time + late)
+        expect(after.session!.draft.plan.prices).toMatchObject([{ at, price:1.5 }])
+        const next = promenade(shown(after))
+        expect(next.turn).toEqual(street.turn)
+        expect(next.walks.slice(0, at)).toEqual(street.walks.slice(0, at))
+        shown(after).visits.forEach((v, i) => { if (v.winner === 0) expect(askedOf(shown(after), 0, i)).toBe(i < at ? 2 : 1.5) })
+      }
+      // The first of them takes a while to walk up.
+      expect(street.walks[at].handoff - time).toBeGreaterThan(4)
     }
   })
 
-  it('asks once, and again if you left before answering', () => {
-    for (const kind of ['bus','shower'] as const) for (const run of mornings(kind, 3)) {
-      const book = afternoon(run), { stop, time } = promenade(shown(book)).turn!
-      const left = (book: Book, clock: number) => unanswered({ ...book.session!, clock })
-      expect([left(book, stop! - 1), left(book, stop!), left(book, stop! + 1)]).toEqual([false, true, false])
-      expect(unanswered(reprice(book, 1.5, stop!).session!)).toBe(false)
-      // A price posted as soon as it starts is already an answer. One from
-      // before nobody knew isn't.
-      expect(promenade(shown(reprice(book, 1.5, time + 0.4))).turn!.stop).toBeUndefined()
-      expect(promenade(shown(reprice(book, 1.5, time - 0.4))).turn!.stop).toBeDefined()
-    }
-  })
-
-  it('has nothing to ask a stand that is closed or sold out', () => {
+  it('plays out for a stand that is closed or sold out', () => {
     for (const run of mornings('shower', 3)) {
-      expect(promenade(shown(afternoon(run))).turn!.stop).toBeDefined()
-      expect(promenade(shown(afternoon(run, { cups:1, price:0.5 }))).turn!.stop).toBeUndefined()
       const closed = commitMorning({ records:[], session:{ ...planMorning(run), draft:{ plan:{ ...order(run).plan, cups:0 }, pick:null } } })
-      const day = closed.session!.run.history.at(-1)!
-      const street = promenade(day)
-      expect(street.turn!.stop).toBeUndefined()
-      expect(dayProgress(street, street.duration)).toBeCloseTo(1, 1)
+      for (const day of [shown(afternoon(run, { cups:1, price:0.5 })), closed.session!.run.history.at(-1)!]) {
+        const street = promenade(day)
+        expect(street.turn).toMatchObject({ kind:'shower', at:day.turn!.at })
+        expect(dayProgress(street, street.duration)).toBeCloseTo(1, 1)
+      }
     }
   })
 
   it('keeps an ordinary day free of any of it', () => {
     const run = createSeason(config)
-    const day = shown(answerNoon(opened(run), { price:2 }))
+    const day = shown(afternoon(run))
     expect(day.turn).toBeUndefined()
     expect(promenade(day).turn).toBeUndefined()
   })
 })
 
 describe('callouts', () => {
-  it('say when the bus pulls in, when it pours and when a rival runs out', () => {
-    let runs = 0
+  it('say when the bus pulls in and when it pours, and nothing else', () => {
     for (const kind of ['bus','shower'] as const) for (const run of mornings(kind, 5)) {
-      const day = shown(afternoon(run)), { calls, walks, turn } = promenade(day)
-      expect(calls.find(c => c.kind === kind)).toMatchObject({ time:turn!.time, words:kind === 'bus' ? 'The tour bus is here!' : events.shower.news })
-      expect(calls.map(c => c.time)).toEqual(calls.map(c => c.time).sort((a, b) => a - b))
-      for (const [seat, { sold, quote, stand }] of day.results.entries()) {
-        const out = calls.filter(c => c.words === stand.name + ' sold out.')
-        const last = day.visits.findLastIndex(v => v.winner === seat)
-        const due = seat > 0 && !!quote.available && sold === quote.available && last < day.visits.length - 1
-        expect(out).toHaveLength(due ? 1 : 0)
-        if (due) {
-          runs++
-          expect(out[0].kind).toBe('sold')
-          expect(out[0].time).toBeGreaterThan(walks[last].handoff)
-          expect(out[0].time).toBeLessThan(walks[last].handoff + 1)
-        }
-      }
+      const { calls, turn } = promenade(shown(afternoon(run)))
+      expect(calls).toEqual([{ kind, time:turn!.time, words:kind === 'bus' ? 'The tour bus is here!' : events.shower.news }])
     }
-    expect(runs).toBeGreaterThan(3)
-  })
-
-  it('open a day with the callouts its morning had', () => {
-    for (const run of mornings('fair', 5)) {
-      const half = opened(run), whole = answerNoon(half, { price:2 })
-      const early = promenade(shown(half)).calls
-      expect(promenade(shown(whole)).calls.slice(0, early.length)).toEqual(early)
-    }
+    // You can see for yourself when a stand sells out.
+    for (const run of mornings('fair', 5)) expect(promenade(shown(afternoon(run))).calls).toEqual([])
   })
 
   it('leave older markets as they were', () => {

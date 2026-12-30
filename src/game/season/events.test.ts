@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerNoon, callNoon, closeDay, commitMorning, pack, planMorning, reprice, unpack } from './book'
+import { callNoon, closeDay, commitMorning, pack, planMorning, reprice, unpack } from './book'
 import type { Book } from './book'
 import { calendar } from './calendar'
 import { announced, events, turnout } from './events'
@@ -278,10 +278,10 @@ describe('how rivals take the news', () => {
 })
 
 describe('your next order', () => {
-  it('starts from the last ordinary day', () => {
+  it('starts from the last ordinary day’s mix, at the price you left up', () => {
     const before = until('carnival', {}, { recipe:{ lemons:2.1, sugar:1.9, ice:3 }, price:2.15 }, m => m.day < 14)
     const after = playDay(before, order(before, { recipe:{ lemons:1.5, sugar:3, ice:2 }, price:1.7 }))
-    expect(starterPlan(after)).toMatchObject({ recipe:{ lemons:2.1, sugar:1.9, ice:3 }, price:2.15 })
+    expect(starterPlan(after)).toMatchObject({ recipe:{ lemons:2.1, sugar:1.9, ice:3 }, price:1.7 })
     // A surprise changes nothing about the order you chose that morning.
     const dry = until('bus', {}, {}, m => m.day < 14)
     const wet = playDay(dry, order(dry, { recipe:{ lemons:1.7, sugar:2.2, ice:1 }, price:1.95 }))
@@ -297,7 +297,7 @@ describe('saved markets', () => {
     expect(unpack(pack(fresh))).toEqual(fresh)
     const morning = commitMorning(fresh)
     expect(unpack(pack(morning))).toEqual(morning)
-    const later = answerNoon(morning, { price:plan.price })
+    const later = callNoon(morning, { kind:'hold' })
     expect(unpack(pack(later))).toEqual(later)
     const { noon, duration } = promenade(later.session!.open!)
     const cut = reprice(later, Math.round((plan.price - 0.3) * 100) / 100, (noon! + duration) / 2)

@@ -22,6 +22,7 @@ const click = (name: RegExp) => fireEvent.click(screen.getByRole('button', {name
 const saved = () => unpack(localStorage.getItem(storageKey)!).session!
 const app = window as Window & { advanceTime?: (ms: number) => void; render_game_to_text?: () => string }
 const advance = (seconds: number) => act(() => app.advanceTime!(seconds * 1000))
+const clock = () => document.querySelector('.clock')!.textContent
 const screenText = () => document.querySelector('.season')!.textContent + app.render_game_to_text!()
 
 // A seven day market with this event on some day, played up to that morning.
@@ -45,7 +46,7 @@ const thin = { recipe:{ lemons:0.1, sugar:0.1, ice:0 } }
 function afternoon() {
   click(/^Open stand$/)
   click(/^Skip to noon$/)
-  click(/^Hold at/)
+  click(/^Carry on$/)
   return promenade(saved().open!)
 }
 
@@ -66,7 +67,6 @@ it('reads out the news the evening before and all day, then says what it did', (
   fireEvent.change(screen.getByLabelText('Cups to stock'), {target:{value:'50'}})
   expect(screen.queryByText(/More cups than visitors/)).toBeNull()
   afternoon()
-  expect(screen.queryByText(/The street is waiting/)).toBeNull()
   click(/^See receipt$/)
   const card = within(document.querySelector('.verdict.event') as HTMLElement)
   expect(card.getByText('School carnival')).toBeTruthy()
@@ -85,38 +85,28 @@ it('warns about cups on an ordinary day, which has no name of its own', () => {
   expect(container.querySelector('.outlook p')).toHaveTextContent(/^Usually \d+ visitors if/)
 })
 
-it('stops for the bus, comes back to it after a reload and offers the price', () => {
+it('plays straight through the tour bus, with your price in reach the whole time', () => {
   const run = until('bus')
   visit(run, { cups:8, price:2 })
   click(/^Open stand$/)
   click(/^Skip to noon$/)
   expect(within(screen.getByRole('region', {name:'Noon call'})).getByText('A tour bus is due around two.')).toBeTruthy()
-  click(/^Hold at/)
-  expect(screen.getByText(/people to come, and a tour bus/)).toBeTruthy()
-  const { stop, at } = promenade(saved().open!).turn!
-  // Skipping ahead still stops here, once.
-  click(/^See receipt$/)
-  const check = () => {
-    expect(document.querySelector('.callout')).toHaveTextContent('The tour bus is here!')
-    expect(document.querySelector('.road')).toBeTruthy()
-    expect(screen.queryByText(/and a tour bus/)).toBeNull()
-    expect(screen.getByRole('button', {name:/^Keep \$2.00$/})).toBeTruthy()
-    expect(screen.getByRole('button', {name:/^Charge \$2.00$/})).toBeDisabled()
-  }
-  check()
-  expect(saved().clock).toBeCloseTo(stop!, 5)
-  advance(5)
-  check()
-  cleanup()
-  render(<Market offline/>)
-  check()
+  click(/^Carry on$/)
+  const { time, at } = promenade(saved().open!).turn!
+  advance(time + 0.2 - saved().clock!)
+  expect(document.querySelector('.callout')).toHaveTextContent('The tour bus is here!')
+  expect(document.querySelector('.road')).toBeTruthy()
+  const then = clock()
   click(/^Increase Your price$/)
-  click(/^Charge \$2.05$/)
+  // Everybody off the bus reads the new sign.
   expect(saved().draft.plan.prices).toMatchObject([{ at, price:2.05 }])
-  // Answered, so opening the page again carries straight on.
+  expect(document.querySelector('.chalk')).toHaveTextContent('You · $2.05')
+  advance(8)
+  expect(clock()).not.toBe(then)
+  // Coming back later finds the sign the way you left it.
   cleanup()
   render(<Market offline/>)
-  expect(screen.queryByRole('button', {name:/^Keep/})).toBeNull()
+  expect(screen.getByLabelText('Your price')).toHaveValue('2.05')
   click(/^See receipt$/)
   expect(document.querySelector('.verdict.event')).toHaveTextContent(/^Tour busIt brought 10 people with more to spend\./)
   expect(document.querySelector('.callout')).toBeNull()
@@ -130,31 +120,27 @@ it('says nothing about a shower until it pours', () => {
     expect(container.querySelector('.rainfall')).toBeNull()
   }
   quiet()
-  const { walks, turn } = afternoon()
+  const { time } = afternoon().turn!
   quiet()
-  const coming = () => Number(/(\d+) (people|person) to come/.exec(container.querySelector('.pricing')!.textContent!)![1])
-  const { time, stop, at, expected } = turn!
   advance(time - 0.05 - saved().clock!)
   quiet()
-  expect(coming()).toBe(expected - at)
   expect(container.querySelector('.actual-weather')).toHaveTextContent(/^Hot$/)
-  advance(5)
-  expect(coming()).toBe(walks.length - at)
+  advance(1)
   expect(container.querySelector('.callout')).toHaveTextContent(events.shower.news)
   expect(container.querySelector('.actual-weather')).toHaveTextContent(/^Shower$/)
   expect(container.querySelector('.rainfall')).toBeTruthy()
-  expect(saved().clock).toBeCloseTo(stop!, 5)
-  click(/^Keep \$2.00$/)
-  advance(1)
-  expect(screen.queryByRole('button', {name:/^Keep/})).toBeNull()
+  // Nobody asks you anything, and the day keeps moving.
+  const then = clock()
+  advance(8)
+  expect(clock()).not.toBe(then)
   click(/^See receipt$/)
   expect(document.querySelector('.verdict.event')).toHaveTextContent(/^Sudden showerIt sent \d+ people home/)
   expect(document.querySelector('.rainfall')).toBeTruthy()
 })
 
-it('has nothing to ask once you are sold out or closed', () => {
+it('goes straight to the receipt when you ask, and plays a surprise even while you are closed', () => {
   const run = until('shower', 'hot')
-  visit(run, { cups:1, price:0.5 })
+  visit(run, { cups:8, price:2 })
   afternoon()
   click(/^See receipt$/)
   expect(document.querySelector('.verdict.event')).toBeTruthy()

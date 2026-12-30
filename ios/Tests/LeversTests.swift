@@ -22,9 +22,9 @@ final class LeversTests: XCTestCase {
     }
 
     @MainActor
-    func testANewPriceReachesWhoeverComesNextAndEveryMomentIsKept() throws {
+    func testEveryBuyerPaysWhatTheSignSaysAndEveryMomentIsKept() throws {
         var store = open()
-        store.setup = Setup(seed:2,variant:"draft",days:7,rivals:["bargain","premium"])
+        store.setup = Setup(seed:36,variant:"draft",days:7,rivals:["bargain","premium"])
         XCTAssertEqual(store.setup.rules,6)
         store.start()
         store.choose(nil)
@@ -37,20 +37,27 @@ final class LeversTests: XCTestCase {
         XCTAssertEqual(before.clock(at:0),"8:00 AM")
         XCTAssertEqual(before.clock(at:before.duration),"12:00 PM")
 
-        // Eight seconds in, some people are already walking up at the old price.
-        let seen = before.arrived(at:8)
-        XCTAssertGreaterThan(seen,0)
+        // Eight seconds in, the sign changes while people are walking up to it.
+        let served = before.served(at:8), seen = before.walks.filter { $0.start <= 8 }.count
+        XCTAssertGreaterThan(served,0)
         XCTAssertTrue(store.charge(2.2,at:8))
         let morning = try XCTUnwrap(store.game?.closed)
         let street = Promenade(morning)
-        XCTAssertEqual(street.walks.prefix(seen).map(\.handoff),before.walks.prefix(seen).map(\.handoff))
-        XCTAssertTrue(street.walks.dropFirst(seen).allSatisfy { $0.start >= 8 })
-        XCTAssertEqual(street.clock(at:8),before.clock(at:8))
         XCTAssertEqual(morning.results[0].sale.price,2.2)
+        XCTAssertTrue(morning.visits[served..<seen].contains { $0.winner == 0 })
         for (i,visit) in morning.visits.enumerated() {
             XCTAssertEqual(visit.paid == nil,visit.winner == nil)
-            if visit.winner == 0 { XCTAssertEqual(visit.paid,i < seen ? 2.6 : 2.2) }
+            if visit.winner == 0 { XCTAssertEqual(visit.paid,i < served ? 2.6 : 2.2) }
         }
+        // Nobody in view jumps, and the clock carries on from the same moment.
+        for (was,now) in zip(before.walks,street.walks).prefix(seen) {
+            XCTAssertEqual(now.start,was.start,accuracy:1e-9)
+            XCTAssertEqual(now.handoff,was.handoff,accuracy:1e-9)
+            XCTAssertEqual(now.seat,was.seat)
+            XCTAssertEqual(now.direction,was.direction)
+        }
+        XCTAssertTrue(street.walks.dropFirst(seen).allSatisfy { $0.start >= 8 })
+        XCTAssertEqual(street.clock(at:8),before.clock(at:8))
         store.edit { $0.price = 1 }
         store.choose("local")
         XCTAssertEqual(store.game?.plan.price,2.6)
@@ -63,11 +70,15 @@ final class LeversTests: XCTestCase {
         XCTAssertEqual(store.game?.open?.clock,20)
         XCTAssertEqual(Promenade(try XCTUnwrap(store.game?.closed)).walks.map(\.handoff),street.walks.map(\.handoff))
         store.finish()
-        let noon = try XCTUnwrap(store.game?.noon)
-        XCTAssertEqual(noon.price,2.2)
+        let noon = try XCTUnwrap(store.game?.noon), batch = try XCTUnwrap(noon.more.first)
+        let early = try XCTUnwrap(store.game?.closed).results[0].sold
+        XCTAssertEqual(batch.left,6 - early)
 
-        // Noon takes a price and more cups in one answer, and the stand stays open.
-        store.answer(price:2.4,flavor:try XCTUnwrap(noon.more.first).flavor,cups:2)
+        // At noon the price works as it does all day, and you can make more.
+        XCTAssertTrue(store.charge(2.4,at:street.duration))
+        XCTAssertEqual(store.game?.closed?.results[0].sale.price,2.4)
+        XCTAssertNotNil(store.game?.noon)
+        store.carryOn(making:2,of:batch.flavor)
         XCTAssertTrue(store.playing)
         let half = try XCTUnwrap(store.game)
         let afternoon = Promenade(try XCTUnwrap(half.closed))
@@ -90,7 +101,7 @@ final class LeversTests: XCTestCase {
         XCTAssertEqual(me.till.count,paid.count + 1)
         for (i,price) in paid.enumerated() { XCTAssertEqual(me.till[i+1] - me.till[i],price,accuracy:0.001) }
         let late = try XCTUnwrap(me.noon).spend
-        XCTAssertEqual(g.stands[0].cash - me.revenue + me.till[noon.stands[0].sold],noon.cash - late,accuracy:0.001)
+        XCTAssertEqual(g.stands[0].cash - me.revenue + me.till[early],noon.cash - late,accuracy:0.001)
 
         // Whatever changes, the clock only moves forward.
         let whole = Promenade(day)
@@ -132,10 +143,10 @@ final class LeversTests: XCTestCase {
         XCTAssertFalse(store.charge(1,at:3))
         XCTAssertEqual(morning.clock(at:0),"8:00 AM")
         XCTAssertEqual(morning.clock(at:morning.duration),"12:00 PM")
-        XCTAssertEqual(noon.stands.map(\.name),["You","Pip","Bea"])
         XCTAssertEqual(noon.cash,half.stands[0].cash)
-        XCTAssertEqual(noon.waiting + half.closed!.visits.count,half.market.visitors)
-        for (i,row) in noon.stands.enumerated() { XCTAssertEqual(morning.sold(at:morning.duration,seat:i),row.sold) }
+        let early = try XCTUnwrap(half.closed).results[0].sold
+        XCTAssertEqual(noon.more.map(\.left),[6 - early])
+        XCTAssertFalse(noon.passed.isEmpty)
 
         // The order is placed. Nothing but a call moves the day along.
         store.finish()
@@ -147,12 +158,9 @@ final class LeversTests: XCTestCase {
 
         let again = open()
         XCTAssertFalse(again.playing)
-        XCTAssertEqual(again.game?.noon?.waiting,noon.waiting)
+        XCTAssertEqual(again.game?.noon?.passed,noon.passed)
         XCTAssertEqual(again.game?.noon?.cash,noon.cash)
-        again.answer(price:1.8,flavor:"classic",cups:1)
-        XCTAssertEqual(again.error,"Choose a new price or extra cups.")
-        again.error = nil
-        again.answer(price:1.8)
+        again.carryOn(making:1,of:"classic")
         XCTAssertTrue(again.playing)
         let done = try XCTUnwrap(again.game)
         let close = try XCTUnwrap(done.closed)
@@ -164,14 +172,14 @@ final class LeversTests: XCTestCase {
         XCTAssertEqual(day.walks.prefix(morning.walks.count).map(\.handoff),morning.walks.map(\.handoff))
         XCTAssertTrue(day.walks.dropFirst(morning.walks.count).allSatisfy { $0.start >= morning.duration - 0.001 })
         let me = close.results[0]
-        XCTAssertGreaterThan(me.sold,noon.stands[0].sold)
-        XCTAssertEqual(me.sale.price,1.8)
-        XCTAssertEqual(me.posted,"$2.60 → $1.80")
+        XCTAssertGreaterThanOrEqual(me.sold,early)
+        XCTAssertEqual(me.quote.available,7)
+        XCTAssertEqual(me.posted,"$2.60")
         XCTAssertEqual(me.till.count,me.sold + 1)
         XCTAssertEqual(try XCTUnwrap(me.till.last),me.revenue,accuracy:0.001)
         // The till at noon matches the cash on the noon panel.
-        XCTAssertEqual(done.stands[0].cash - me.revenue + me.till[noon.stands[0].sold],noon.cash,accuracy:0.001)
-        XCTAssertEqual(close.after?.noon?.title,"You cut the price to $1.80")
+        XCTAssertEqual(done.stands[0].cash - me.revenue + me.till[early],noon.cash - (try XCTUnwrap(noon.more.first).costs[0]),accuracy:0.001)
+        XCTAssertEqual(close.after?.noon?.title.hasPrefix("You made 1 more"),true)
         try checkReceipt(again)
         again.finish()
         again.next()
@@ -193,11 +201,12 @@ final class LeversTests: XCTestCase {
             // Buy the next thing on the list as soon as there is cash for it.
             let morning = try XCTUnwrap(store.game)
             let wanted = ["fridge","chest","pitcher","jars"].compactMap { key in morning.board.gear.first { $0.key == key && !$0.owned } }.first
-            if i < 14, let wanted, morning.left > wanted.price { store.edit { $0.equip(wanted.key) } }
+            if i < 14, let wanted, morning.left > wanted.price { store.edit { $0.equip(wanted.key,on:wanted.power != nil) } }
             for unit in store.game?.board.levers?.cold ?? [] where store.game!.left > unit.power { store.edit { $0.plug(unit.key,true) } }
             if store.game?.plan.cold == "both" { tried.insert("both cold") }
             if i % 3 == 1, i < 14, store.game!.left > 3 { store.edit { $0.flyer = "mint" } }
             if store.game?.bill.affordable == false { store.send("fit") }
+            let running = try XCTUnwrap(store.game).plan.running
             store.open()
             XCTAssertNil(store.error)
             if i % 4 == 1, store.charge(2,at:6) { tried.insert("morning price") }
@@ -206,7 +215,10 @@ final class LeversTests: XCTestCase {
             guard let noon = store.game?.noon else { return XCTFail("Day \(i) had no noon call.") }
             let batch = try XCTUnwrap(noon.more.first)
             let cups = i % 3 == 0 ? min(2,batch.costs.count) : 0
-            store.answer(price:i % 3 == 1 ? stepped(noon.price,-6,ceiling:noon.ceiling) : noon.price,flavor:batch.flavor,cups:cups)
+            if i % 3 == 1, let half = store.game?.closed {
+                XCTAssertTrue(store.charge(stepped(half.results[0].sale.price,-6,ceiling:store.game?.open?.ceiling),at:half.street.duration))
+            }
+            store.carryOn(making:cups,of:batch.flavor)
             if cups > 0 {
                 tried.insert("more")
                 let me = try XCTUnwrap(store.game?.closed?.results[0])
@@ -234,7 +246,14 @@ final class LeversTests: XCTestCase {
                 XCTAssertEqual(walk.at(walk.start + 0.1)?.flyer,true)
                 XCTAssertEqual(walk.at(walk.handoff + 0.1)?.flyer,false)
             }
-            if i < 14 { store.next() }
+            if i < 14 {
+                // Whatever you left plugged in is still plugged in tomorrow, unless
+                // you can't pay for it or tomorrow is the last day.
+                store.next()
+                let next = try XCTUnwrap(store.game)
+                let power = (next.board.levers?.cold ?? []).filter { running.contains($0.key) }.reduce(0) { $0 + $1.power }
+                XCTAssertEqual(next.plan.running,i == 13 || next.stands[0].cash < power ? [] : running)
+            }
         }
         XCTAssertEqual(tried,["both cold","morning price","more","afternoon price"])
         XCTAssertGreaterThan(guests,0)
@@ -304,17 +323,22 @@ final class LeversTests: XCTestCase {
         store.edit { $0.flyer = nil }
         XCTAssertEqual(store.game?.available,20)
         XCTAssertNil(store.error)
-        // With both plugged in, sending one back leaves the other on.
+        // A new one switches itself on beside the one you have, and sending it
+        // back leaves the other on.
         var plan = try XCTUnwrap(store.game).plan
         plan.plug("fridge",true)
-        plan.equip("chest")
-        plan.plug("chest",true)
+        plan.equip("chest",on:true)
         XCTAssertEqual(plan.cold,"both")
         XCTAssertEqual(plan.running,["fridge","chest"])
         plan.equip(nil)
         XCTAssertEqual(plan.cold,"fridge")
         plan.plug("fridge",false)
         XCTAssertNil(plan.cold)
+        // Only one could run in builds 10 and 11.
+        plan.edition = 4
+        plan.plug("fridge",true)
+        plan.plug("chest",true)
+        XCTAssertEqual(plan.running,["chest"])
     }
 
     func testPricesInTheReportReadTheSameAsOnTheReceipt() throws {

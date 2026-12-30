@@ -11,7 +11,7 @@ import {
 } from '../engine'
 import { nextFloat } from '../rng'
 import type { Inventory, Recipe, Weather } from '../types'
-import { flavors, flexible } from './types'
+import { arriving, flavors, flexible } from './types'
 import { crowdOf, events, noonLimit, passengers, turnout } from './events'
 import { antRisk, roomFor, storeOvernight } from './storage'
 import type { Batch, DayResult, Flavor, Forecast, Market, NoonCall, Perk, Plan, Quote, Resolution, Stand, Visit } from './types'
@@ -319,6 +319,23 @@ function matchedPairs(active: Perk[], applied: Perk[]) {
   return pairs.filter(({a,b}) => qualifies(a) && qualifies(b))
 }
 
+// The price on the cart right now.
+const signOf = ({ plan, noon, prices }: DayResult) => (prices?.at(-1) ?? noon)?.price ?? plan.price
+
+// The same cart with another price on it.
+function signed(result: DayResult, price: number): DayResult {
+  const { plan, stand, quote: bill } = result
+  return { ...result, prices: [{ at: 0, sold: 0, price }], quote: { ...bill,
+    batches: bill.batches?.map(batch => ({ ...batch, active: activePerks(stand, { ...plan, price, flavor: batch.flavor }) })) } }
+}
+
+// Where somebody who wants nothing walks past.
+export function passing({ id }: Visit, results: DayResult[]) {
+  const n = Number(id.substring(9))
+  const trading = results.flatMap((r, seat) => r.plan.cups ? [seat] : [])
+  return trading.length ? trading[n % trading.length] : n % results.length
+}
+
 function offer(result: DayResult, visitor: Visit, seat: number, roll: number, current: boolean, suppressDemand: boolean, batch?: Batch) {
   const { plan, stand, quote: bill } = result
   const error = tasteError(plan.recipe, visitor.taste)
@@ -340,7 +357,7 @@ function offer(result: DayResult, visitor: Visit, seat: number, roll: number, cu
   const penalty = suppressDemand && batch ? fatigue({ ...stand, perks: [] }, flavor) : batch?.fatigue ?? 0
   const limit = money((base + (match ? premium[flavor] : 0)) * quality + (increase + combo) * Math.min(1, quality) - penalty)
   if (limit <= 0) return null
-  const price = (result.prices?.at(-1) ?? result.noon)?.price ?? plan.price
+  const price = signOf(result)
   if (price > limit) return null
 
   const fit = Math.max(0, 1 - error / 5)
@@ -375,28 +392,52 @@ function prepare(stand: Stand, market: Market, plan: Plan): DayResult {
   }
 }
 
-function serve(visitor: Visit, results: DayResult[], draw: () => number, current: boolean, baseline: number | null) {
-  const options = results.map((result, seat) => {
-    // Always draw once per seat, including closed or unaffordable offers.
-    const roll = draw()
+// Somebody who came into view before a price changed: what each cart said
+// then, and the stand they were walking to. A replay of a different order works
+// that out from the prices they saw.
+interface Approach { seen: DayResult[]; heading?: number }
+
+function serve(visitor: Visit, results: DayResult[], draw: () => number, current: boolean, baseline: number | null, approach?: Approach) {
+  // Always draw once per seat, including closed or unaffordable offers.
+  const rolls = results.map(() => draw())
+  // A stand gets one draw. Choose the best affordable in-stock drink at that
+  // stand. If all acceptable drinks are gone, keep its stockout rank.
+  const consider = (result: DayResult, seat: number) => {
     if (!result.plan.cups) return null
-    // A stand gets one draw. Choose the best affordable in-stock drink at
-    // that stand. If all acceptable drinks are gone, keep its stockout rank.
     const [lead, second] = result.quote.batches ?? []
-    let option = offer(result, visitor, seat, roll, current, baseline === seat, lead)
+    let option = offer(result, visitor, seat, rolls[seat], current, baseline === seat, lead)
     if (second) {
-      const other = offer(result, visitor, seat, roll, current, baseline === seat, second)
+      const other = offer(result, visitor, seat, rolls[seat], current, baseline === seat, second)
       if (other && (!option || (option.inStock === other.inStock ? other.rank < option.rank : other.inStock))) option = other
     }
-    if (!option) result.tooPricey++
     return option
-  }).filter(option => option !== null).sort((a, b) => a.rank - b.rank)
+  }
   const host = visitor.flyer
-  if (host !== undefined) options.sort((a, b) => Number(b.seat === host) - Number(a.seat === host))
+  type Option = NonNullable<ReturnType<typeof offer>>
+  const order = (a: Option, b: Option) => Number(b.seat === host) - Number(a.seat === host) || a.rank - b.rank
+  const offers = (approach?.seen ?? results).map(consider)
+  const options = offers.filter(option => option !== null).sort(order)
+  let heading: number | undefined
+  if (approach) {
+    // They have picked a stand, and read its sign when they get there. Going
+    // up never wins anybody who would sooner have gone elsewhere.
+    heading = approach.heading ?? (options.find(option => option.inStock) ?? options[0])?.seat ?? passing(visitor, results)
+    const now = consider(results[heading], heading)
+    const raised = signOf(results[heading]) > signOf(approach.seen[heading])
+    const place = options.findIndex(option => option.seat === heading)
+    const [, ...rest] = place < 0 ? [] : options.splice(place)
+    const outbid = raised && now?.inStock && [...options, ...rest].some(option => option.inStock && order(option, now) < 0)
+    offers[heading] = outbid ? null : now
+    if (now && !outbid) options.push(now, ...rest)
+    else for (const { seat } of rest) results[seat].lostToRival++
+  }
+  offers.forEach((option, seat) => {
+    if (!option && results[seat].plan.cups) results[seat].tooPricey++
+  })
 
   for (const option of options) {
     const result = results[option.seat]
-    if (visitor.winner !== null) {
+    if (visitor.winner !== null || (option.inStock && option.seat !== (heading ?? option.seat))) {
       result.lostToRival++
     } else if (!option.inStock) {
       result.soldOut++
@@ -514,7 +555,7 @@ export function onSale(result: DayResult): Plan {
     ...(plan.second && batches?.[1] ? { second: { ...plan.second, cups: batches[1].cups } } : {}) }
 }
 
-// What the person at this place in line was asked to pay.
+// What the sign said when the person at this place in line got there.
 export function askedOf({ results, noon }: Resolution, seat: number, index: number) {
   const { plan, noon: half, prices } = results[seat]
   if (prices) return prices.findLast(p => p.at <= index)?.price ?? plan.price
@@ -561,7 +602,7 @@ function close(result: DayResult, seat: number, night: Night) {
 }
 
 // Serve the line up to noon, or all of it. A visitor uses the same draws
-// whatever was decided, so nobody who already came by depends on a later
+// whatever was decided, so nobody who was already served depends on a later
 // price or on the noon call.
 function trade(seed: number, market: Market, stands: Stand[], plans: Plan[], half: boolean, mode: Replay = 'normal', asked?: number) {
   if (stands.length !== plans.length || !stands.length || stands.length > 4) {
@@ -577,10 +618,12 @@ function trade(seed: number, market: Market, stands: Stand[], plans: Plan[], hal
   const { line, turn } = surprise(seed, market, stands.length, usual, expected)
   const draw = randomStream(seed, market.day, 4)
   const guest = randomStream(seed, market.day, 0x3f1ae600)
+  const changes = plans.flatMap(plan => plan.prices ?? [])
   for (const [i, visitor] of line.entries()) {
     for (const [seat, result] of results.entries()) {
-      const next = result.prices && result.plan.prices?.find(p => p.at === i)
-      if (!next) continue
+      const next = result.prices && result.plan.prices?.findLast(c => c.at === i)
+      // A price you put back before anybody was served never changed.
+      if (!next || next.price === signOf(result)) continue
       post(result, next.price, credit === seat)
       result.prices!.push({ at: i, sold: result.sold, price: next.price })
     }
@@ -590,7 +633,11 @@ function trade(seed: number, market: Market, stands: Stand[], plans: Plan[], hal
         if (result.plan.cups) answerNoon(result, market, noonLimit(market, expected.length - i), plans[seat].noon, credit === seat)
       }
     }
-    serve(visitor, results, visitor.flyer === undefined && !visitor.bus ? draw : guest, current, unboosted)
+    const change = changes.find(c => c.at <= i && i < arriving(c))
+    serve(visitor, results, visitor.flyer === undefined && !visitor.bus ? draw : guest, current, unboosted, change && {
+      seen: results.map(r => r.plan.prices ? signed(r, r.plan.prices.findLast(c => arriving(c) <= i)?.price ?? r.plan.price) : r),
+      heading: mode === 'normal' ? change.underway![i - change.at].seat : undefined,
+    })
   }
   return { results, line, noon, turn, expected: expected.length }
 }

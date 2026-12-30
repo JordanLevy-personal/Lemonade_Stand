@@ -1,6 +1,6 @@
 {
-  "version": 8,
-  "updatedAt": "2026-12-29",
+  "version": 9,
+  "updatedAt": "2026-12-30",
   "purpose": "Canonical catalog of raw playtest telemetry logged for solo and multiplayer balancing and post-run analysis.",
   "reviewPolicy": {
     "requiredForFeatureTypes": [
@@ -564,7 +564,7 @@
           "type": "object[] (optional)",
           "source": "Player while the stand is open",
           "implemented": true,
-          "rationale": "Every price posted after opening: the price, the first place in line it reaches and the time on the street. Absent when the opening price stayed up all day. Shows how often players change it, how soon and in which direction. Solo rivals keep one price a day."
+          "rationale": "Every price anybody could have seen after opening: the price, the time on the street and `at`, the first person who had not been served. Since build 14, `underway` lists the people already in view from `at` on, with the stand each was walking to. They judge the new sign when they get there. A change without `underway` had nobody on their way, or was posted before build 14, when a new price only reached people who came into view later. Do not pool the two when judging how fast a price works. Absent when the opening price stayed up all day. Shows how often players change it, how soon and in which direction. Solo rivals keep one price a day."
         },
         {
           "name": "daysPlayed[].stands[].plan.flyer, plan.cold",

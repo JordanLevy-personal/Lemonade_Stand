@@ -63,10 +63,21 @@ export interface Stand {
 // One decision after 40% of the crowd has passed. Edition 5 sets its prices
 // separately, so its call is only about cups.
 export type NoonCall = { kind: 'hold' } | { kind: 'price'; price: number } | { kind: 'more'; flavor: Flavor; cups: number }
-// A price posted after opening. It reaches the `at`th person in line and
-// everybody after. The time is where the street was, so a day replays the way
-// it was played.
-export interface PriceChange { at: number; price: number; time: number }
+// A price posted after opening. The `at`th person in line is the first to pay
+// it, because everybody ahead had been served. The time is where the street
+// was, so a day replays the way it was played.
+export interface PriceChange {
+  at: number
+  price: number
+  time: number
+  // Whoever was in view by then, from `at` on: the stand they were walking to
+  // and which way. They keep walking and read the sign when they get there.
+  // Markets saved before build 14 have nobody here, and those people paid the
+  // price from before.
+  underway?: { seat: number; direction: number }[]
+}
+// The first person who came into view after the price went up.
+export const arriving = ({ at, underway = [] }: PriceChange) => at + underway.length
 export interface Plan extends Omit<DailyPlan, 'purchases'> {
   flavor: Flavor
   cups: number
