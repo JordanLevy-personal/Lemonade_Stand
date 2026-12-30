@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
+import { defaultBalanceConfig } from '../balance'
 import { feedback, morning } from './insights'
+import { quote } from './market'
 import { createSeason, fitPlan, offersFor, playDay, prepareOrder, starterPlan, today } from './season'
 import type { Config } from './season'
+import { flavors } from './types'
 import type { Plan, Strategy, Variant } from './types'
 
 // FNV-1a over the whole resolved run. These were recorded before stands could
@@ -49,4 +52,44 @@ it.each<[number, Config['days'], Variant, Strategy[], string]>([
   [90210, 14, 'draft', [], '73e43bb'],
 ])('replays solo market %i exactly as before', (seed, days, variant, rivals, expected) => {
   expect(play({ seed, days, variant, rivals })).toBe(expected)
+})
+
+// The same for the two editions with levers, recorded before there were
+// events. Between them these runs pull every lever.
+function pull(config: Config) {
+  let run = createSeason(config)
+  const cents = (n: number) => Math.round(n * 100) / 100
+  for (let day = 1; day <= config.days; day++) {
+    const me = run.stands[0]
+    const market = today(run)
+    const { idealRecipe, baseWillingnessToPay } = defaultBalanceConfig.weatherProfiles[market.weather]
+    const plan: Plan = { ...starterPlan(run), flavor: market.favorite, recipe: idealRecipe, price: cents(baseWillingnessToPay + 0.4) }
+    const pick = me.cash > 8 ? offersFor(run, me)[0] ?? null : null
+    if (day < config.days) {
+      const item = (['fridge', 'pitcher', 'chest', 'jars', 'tasting'] as const).find(key => !me[key])
+      if (config.variant !== 'classic' && day > 1 && me.cash > 18) plan.equipment = item
+      if (me.cash > 25 && day % 2) plan.flyer = flavors[day % 3]
+      if (me.fridge) plan.cold = !me.chest ? 'fridge' : config.rules === 5 ? 'both' : day % 2 ? 'chest' : 'fridge'
+    }
+    if (me.pitcher && plan.cups > 5) plan.second = { flavor: flavors.find(f => f !== plan.flavor)!, cups: 3 }
+    const ready = prepareOrder(run, plan, pick)
+    const order = fitPlan(ready, market, plan)
+    if (day % 3 === 0 && quote(ready, market, order).spend + 3 < ready.cash) order.noon = { kind: 'more', flavor: order.flavor, cups: 2 }
+    else if (config.rules === 4) order.noon = day % 3 === 1 ? { kind: 'hold' } : { kind: 'price', price: cents(order.price - 0.2) }
+    if (config.rules === 5 && day % 2) {
+      order.prices = [{ at: 4, price: cents(order.price + 0.1), time: 12 }, { at: 11, price: cents(order.price - 0.15), time: 40 }]
+    }
+    run = playDay(run, { plan: order, pick })
+  }
+  return hash(run)
+}
+
+it.each<[4 | 5, number, Config['days'], Variant, Strategy[], string]>([
+  [4, 2, 14, 'draft', ['bargain', 'premium', 'seasonal'], 'f10d7c1a'],
+  [4, 77, 7, 'classic', ['premium'], '31a5b9d0'],
+  [5, 2, 14, 'draft', ['bargain', 'premium', 'seasonal'], 'c7baca34'],
+  [5, 77, 7, 'classic', [], 'c4f6e2d4'],
+  [5, 90210, 30, 'invest', ['bargain', 'seasonal'], '25c199da'],
+])('replays edition %i market %i exactly as before', (rules, seed, days, variant, rivals, expected) => {
+  expect(pull({ seed, days, variant, rivals, rules })).toBe(expected)
 })
