@@ -172,7 +172,7 @@ function Walker({ walk, now, scale:adult }: { walk: Street['walks'][number]; now
       <Neighbor index={id}/>
       {wear === 'bib' && <g data-bib transform="translate(37 65) rotate(4)">
         <rect x="-9" y="-8" width="18" height="15" rx="2" fill="#fffdf3" stroke="#452d38" strokeWidth="1.6"/>
-        <path d="M-5-3h3v6m4-6h4l-3 6" fill="none" stroke="#e5452f" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+        <path d="M-5-3h3v6m4-6h4l-3 6" transform={direction < 0 ? 'scale(-1 1)' : undefined} fill="none" stroke="#e5452f" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
       </g>}
       {flyer && age < 0 && <g data-flyer transform="translate(56 62) rotate(9)" stroke="#452d38" strokeWidth="2" strokeLinejoin="round">
         <path d="M-9-13H9V12H-9Z" fill="#ffdf4c"/><path d="M-5-6H5M-5 0H5M-5 6H1" fill="none" strokeWidth="1.8"/>

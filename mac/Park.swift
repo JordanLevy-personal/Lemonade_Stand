@@ -79,7 +79,7 @@ private func drawPeople(_ ctx: inout GraphicsContext, size: CGSize, people: [Ped
         local.fill(Path(ellipseIn:CGRect(x:-35,y:-5,width:70,height:9)),with:.color(Color(rgb:0x773719).opacity(0.19)))
         let phase = x * p.direction * .pi * 2 / (72 * scale)
         drawWalker(&local, id:p.id, stride:phase, walking:reduced ? 0 : p.walking,
-                   mood:p.mood, drink:p.cup, sip:p.sip, flyer:p.flyer, bib:p.wear == "bib")
+                   mood:p.mood, drink:p.cup, sip:p.sip, flyer:p.flyer, bib:p.wear == "bib" ? p.direction : nil)
         if let words = p.words, x > 12, x < size.width - 12 {
             let tagX = min(max(x + p.direction * 10, 75), size.width - 75)
             var tagY = y - 132 * scale
@@ -335,7 +335,7 @@ private struct Figure {
         local.fill(Path(ellipseIn:CGRect(x:-35,y:-5,width:70,height:9)),with:.color(Color(rgb:0x773719).opacity(0.19)))
         drawWalker(&local, id:person.id, stride:foot.x * person.direction * .pi * 2 / (72 * scale),
                    walking:reduced ? 0 : person.walking, mood:person.mood, drink:person.cup, sip:person.sip, flyer:person.flyer,
-                   bib:person.wear == "bib")
+                   bib:person.wear == "bib" ? person.direction : nil)
     }
 }
 
