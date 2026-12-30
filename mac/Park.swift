@@ -222,7 +222,7 @@ struct ParkView: View {
                     let age = t - walk.handoff
                     if age < 0 || age > 0.9 { continue }
                     let point = CGPoint(x:w * station(0,count:game?.stands.count ?? 1) + 42, y:h * 0.46 - age * 50)
-                    let value = "+" + dollars(game?.plan.price ?? 0)
+                    let value = "+" + dollars(walk.visit.paid ?? game?.plan.price ?? 0)
                     var coin = ctx
                     coin.opacity = min(1, (0.9-age)*4)
                     coin.fill(Path(roundedRect:CGRect(x:point.x-37,y:point.y-15,width:74,height:30),cornerRadius:15),with:.color(.pine))
@@ -253,6 +253,7 @@ private struct Stage {
     let live: Bool
     let wide, terraced: Bool
     let signHeight, spread, cartHeight, front, back: Double
+    let gap: Double // From the rear pavement to the front row's signs.
     var cartWidth: Double { cartHeight * 0.865 }
     var people: Double { min(136, cartHeight * 0.68) }
 
@@ -262,7 +263,8 @@ private struct Stage {
         self.count = count
         self.live = live
         wide = live && landscape
-        terraced = live && !wide && count > 2
+        // Noon leaves some phones too little street for two rows.
+        terraced = live && !wide && count > 2 && h >= 200
         // The water and passing walkers fill the glass. Reserve just enough
         // room for the first seller and speech bubbles beside the camera.
         inset = wide ? leading : 0
@@ -270,7 +272,10 @@ private struct Stage {
         let pitch = count == 1 ? w : (w-offset) * (station(1,count:count) - station(0,count:count))
         // People's names in a room run longer than the solo rivals'. Give a long
         // name its own line above the price.
-        signHeight = (wide && pitch < Double(max(122,longestName * 9 + 92))) || (!live && count > 2) ? 36 : 26
+        signHeight = (wide && pitch < Double(max(122,longestName * 9 + 92))) || (!wide && !terraced && count > 2) ? 36 : 26
+        // A short street spends its spare air before it shrinks the carts.
+        let air = min(1,max(0,(h - 210) / 110))
+        gap = 8 + 10 * air
         if wide {
             // Leave room for the floating sale above the sign and a full
             // stride in front of the cart, including the foreground shadow.
@@ -282,13 +287,14 @@ private struct Stage {
             spread = min(32, h * 0.065)
             front = h - 22 - spread
             // Top margin + sign + cart, twice, with the rear pavement between.
-            let clear = front - 2 * (signHeight + 6) - 24 - spread
-            cartHeight = max(56, min(w * (count == 4 ? 0.355 : 0.38), clear / 2))
-            back = front - cartHeight - signHeight - 18 - spread
+            let clear = front - 2 * (signHeight + 2) - gap - (4 + 10 * air) - spread
+            cartHeight = max(44, min(w * (count == 4 ? 0.355 : 0.38), clear / 2))
+            back = front - cartHeight - signHeight - gap - spread
         } else if live {
             spread = max(30, min(170, h * 0.27))
             front = h - 24 - spread
-            cartHeight = min(w * (count == 1 ? 0.56 : 0.41), front - signHeight - 14)
+            let fit = count > 2 ? (pitch - 8) / 0.865 : w * (count == 1 ? 0.56 : 0.41)
+            cartHeight = min(fit, front - signHeight - 14)
             back = front
         } else {
             spread = h * 0.08
@@ -552,7 +558,7 @@ private extension ParkView {
             drawShore(&ctx,size:size,edge:stage.edge,time:motion,light:light)
             trees(&ctx,stage)
             if stage.terraced {
-                let pavement = stage.back + 18 + stage.spread
+                let pavement = stage.back + stage.gap + stage.spread
                 let lower = stage.front - max(8,stage.cartHeight*0.08)
                 drawBoards(&ctx,width:stage.w,from:stage.edge,to:pavement)
                 drawGarden(&ctx,width:stage.w,from:pavement,to:lower,path:stage.w*station(1,count:stage.count))
@@ -651,7 +657,7 @@ private extension ParkView {
             var coin = ctx
             coin.opacity = min(1,(0.9-age)*4)
             coin.fill(Path(roundedRect:CGRect(x:x-34,y:y-14,width:68,height:28),cornerRadius:14),with:.color(.pine))
-            coin.draw(Text("+" + dollars(game.closed?.results[0].sale.price ?? game.plan.price)).font(face(15,.heavy)).foregroundColor(.lemon),at:CGPoint(x:x,y:y))
+            coin.draw(Text("+" + dollars(walk.visit.paid ?? game.plan.price)).font(face(15,.heavy)).foregroundColor(.lemon),at:CGPoint(x:x,y:y))
         }
     }
 

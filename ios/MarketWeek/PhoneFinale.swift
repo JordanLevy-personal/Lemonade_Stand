@@ -71,7 +71,7 @@ struct ReportPage<Actions: View, Extras: View>: View {
                         prize
                         details.background(Color.cream)
                     }
-                }.safeAreaInset(edge:.bottom,spacing:0) { buttons }
+                }.phoneClock().safeAreaInset(edge:.bottom,spacing:0) { buttons }
             }
         }
         .foregroundStyle(Color.darkPine).font(face(15,.semibold)).monospacedDigit()
@@ -318,7 +318,7 @@ struct DayDetail: View {
             }.font(face(16,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
             Group {
                 if plan.cups > 0 {
-                    Text("Mix \(amount(plan.recipe.lemons)) lemons, \(amount(plan.recipe.sugar)) sugar, \(amount(plan.recipe.ice)) ice" +
+                    Text("Mix \(amount(plan.recipe.lemons)) lemons, \(amount(plan.recipe.sugar)) sugar, \(amount(plan.recipe.ice)) ice · \(dollars(result.cost)) a cup" +
                          (result.sold > 0 ? " · \(Int((result.satisfaction * 100).rounded()))% happy" : ""))
                     Text("\(result.lostToRival) chose another stand · \(result.tooPricey) found it too pricey · \(result.soldOut) came after it sold out")
                 }

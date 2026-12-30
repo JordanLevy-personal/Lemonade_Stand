@@ -144,7 +144,7 @@ struct PhoneRoot: View {
     @State private var sheet: PhoneSheet?
     @State private var finalReceipt = false
     @State private var cameraOnRight: Bool?
-    private var onStreet: Bool { store.playing || store.game?.noon != nil }
+    private var onStreet: Bool { store.playing || store.game?.open != nil }
     var body: some View {
         let wide = verticalSize == .compact
         GeometryReader { geo in

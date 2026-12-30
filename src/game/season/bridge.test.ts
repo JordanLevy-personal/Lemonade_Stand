@@ -110,6 +110,8 @@ it('takes new prices all day and closes on the ledger the web plays', () => {
   expect(afternoon.noon).toBeUndefined()
   const { street, visits, results: [me] } = afternoon.closed
   expect(afternoon.open.clock).toBeCloseTo(street.noon, 9)
+  // The cart holds the day's takings until closing, like a finished day.
+  expect(afternoon.stands[0].cash).toBe(me.stand.cash)
   // The till counts what each buyer paid, in the order they paid it.
   const paid = visits.filter((v: { winner: number }) => v.winner === 0).map((v: { paid: number }) => v.paid)
   paid.forEach((_: number, i: number) => expect(me.till[i + 1] - me.till[i]).toBeCloseTo(paid[i], 9))
@@ -137,7 +139,10 @@ it('leaves a market without the new rules on its original day', () => {
   const { game: closed } = act('open')
   expect(closed.receipt).toBe(true)
   expect(closed.closed.street.noon).toBeUndefined()
-  expect(closed.closed.after).toBeUndefined()
+  // Its receipt still explains the profit.
+  const { noon, prices, mix, profit } = closed.closed.after
+  expect([noon, prices, mix]).toEqual([null, null, null])
+  expect(profit).toMatch(/Each cup cost/)
 })
 
 // The iPhone tests read these views, so both sides test one contract.

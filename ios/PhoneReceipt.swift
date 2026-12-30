@@ -1,5 +1,33 @@
 import SwiftUI
 
+/// A day from sales to cash to profit. Each total is the sum of the lines
+/// above it, so a loss on a day with good sales can be followed line by line.
+struct DayMoney {
+    struct Line { let label: String; let value: Double }
+    let lines: [Line]
+    let cash, pantry, profit: Double
+
+    init?(_ g: Game, _ day: Closed) {
+        guard let balance = g.ledger.last?.balance, let me = day.results.first else { return nil }
+        let power = me.overnight?.power ?? 0
+        let printed = me.plan.flyer == nil ? 0 : g.board.levers?.flyer?.price ?? 0
+        var lines = [Line(label:"Sales",value:me.revenue),Line(label:"Ingredients bought",value:-g.bill.spend)]
+        func spent(_ label: String, _ value: Double) {
+            if value > 0.004 { lines.append(Line(label:label,value:-value)) }
+        }
+        spent("Ingredients at noon",me.noon?.spend ?? 0)
+        spent("Upgrade",g.pick == nil ? 0 : g.fee)
+        spent("Gear & scouting",balance.purchases - power - printed)
+        spent("Flyers for tomorrow",printed)
+        spent("Electricity",power)
+        self.lines = lines
+        cash = g.stands[0].cash - me.opening
+        // What the pantry gained or gave up, at the prices paid for it.
+        pantry = balance.pantry - (balance.brought ?? 0)
+        profit = balance.profit
+    }
+}
+
 struct PhoneReceipt: View {
     @ObservedObject var store: Store
     let g: Game
@@ -9,7 +37,6 @@ struct PhoneReceipt: View {
     @Environment(\.phoneLandscape) private var wide
 
     private var me: Report { day.results[0] }
-    private var change: Double { g.stands[0].cash - me.opening }
     private var summary: String {
         if g.completed {
             if g.stands.count == 1 { return "Market complete" }
@@ -45,7 +72,7 @@ struct PhoneReceipt: View {
                         ParkView(game:g).frame(height:112).clipped().accessibilityHidden(true)
                         paper
                     }.padding(.bottom,18)
-                }.safeAreaInset(edge:.bottom,spacing:0) { checkout }
+                }.phoneClock().safeAreaInset(edge:.bottom,spacing:0) { checkout }
             }
         }
         .font(face(15,.semibold)).monospacedDigit()
@@ -75,27 +102,11 @@ struct PhoneReceipt: View {
                 Label("Day \(g.market.day) of \(g.config.days) · \(g.weathertype) · 6 PM",systemImage:weatherSymbol(g.market.weather))
                 Text(summary).font(face(wide ? 22 : 25,.heavy)).fixedSize(horizontal:false,vertical:true)
                     .accessibilityAddTraits(.isHeader)
-                if let balance = g.ledger.last?.balance {
-                    row("Profit",delta(balance.profit)).font(face(21,.heavy)).foregroundStyle(earningsColor(balance.profit))
-                    row("Cash change",delta(change)).foregroundStyle(earningsColor(change))
-                    row("Pantry at cost",dollars(balance.pantry))
-                    if balance.waste > 0 { row("Unused flavoring",dollars(balance.waste)) }
-                    if let loss = balance.spoiled, loss > 0 { row("Spoilage & melt",dollars(loss)) }
-                    if balance.expired > 0 { row("Final stock written off",dollars(balance.expired)) }
-                    Text("Profit includes the change in pantry value. All waste is already deducted.").font(face(13,.medium))
-                }
             }
-            if let call = day.after?.noon {
-                VStack(alignment:.leading,spacing:4) {
-                    HStack(alignment:.firstTextBaseline) {
-                        Text(call.title).fixedSize(horizontal:false,vertical:true)
-                        Spacer(minLength:8)
-                        if let gain = call.gain { Text(delta(gain)).foregroundStyle(earningsColor(gain)) }
-                    }.font(face(18,.heavy))
-                    Text(call.detail).font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
-                }.padding(12).background(Color.lemon.opacity(0.3),in:RoundedRectangle(cornerRadius:12))
-                    .accessibilityElement(children:.combine)
-            }
+            if let money = DayMoney(g,day) { takings(money) }
+            if let call = day.after?.prices { verdict(call) }
+            if let call = day.after?.noon { verdict(call) }
+            if let mix = day.after?.mix { recipe(mix) }
             if !day.news.isEmpty || me.overnight != nil {
                 section("Tomorrow") {
                     if !day.news.isEmpty { Label(day.news,systemImage:"megaphone.fill") }
@@ -103,7 +114,7 @@ struct PhoneReceipt: View {
                         Label("\(weatherName(night.weather)) · \(night.percent)% loss on warm lemons",systemImage:weatherSymbol(night.weather))
                         row("Lost","\(amount(night.lost.lemons)) lemons · \(amount(night.lost.ice)) ice")
                         if night.power > 0 {
-                            row("Saved by fridge","\(amount(night.saved.lemons)) lemons · \(amount(night.saved.ice)) ice")
+                            row("Saved by cold storage","\(amount(night.saved.lemons)) lemons · \(amount(night.saved.ice)) ice")
                         }
                         if let ants = day.after?.ants, !ants.isEmpty {
                             Label(ants,systemImage:"ant.fill").font(face(15,.heavy)).foregroundStyle(Color.berry)
@@ -113,23 +124,10 @@ struct PhoneReceipt: View {
                     }
                 }
             }
-            section("Cash") {
-                row("Started with",dollars(me.opening))
-                row("Sales",dollars(me.revenue))
-                row("Supplies",dollars(-g.bill.spend))
-                if let late = me.noon?.spend, late > 0 { row("Extra supplies at noon",dollars(-late)) }
-                let power = me.overnight?.power ?? 0
-                let printed = g.plan.flyer == nil ? 0 : g.board.levers?.flyer?.price ?? 0
-                if g.board.cost > power + printed + 0.001 { row("Equipment & scouting",dollars(power + printed - g.board.cost)) }
-                if printed > 0 { row("Flyers for tomorrow",dollars(-printed)) }
-                if power > 0 { row("Refrigeration",dollars(-power)) }
-                row("Upgrade",g.pick == nil ? "None" : dollars(-g.fee))
-                row(g.completed ? "Final cash" : "Closing cash",dollars(g.stands[0].cash)).font(face(18,.heavy))
-                if g.saved > 0 && g.board.levers == nil { row("Saved on supplies",dollars(g.saved)) }
-            }
             if !day.feedback.isEmpty {
                 section("What worked") {
                     ForEach(day.feedback,id:\.self) { note in Text(note).fixedSize(horizontal:false,vertical:true) }
+                    if g.saved > 0 && g.board.levers == nil { Text("Upgrades saved \(dollars(g.saved)) on supplies.") }
                 }
             }
             section("Customers") {
@@ -156,6 +154,65 @@ struct PhoneReceipt: View {
         .frame(maxWidth:.infinity,alignment:.leading)
         .background(Color.cream,in:TornPaper())
         .padding(.horizontal,wide ? 8 : 14)
+    }
+
+    private func takings(_ money: DayMoney) -> some View {
+        VStack(alignment:.leading,spacing:wide ? 5 : 7) {
+            ForEach(money.lines,id:\.label) { row($0.label,dollars($0.value)) }
+            total("Cash today",money.cash,18)
+            if abs(money.pantry) > 0.004 {
+                row(money.pantry < 0 ? "Used up from earlier days" : "Kept for later days",delta(money.pantry))
+            }
+            total("Profit",money.profit,21)
+            if let note = day.after?.profit, !note.isEmpty {
+                Text(note).font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+            }
+        }
+    }
+
+    private func total(_ label: String, _ value: Double, _ size: CGFloat) -> some View {
+        VStack(spacing:wide ? 4 : 6) {
+            Line().stroke(Color.pine.opacity(0.4),style:StrokeStyle(lineWidth:1,dash:[4,3])).frame(height:1).accessibilityHidden(true)
+            row(label,delta(value)).font(face(size,.heavy)).foregroundStyle(earningsColor(value))
+        }
+    }
+
+    /// What one decision did, beside the same day without it.
+    private func verdict(_ call: Aftermath.Call) -> some View {
+        VStack(alignment:.leading,spacing:4) {
+            HStack(alignment:.firstTextBaseline) {
+                Text(call.title).fixedSize(horizontal:false,vertical:true)
+                Spacer(minLength:8)
+                if let gain = call.gain { Text(delta(gain)).foregroundStyle(earningsColor(gain)) }
+            }.font(face(18,.heavy))
+            Text(call.detail).font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+        }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+            .background(Color.lemon.opacity(0.3),in:RoundedRectangle(cornerRadius:12))
+            .accessibilityElement(children:.combine)
+    }
+
+    /// The recipe's own effect on demand. Price and people stay the same.
+    private func recipe(_ mix: Aftermath.Mix) -> some View {
+        VStack(alignment:.leading,spacing:6) {
+            Text("Your recipe").font(face(18,.heavy)).accessibilityAddTraits(.isHeader)
+            Text("How many of the \(mix.crowd) people would have paid your price for each mix.").font(face(14,.medium))
+            Grid(alignment:.leading,horizontalSpacing:10,verticalSpacing:6) {
+                pour("Yours",mix.yours,mix.crowd,.pine)
+                pour("Plain 2 / 2 / 2",mix.plain,mix.crowd,Color(rgb:0x8d9d6a))
+                pour("Closest to the crowd",mix.favorite,mix.crowd,Color(rgb:0x8d9d6a))
+            }
+            Text(mix.note).font(face(14,.medium))
+        }.fixedSize(horizontal:false,vertical:true)
+            .padding(12).frame(maxWidth:.infinity,alignment:.leading)
+            .background(Color.seaWash,in:RoundedRectangle(cornerRadius:12))
+    }
+
+    private func pour(_ name: String, _ won: Int, _ crowd: Int, _ ink: Color) -> some View {
+        GridRow {
+            Text(name).lineLimit(1).fixedSize()
+            ProgressView(value:Double(won),total:Double(max(1,crowd))).tint(ink)
+            Text("\(won)").font(face(16,.heavy)).gridColumnAlignment(.trailing)
+        }.accessibilityElement(children:.ignore).accessibilityLabel("\(name), \(won) of \(crowd)")
     }
 
     @ViewBuilder private var scoreboard: some View {
@@ -217,6 +274,12 @@ struct PhoneReceipt: View {
         .background(i == 0 ? Color.mintWash : .clear,in:RoundedRectangle(cornerRadius:10))
         .padding(.horizontal,-10)
         .accessibilityElement(children:.combine)
+    }
+}
+
+private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { $0.move(to:CGPoint(x:rect.minX,y:rect.midY)); $0.addLine(to:CGPoint(x:rect.maxX,y:rect.midY)) }
     }
 }
 

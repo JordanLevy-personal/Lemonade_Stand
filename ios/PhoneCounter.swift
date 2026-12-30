@@ -44,7 +44,7 @@ struct PhoneCounter: View {
                             mix
                             setup
                         }.padding(.bottom,16)
-                    }
+                    }.phoneClock()
                 }
             }
             .safeAreaInset(edge:.bottom,spacing:0) {
@@ -490,6 +490,10 @@ extension View {
         padding(wide ? 10 : 14).frame(maxWidth:.infinity,alignment:.leading)
             .background(Color.cream,in:RoundedRectangle(cornerRadius:18))
             .padding(.horizontal,wide ? 7 : 12)
+    }
+    /// Keep the clock and battery readable while a page scrolls beneath them.
+    func phoneClock() -> some View {
+        overlay(alignment:.top) { Color.pine.ignoresSafeArea(edges:.top).frame(height:0).allowsHitTesting(false) }
     }
     func phoneCheckout(wide: Bool = false) -> some View {
         padding(.horizontal,wide ? 14 : 18).padding(.top,wide ? 6 : 10).padding(.bottom,wide ? 9 : 12)

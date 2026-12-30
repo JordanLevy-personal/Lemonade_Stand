@@ -17,7 +17,9 @@ struct PhoneService: View {
     @State private var started: Date?
     @State private var paused = false
     @State private var speed = 1.0
-    @State private var call: NoonDraft
+    @State private var call = NoonDraft()
+    // A price still being chosen. The street waits for it.
+    @State private var asking: Double?
     @Environment(\.scenePhase) private var phase
     @Environment(\.phoneLandscape) private var landscape
     @Environment(\.phoneEdges) private var edges
@@ -30,7 +32,6 @@ struct PhoneService: View {
         self.day = day
         self.still = still
         opened = store.online?.opened
-        _call = State(initialValue:NoonDraft(g.noon))
         street = Promenade(day)
     }
 
@@ -51,7 +52,7 @@ struct PhoneService: View {
         sync(now,active:phase == .active)
     }
     private func sync(_ now: Date, active: Bool) {
-        let running = active && (opened != nil || !paused && !covered) && still == nil && !calling(banked)
+        let running = active && (opened != nil || !paused && !covered && asking == nil) && still == nil && !calling(banked)
         started = running ? now : nil
         UIApplication.shared.isIdleTimerDisabled = running
     }
@@ -81,13 +82,15 @@ struct PhoneService: View {
                     }.padding(.horizontal,10).padding(.vertical,6)
                     waterfront(now)
                     if calling(now), let noon = g.noon {
-                        PhoneNoon(store:store,noon:noon,draft:$call)
+                        PhoneNoon(store:store,noon:noon,either:g.open?.live != true,draft:$call)
                             .padding(.horizontal,10).padding(.top,8).padding(.bottom,10).layoutPriority(1)
                     } else {
                         totals(now)
                         HStack(spacing:8) {
-                            if opened == nil { transport }
-                            receipt
+                            if let asking { decide(asking) } else {
+                                if opened == nil { transport }
+                                receipt
+                            }
                         }.padding(.horizontal,14).padding(.top,12).padding(.bottom,10)
                     }
                 }
@@ -98,25 +101,37 @@ struct PhoneService: View {
             }
             .onChange(of:now >= street.duration) { _,done in
                 guard done && still == nil else { return }
-                if g.noon != nil { playback() } else { store.finish() }
+                guard g.noon != nil else { return store.finish() }
+                playback()
+                store.keep(banked)
             }
         }
         .monospacedDigit()
         .background(Color.pine.ignoresSafeArea())
         .onAppear {
-            // Coming back to a call that is still open skips the morning.
-            if g.noon != nil && !store.playing { banked = street.duration }
+            // Coming back to an open stand carries on from the moment it was left.
+            if let open = g.open, !store.playing {
+                banked = min(street.duration,open.clock ?? street.duration)
+                if g.noon == nil && banked >= street.duration { store.finish() }
+            }
             sync(Date(),active:phase == .active)
         }
         .onChange(of:g.noon == nil) { _,called in
-            if called { playback { paused = false } }
+            guard called else { return }
+            call = NoonDraft()
+            playback { paused = false }
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
-        .onChange(of:covered) { _,_ in playback() }
+        .onChange(of:covered) { _,covered in
+            playback()
+            // The menu can leave for the setup screen.
+            if covered { store.keep(banked) }
+        }
         .onChange(of:phase) { _,phase in
             let now = Date()
             banked = time(at:now)
             sync(now,active:phase == .active)
+            if phase != .active { store.keep(banked) }
         }
     }
 
@@ -124,7 +139,7 @@ struct PhoneService: View {
         ParkView(game:g,street:street,time:now)
             .frame(maxWidth:.infinity,minHeight:g.noon == nil ? 200 : 150,maxHeight:.infinity)
             .accessibilityElement(children:.ignore)
-            .accessibilityLabel(paused ? "Market street, paused" : "Market street, customers visiting")
+            .accessibilityLabel(paused ? "Market street, paused" : asking != nil ? "Market street, waiting for your price" : "Market street, customers visiting")
     }
 
     @ViewBuilder private func sidebar(_ now: Double) -> some View {
@@ -132,12 +147,11 @@ struct PhoneService: View {
             VStack(spacing:5) {
                 HStack(spacing:10) {
                     MarketMenuButton(show:menu)
-                    Text("Noon · " + g.weathertype).font(face(18,.heavy)).foregroundStyle(Color.lemon)
+                    Text("Noon · " + people(noon.waiting) + " to come").font(face(18,.heavy)).foregroundStyle(Color.lemon)
                     Spacer(minLength:0)
-                    Text("Day \(g.market.day)").font(face(15,.heavy)).foregroundStyle(.white)
                 }.lineLimit(1).minimumScaleFactor(0.8)
-                PhoneNoon(store:store,noon:noon,draft:$call)
-            }.padding(.horizontal,8).padding(.top,6).padding(.bottom,10).frame(width:304)
+                PhoneNoon(store:store,noon:noon,either:g.open?.live != true,draft:$call)
+            }.padding(.horizontal,8).padding(.top,6).padding(.bottom,10).frame(width:328)
         } else { live(now) }
     }
 
@@ -161,17 +175,25 @@ struct PhoneService: View {
                 meter(now).frame(height:5)
             }.foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
 
+            pricing(now)
             // Keep the transport pinned even on the shortest screens.
+            // The price row leaves each stand a single line.
+            let brief = g.open?.live == true
+            let snug = brief || g.stands.count == 4
             ScrollView {
-                VStack(spacing:g.stands.count == 4 ? 2 : 8) {
-                    ForEach(g.stands.indices,id:\.self) { stand($0,now) }
-                }.padding(.horizontal,10).padding(.vertical,g.stands.count == 4 ? 4 : 8)
+                VStack(spacing:snug ? 2 : 8) {
+                    ForEach(g.stands.indices,id:\.self) { i in
+                        if brief { line(i,now) } else { stand(i,now) }
+                    }
+                }.padding(.horizontal,10).padding(.vertical,snug ? 4 : 8)
                     .background(Color.cream,in:RoundedRectangle(cornerRadius:14))
             }.scrollBounceBehavior(.basedOnSize)
 
-            if opened == nil { HStack(spacing:7) { transport } }
-            receipt
-        }.padding(.horizontal,10).padding(.top,6).padding(.bottom,10).frame(width:222)
+            if let asking { VStack(spacing:7) { decide(asking) } } else {
+                if opened == nil { HStack(spacing:7) { transport } }
+                receipt
+            }
+        }.padding(.horizontal,10).padding(.top,6).padding(.bottom,10).frame(width:g.open?.live == true ? 236 : 222)
     }
 
     private func reputation(_ now: Double) -> some View {
@@ -221,7 +243,7 @@ struct PhoneService: View {
     }
     private func clock(_ now: Double) -> some View {
         HStack(spacing:4) {
-            if paused { Image(systemName:"pause.fill").accessibilityLabel("Paused") }
+            if paused || asking != nil { Image(systemName:"pause.fill").accessibilityLabel(paused ? "Paused" : "Waiting") }
             else if soldThrough(now) { Image(systemName:"checkmark.circle.fill").accessibilityLabel("All stock sold") }
             Text(street.clock(at:now))
         }
@@ -247,6 +269,7 @@ struct PhoneService: View {
         // Give the player the full first line when three stands trade.
         let rows = g.stands.count == 3 ? [[0],[1,2]] : g.stands.count == 4 ? [[0,1],[2,3]] : [Array(g.stands.indices)]
         return VStack(spacing:8) {
+            pricing(now)
             ForEach(rows,id:\.self) { row in
                 HStack(spacing:22) {
                     ForEach(row,id:\.self) { stand($0,now) }
@@ -257,18 +280,68 @@ struct PhoneService: View {
             .padding(.horizontal,10).padding(.top,8)
     }
 
+    @ViewBuilder private func pricing(_ now: Double) -> some View {
+        if let open = g.open, open.live {
+            let cart = day.results[0].sale
+            let coming = street.walks.count + (g.noon?.waiting ?? 0) - street.arrived(at:now)
+            PhonePricing(price:asking ?? cart.price,ceiling:open.ceiling,left:cart.cups - street.sold(at:now,seat:0),coming:coming) { price in
+                playback { asking = price }
+            }
+        }
+    }
+
+    /// Keep the price on the cart, or post the new one and start the street again.
+    @ViewBuilder private func decide(_ price: Double) -> some View {
+        let posted = day.results[0].sale.price
+        Button { playback { asking = nil } } label: {
+            Text("Keep " + dollars(posted)).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
+        }.buttonStyle(Press())
+        Button {
+            playback {
+                guard store.charge(price,at:banked) else { return }
+                asking = nil
+                paused = false
+            }
+        } label: {
+            Text("Charge " + dollars(price)).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
+        }.buttonStyle(Press(primary:true)).disabled(abs(price - posted) < 0.001)
+    }
+
+    // The stand already holds the day's takings. Remove later sales.
+    private func cash(_ i: Int, _ now: Double) -> Double {
+        let result = day.results[i]
+        return g.stands[i].cash - result.till[result.sold] + result.till[street.sold(at:now,seat:i)]
+    }
+
+    private func line(_ i: Int, _ now: Double) -> some View {
+        let sale = day.results[i].sale
+        return HStack(spacing:6) {
+            Text(g.stands[i].name).font(face(14,.heavy)).foregroundStyle(Color.darkPine).layoutPriority(1)
+            ForEach(sale.menu,id:\.flavor) { drink in
+                let count = street.sold(at:now,seat:i,flavor:drink.flavor)
+                HStack(spacing:3) {
+                    Circle().fill(drinkColor(drink.flavor)).frame(width:8,height:8)
+                    Text(drink.cups == 0 ? "Closed" : count == drink.cups ? "Gone" : "\(count)/\(drink.cups)")
+                        .foregroundStyle(drink.cups > 0 && count == drink.cups ? Color.berry : .pine)
+                }.accessibilityElement(children:.ignore)
+                    .accessibilityLabel(drink.cups == 0 ? "Closed" : "\(drink.flavor), \(count) of \(drink.cups) sold")
+            }
+            Spacer(minLength:0)
+            Text(dollars(cash(i,now))).font(face(14,.heavy)).foregroundStyle(Color.darkPine).layoutPriority(1)
+        }.font(face(13)).lineLimit(1).minimumScaleFactor(0.75)
+            .accessibilityElement(children:.combine)
+    }
+
     private func stand(_ i: Int, _ now: Double) -> some View {
         let result = day.results[i]
         let sold = street.sold(at:now,seat:i)
-        // The saved close already holds the day's takings. Remove later sales.
-        let cash = g.stands[i].cash - result.till[result.sold] + result.till[sold]
         let empty = result.sale.cups > 0 && sold == result.sale.cups
         let compact = landscape && g.stands.count == 4
         return VStack(spacing:compact ? 0 : 2) {
             HStack(spacing:6) {
                 Text(g.stands[i].name)
                 Spacer(minLength:2)
-                Text(dollars(cash))
+                Text(dollars(cash(i,now)))
             }.font(face(compact ? 14 : 16,.heavy)).foregroundStyle(Color.darkPine)
             ForEach(result.sale.menu,id:\.flavor) { drink in
                 let count = street.sold(at:now,seat:i,flavor:drink.flavor)
@@ -286,7 +359,10 @@ struct PhoneService: View {
     }
 
     @ViewBuilder private var transport: some View {
-        Button { playback { paused.toggle() } } label: {
+        Button {
+            playback { paused.toggle() }
+            if paused { store.keep(banked) }
+        } label: {
             Image(systemName:paused ? "play.fill" : "pause.fill").frame(width:20)
         }.buttonStyle(Press(active:paused)).accessibilityLabel(paused ? "Resume" : "Pause")
         ForEach([1,2,4],id:\.self) { rate in
@@ -307,7 +383,7 @@ struct PhoneService: View {
         Button {
             if g.noon != nil { banked = street.duration; sync(Date(),active:phase == .active) } else { store.finish() }
         } label: {
-            Text(g.noon != nil ? "Skip to noon" : g.completed ? "See results" : "See receipt").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
+            Text(g.noon != nil ? "Skip to noon" : g.market.day == g.config.days ? "See results" : "See receipt").lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth:.infinity)
         }.buttonStyle(Press(primary:true))
     }
 }

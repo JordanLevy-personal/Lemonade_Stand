@@ -24,7 +24,7 @@ export function Noon({ half, answer }: { half: Day; answer: (answer: NoonAnswer)
   return <>
     <div className="news"><b>Noon · {weather[half.market.weather]}</b><span>Your call for the afternoon</span></div>
     <div className="ticket service noon" role="region" aria-label="Noon call">
-      <p className="waiting"><b>{waiting}</b> people still to come</p>
+      <div><p className="waiting"><b>{waiting}</b> people still to come</p>
       <table><thead><tr><th>Stand</th><th>Price</th><th>Sold</th><th>Left</th></tr></thead>
         <tbody>{view.stands.map(s => <tr key={s.name}>
           <th scope="row">{s.name}</th>
@@ -33,8 +33,8 @@ export function Noon({ half, answer }: { half: Day; answer: (answer: NoonAnswer)
           <td><span className="pour-count">{s.drinks.map(d => <span key={d.flavor} className={d.flavor}>
             {d.left ? d.left + ' ' + fruit[d.flavor] : fruit[d.flavor] + ' gone'}</span>)}</span></td>
         </tr>)}</tbody>
-      </table>
-      {!!view.passed.length && <ul className="passed">{view.passed.map(line => <li key={line}>{line}</li>)}</ul>}
+      </table></div>
+      <div>{!!view.passed.length && <ul className="passed">{view.passed.map(line => <li key={line}>{line}</li>)}</ul>}
       <div className="calls"><div className="call">
         <div className="line"><b>Make more</b>
           <Stepper label="Extra cups" value={batch} disabled={broke} edit={n => {
@@ -55,7 +55,7 @@ export function Noon({ half, answer }: { half: Day; answer: (answer: NoonAnswer)
         <p className={ceiling !== null || either ? undefined : 'hint'}>{ceiling !== null ?
           'Happy hour already discounted your sugar, so stay at ' + money(ceiling) + ' or less.' :
           either ? 'Change the price or make more, not both.' : 'You can change it again all afternoon.'}</p>
-      </div></div>
+      </div></div></div>
     </div>
     <div className="rail">
       <div>Cash<b>{money(view.cash)}</b></div>

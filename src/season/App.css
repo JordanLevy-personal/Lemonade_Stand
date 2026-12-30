@@ -817,6 +817,15 @@ body:has(.season)::before { display: none; }
   .season .calls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 }
 
+/* A laptop window is wide but short. Give up some street to keep the price
+   and the noon choices on screen. */
+@media (min-width: 760px) and (min-height: 526px) {
+  .season[data-phase="simulating"]:has(.pricing, .noon) .park { height: clamp(212px, min(44cqw,100dvh - 440px), 374px); }
+  .season .noon { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 18px; align-items: center; }
+  .season .noon .passed { margin-top: 0; }
+  .season .noon .call .line { flex-wrap: wrap; }
+}
+
 @media (orientation: landscape) and (max-height: 525px) and (min-width: 600px) {
   .season[data-calling] { grid-template-columns: minmax(0,1fr) calc(336px + var(--safe-right)); }
   .season .noon :is(th,td) { padding-block: 2px; }

@@ -30,7 +30,7 @@ struct PhonePanel: View {
                                 Spacer()
                                 Button(store.online == nil ? "Back to setup" : "Step away") { store.returnHome(); dismiss() }.buttonStyle(Press())
                             }
-                            Text(store.online != nil ? "Your seat is saved. The others wait for you to come back." : game.noon != nil ? "Your stand is open. You can come back to your noon call." : store.playing ? "Leaving ends the animation. Your receipt is saved." : "Your progress is saved on this phone.")
+                            Text(store.online != nil ? "Your seat is saved. The others wait for you to come back." : game.open != nil ? "Your stand is open. You can come back to this moment." : store.playing ? "Leaving ends the animation. Your receipt is saved." : "Your progress is saved on this phone.")
                             if !store.playing && !game.ledger.isEmpty {
                                 DisclosureGroup("Daily ledger") { ledger(game).padding(.top, 8) }
                             }

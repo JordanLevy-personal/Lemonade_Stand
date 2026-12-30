@@ -98,7 +98,7 @@ struct ReportCharts: View {
             case .price:
                 if let price = today.averagePrice {
                     Text(dollars(price)).foregroundStyle(Self.inks[0])
-                    Text(dollars(today.quote.unitCost) + " cost").foregroundStyle(Self.inks[3])
+                    Text(dollars(today.cost) + " cost").foregroundStyle(Self.inks[3])
                 } else { Text("Closed") }
             case .cups: Text(today.plan.cups == 0 ? "Closed" : "\(today.sold) sold, \(today.left) left")
             case .profit: Text(delta(today.profit)).foregroundStyle(earningsColor(today.profit))
@@ -137,7 +137,7 @@ struct ReportCharts: View {
         case .cash: return reportScale([0] + days.flatMap { $0.stands.map(\.stand.cash) })
         case .price:
             let open = results.filter { $0.plan.cups > 0 }
-            return reportScale(open.isEmpty ? [0] : open.flatMap { [$0.averagePrice!,$0.quote.unitCost] })
+            return reportScale(open.isEmpty ? [0] : open.flatMap { [$0.averagePrice!,$0.cost] })
         case .profit: return reportScale([0] + results.map(\.profit))
         case .cups: return reportScale([0] + results.map { Double($0.quote.available) })
         case .reputation: return reputationScale(days.flatMap { $0.stands.map(\.stand.reputation) })
@@ -216,7 +216,7 @@ struct ReportCharts: View {
             }
         case .price:
             ForEach((1...report.days).filter { results[$0-1].plan.cups > 0 },id:\.self) { d in
-                let price = results[d-1].averagePrice!, cost = results[d-1].quote.unitCost
+                let price = results[d-1].averagePrice!, cost = results[d-1].cost
                 AreaMark(x:.value("Day",d),yStart:.value("Cost",min(price,cost)),yEnd:.value("Price",max(price,cost)))
                     .foregroundStyle(Self.inks[0].opacity(0.16))
                 LineMark(x:.value("Day",d),y:.value("Dollars",cost),series:.value("Line","Cost"))

@@ -242,7 +242,7 @@ export function noonView(half: Day) {
   const passed = [
     me.tooPricey ? people(me.tooPricey) + ' found it too pricey' : '',
     me.soldOut ? people(me.soldOut) + ' found you sold out' : '',
-    me.lostToRival ? people(me.lostToRival) + ' liked your offer but chose another stand' : '',
+    me.lostToRival ? people(me.lostToRival) + ' liked it but bought elsewhere' : '',
   ].filter(Boolean)
   return {
     waiting, cash, price: onSale(me).price, ceiling: priceCeiling(me), passed,
@@ -323,8 +323,8 @@ function mixNote(run: Season, day: Day, seat: number) {
   if (!poured) return null
   const { crowd, yours: { won: yours }, plain: { won: plain }, favorite: { won: favorite } } = poured
   const note = yours === plain && yours === favorite ? 'At this price the mix made no difference.' :
-    favorite > yours ? 'The mix closest to the crowd’s taste would have won ' + (favorite - yours) + ' more.' :
-    'No single mix closer to the crowd’s taste would have won more.'
+    favorite > yours ? 'The mix closest to the crowd’s taste would have won over ' + (favorite - yours) + ' more.' :
+    'No single mix closer to the crowd’s taste would have won over more.'
   return { crowd, yours, plain, favorite, note }
 }
 

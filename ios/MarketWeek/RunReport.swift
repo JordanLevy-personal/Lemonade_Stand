@@ -21,9 +21,12 @@ struct RunReport: Decodable {
     struct Result: Decodable {
         struct Cost: Decodable { let unitCost: Double; let available: Int }
         struct Noon: Decodable { let price: Double }
+        struct Posted: Decodable { let price: Double }
         let balance: Balance?
         let quote: Cost
         let noon: Noon?
+        // Every price posted after opening. Older ledgers have at most one, at noon.
+        let prices: [Posted]?
         let starting, stand: Stand
         let plan: Plan
         let pick: String?
@@ -38,10 +41,17 @@ struct RunReport: Decodable {
         var left: Int { quote.available - sold }
         var cashChange: Double { stand.cash - starting.cash }
         var profit: Double { balance?.profit ?? (cashChange * 100).rounded() / 100 }
-        // What a cup really went for, across both halves of the day.
+        // What a cup really went for, whatever the price was at the time.
         var averagePrice: Double? { plan.cups == 0 ? nil : sold > 0 ? revenue / Double(sold) : plan.price }
+        // What it cost at the prices paid for the ingredients. Ledgers saved
+        // before build 12 only know what a fresh cup cost that morning.
+        var cost: Double { balance?.cup ?? quote.unitCost }
+        // Every price of the day, or the first and last when there were many.
         var posted: String {
-            dollars(plan.price) + (noon.map { $0.price == plan.price ? "" : " → " + dollars($0.price) } ?? "")
+            var all = [plan.price]
+            for price in prices?.map(\.price) ?? noon.map({ [$0.price] }) ?? [] where price != all.last { all.append(price) }
+            return all.count > 3 ? "\(dollars(all[0])) → \(dollars(all[all.count - 1])) · \(all.count - 1) changes" :
+                all.map(dollars).joined(separator:" → ")
         }
     }
     struct Day: Decodable {

@@ -95,7 +95,8 @@ function snapshot(candidate: Book) {
     plan: { ...plan, extra: plan.extra ?? emptyInventory() }, pick: draft.pick ?? null,
     decided: !offers.length || draft.pick !== undefined, offers, fee, bill,
     perks: ready.perks, available: ready.cash, saved: supplySavings(ready,market,plan,bill),
-    stands: (open?.waiting === undefined ? stands : open.results.map(r => r.stand)).map(({name,cash,reputation,inventory,seller}) => ({name,cash,reputation,inventory,seller})),
+    // An open stand already holds the takings of everybody in `closed`.
+    stands: (open ? open.results.map(r => r.stand) : stands).map(({name,cash,reputation,inventory,seller}) => ({name,cash,reputation,inventory,seller})),
     names: sorted.map(s => s.name),
     tie: sorted.length > 1 && sorted[0].cash === sorted[1].cash && sorted[0].reputation === sorted[1].reputation,
     costs: Object.fromEntries(Object.keys(flavorInfo).map(id => [id,
@@ -108,11 +109,11 @@ function snapshot(candidate: Book) {
         change:r.stand.cash-day.starting[0].cash, pick:day.picks[0] }
     }),
     closed: receipt ? {
-      ...traded(last!), feedback: feedback(run,last!), news: announcement(run)?.message ?? '',
-      ...(config.rules ? { after: aftermath(run,last!) } : {}),
+      ...traded(last!), feedback: feedback(run,last!), news: announcement(run)?.message ?? '', after: aftermath(run,last!),
     } : open ? { ...traded(open), feedback: [], news: '' } : null,
     // A live stand takes a new price at any time and stays open to the end.
-    ...(open ? { open: { clock: clock ?? 0, live: plan.edition === 5, ceiling: priceCeiling(open.results[0]) } } : {}),
+    // Mornings saved before build 12 have no clock and were left at noon.
+    ...(open ? { open: { clock, live: plan.edition === 5, ceiling: priceCeiling(open.results[0]) } } : {}),
     ...(open?.waiting === undefined ? {} : { noon: noonView(open) }),
   }}
 }

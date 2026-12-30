@@ -88,13 +88,20 @@ struct Promenade {
         startMinutes = schedule.startMinutes
         endMinutes = schedule.endMinutes
     }
-    // Noon is 40% of the way from 8 AM to 6 PM, however long each half plays.
-    // The shared `dayProgress` does the same for the web.
+    // When the day stops at noon, the crowd carries the clock. Each person
+    // moves it on by the same amount between coming into view and leaving the
+    // counter, so a price decided later can't turn it back. Noon is 40% of the
+    // way from 8 AM to 6 PM. The shared `dayProgress` does this for the web.
     func progress(at time: Double) -> Double {
         let t = min(duration,max(0,time))
-        guard let noon else { return t / duration }
-        return t <= noon ? 0.4 * t / noon : 0.4 + 0.6 * (t - noon) / (duration - noon)
+        guard let noon else { return duration > 0 ? t / duration : 0 }
+        let split = walks.firstIndex { $0.handoff >= noon } ?? walks.count
+        let half = t <= noon ? walks[..<split] : walks[split...]
+        let passed = half.reduce(0.0) { $0 + max(0,min(1,(t - $1.start) / ($1.handoff + 1.7 - $1.start))) } / Double(max(1,half.count))
+        return t <= noon ? 0.4 * passed : 0.4 + 0.6 * passed
     }
+    // How many have come into view. Everybody after them sees a new price.
+    func arrived(at time: Double) -> Int { (walks.lastIndex { $0.start <= time } ?? -1) + 1 }
     func clock(at time: Double) -> String {
         let minutes = startMinutes + Int(progress(at:time) * Double(endMinutes - startMinutes) + 1e-6)
         let hour = minutes / 60

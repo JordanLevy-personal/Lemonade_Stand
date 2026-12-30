@@ -20,10 +20,9 @@ struct Investments: View {
                             .font(face(14,.medium))
                         ForEach(g.board.gear,id:\.key) { item in
                             let selected = g.plan.equipment == item.key
-                            // Dropping an appliance also drops tonight's power.
-                            let tonight = g.plan.cold ?? (g.plan.chill == true ? "cooler" : nil)
-                            let refund = g.plan.equipment == nil || g.plan.equipment != tonight ? 0 :
-                                g.board.levers?.cold.first { $0.key == tonight }?.power ?? g.board.power
+                            // Dropping an appliance also drops its power tonight.
+                            let refund = g.plan.equipment == "cooler" && g.plan.chill == true ? g.board.power :
+                                g.board.levers?.cold.first { $0.key == g.plan.equipment && g.plan.running.contains($0.key) }?.power ?? 0
                             let budget = g.available + (g.board.gear.first { $0.key == g.plan.equipment }?.price ?? 0) + refund
                             let lastNight = ["cooler","fridge","chest","jars"].contains(item.key) && g.market.tomorrow == nil
                             VStack(alignment:.leading,spacing:4) {
@@ -88,15 +87,29 @@ struct ColdStorage: View {
                 .font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
         }
         if let units = g.board.levers?.cold, !units.isEmpty {
-            let running = units.first { $0.key == g.plan.cold }?.power ?? 0
             Text("Tonight").font(face(17,.heavy))
-            ViewThatFits(in:.horizontal) {
-                HStack(spacing:6) { choices(units,running) }
-                VStack(spacing:6) { choices(units,running) }
-            }
-            ForEach(units,id:\.key) { unit in
-                (Text(unit.name + " ").fontWeight(.heavy) + Text(unit.detail)).font(face(14,.medium))
-                    .fixedSize(horizontal:false,vertical:true)
+            // They keep different things, so each has its own switch. In
+            // markets from builds 10 and 11 only one of them could run.
+            if g.plan.edition == 5 {
+                ForEach(units,id:\.key) { unit in
+                    let on = g.plan.running.contains(unit.key)
+                    Toggle(isOn:Binding(get:{ on },set:{ value in store.edit { $0.plug(unit.key,value) } })) {
+                        VStack(alignment:.leading,spacing:2) {
+                            Text(unit.name + " on · " + dollars(unit.power)).font(face(16,.heavy))
+                            Text(unit.detail).font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+                        }
+                    }.tint(.pine).disabled(!on && g.available < unit.power)
+                }
+            } else {
+                let running = units.first { $0.key == g.plan.cold }?.power ?? 0
+                ViewThatFits(in:.horizontal) {
+                    HStack(spacing:6) { choices(units,running) }
+                    VStack(spacing:6) { choices(units,running) }
+                }
+                ForEach(units,id:\.key) { unit in
+                    (Text(unit.name + " ").fontWeight(.heavy) + Text(unit.detail)).font(face(14,.medium))
+                        .fixedSize(horizontal:false,vertical:true)
+                }
             }
         }
         if g.plan.modern, (g.plan.extra?.ice ?? 0) > 0, !g.plan.keepsIce {
