@@ -8,7 +8,8 @@ import { quote } from './market'
 import { sealSeason } from './online'
 import type { RoomView } from './online'
 import { createSeason, offersFor, openDay, prepareOrder, today } from './season'
-import type { Move, Season } from './season'
+import type { Day, Move, Season } from './season'
+import { dayProgress, stillToCome } from './street'
 import type { Plan } from './types'
 
 const base: Plan = { edition: 3, recipe: { lemons: 2.3, sugar: 2.1, ice: 2 }, flavor: 'classic', price: 1.9, cups: 6 }
@@ -101,7 +102,7 @@ it('takes new prices all day and closes on the ledger the web plays', () => {
   const plan = { ...counter.plan, price: 2.6, cups: 6 }
   act('draft', { plan, pick: null })
   const { game: half } = act('open')
-  expect(half.open).toEqual({ clock: 0, live: true, ceiling: null })
+  expect(half.open).toEqual({ clock: 0, live: true, ceiling: null, asking: false })
   const { game: cheaper } = act('price', { price: 2.2, clock: 8 })
   expect(cheaper.open.clock).toBe(8)
   expect(cheaper.closed.results[0].posted).toBe('$2.60 → $2.20')
@@ -158,7 +159,7 @@ it.each(['carnival', 'bus', 'shower'] as const)('tells the phone the news, and n
     act('noon', { price: game.plan.price })
     game = act('close').game
     if (game.market.day === on) {
-      expect(game.closed.bulletin).toEqual(announced(kind) ? { title: events[kind].name, detail: events[kind].news } : undefined)
+      expect(game.closed.bulletin).toEqual(announced(kind) ? { kind, title: events[kind].name, detail: events[kind].news } : undefined)
       expect(hinted(game)).toBe(announced(kind))
     }
     game = act('continue').game
@@ -174,9 +175,47 @@ it.each(['carnival', 'bus', 'shower'] as const)('tells the phone the news, and n
   expect(game.closed.shower?.soundtrack).toBe(kind === 'shower' ? 'Rain Check' : undefined)
   // The top of the screen still describes an ordinary day.
   expect(hinted([game.market, game.soundtrack])).toBe(announced(kind))
-  const { closed } = act('close').game
-  expect(closed.after.event.title).toBe(events[kind].name)
+  const { turn } = game.closed.street
+  if (turn) {
+    // Then the music follows the sky, whatever the player does next.
+    expect(act('clock', turn.time - 0.1).game).toMatchObject({ soundtrack: game.soundtrack, open: { asking: false } })
+    const { game: now } = act('clock', turn.stop)
+    expect(now).toMatchObject({ market: { event: kind }, open: { asking: true } })
+    expect(now.soundtrack).toBe(kind === 'shower' ? 'Rain Check' : game.soundtrack)
+    expect(act('price', { price: price - 0.1, clock: turn.stop }).game).toMatchObject({ soundtrack: now.soundtrack, open: { asking: false } })
+  }
+  const { closed, ledger } = act('close').game
+  expect(closed.after.event).toMatchObject({ kind, title: events[kind].name })
+  expect(ledger.map((row: { event?: string }) => row.event)).toEqual(Array.from({ length: on + 1 }, (_, i) => events[calendar(seed)[i]!]?.name))
   expect(JSON.parse(exportRun()).daysPlayed[on].market).toMatchObject({ event: kind, headline: events[kind].name })
+})
+
+// The phone reads the clock and counts the people to come for itself.
+it('keeps the surprises the iPhone tests play current', async () => {
+  const days = (['bus', 'shower'] as const).map(kind => {
+    const seed = 1 + Array.from({ length: 400 }, (_, i) => calendar(i + 1).indexOf(kind)).findIndex(on => on > 1 && on < 5)
+    const day = calendar(seed).indexOf(kind) + 1
+    let { game } = act('start', { seed, days: 7, rivals: ['bargain', 'premium'], variant: 'classic', rules: 6 })
+    const cash: number[] = []
+    const open = () => {
+      act('open')
+      return game = act('noon', { price: game.plan.price }).game
+    }
+    while (game.market.day < day) {
+      open()
+      cash.push(act('close').game.stands[0].cash)
+      game = act('continue').game
+    }
+    const { street, visits } = open().closed
+    const { turn, duration } = street
+    const at = [...Array.from({ length: 13 }, (_, i) => duration * i / 12), turn.time - 0.01, turn.time, turn.time + 0.01, turn.stop].sort((a, b) => a - b)
+    const samples = at.map(time => [time, dayProgress(street, time), stillToCome({ visits } as unknown as Day, street, time)])
+    // One lower price for whoever is left, posted while the street waits.
+    game = act('price', { price: Math.round(game.plan.price * 100 - 30) / 100, clock: turn.stop }).game
+    cash.push(act('close').game.stands[0].cash)
+    return { kind, seed, day, turn, samples, cash }
+  })
+  await expect(JSON.stringify(days)).toMatchFileSnapshot('../../../ios/Tests/events.json')
 })
 
 it('keeps the views the iPhone tests use current', async () => {

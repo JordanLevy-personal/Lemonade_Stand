@@ -45,7 +45,7 @@ struct PhoneReceipt: View {
         }
         if me.plan.cups == 0 { return "Closed for the day" }
         if me.soldOut > 0 { return "Sold out, and \(me.soldOut) more wanted a cup" }
-        if me.tooPricey > g.market.visitors/3 { return "Try a closer mix or a lower price" }
+        if me.tooPricey > day.visits.count/3 { return g.bulletin == nil ? "Try a closer mix or a lower price" : "Try a mix this crowd likes, or a lower price" }
         if me.lostToRival > me.sold { return "Compare your price with the other stands" }
         return "Closing time"
     }
@@ -61,6 +61,7 @@ struct PhoneReceipt: View {
                         ScrollView {
                             VStack(alignment:.leading,spacing:14) {
                                 scoreboard
+                                bulletin
                             }.padding(.horizontal,16).padding(.vertical,12)
                         }
                         checkout
@@ -96,6 +97,12 @@ struct PhoneReceipt: View {
         }.phoneCheckout(wide:wide)
     }
 
+    @ViewBuilder private var bulletin: some View {
+        if let news = day.bulletin {
+            PhoneNews(news:news,evening:true).background(Color.mintWash,in:RoundedRectangle(cornerRadius:12))
+        }
+    }
+
     private var paper: some View {
         VStack(alignment:.leading,spacing:wide ? 10 : 16) {
             VStack(alignment:.leading,spacing:5) {
@@ -103,10 +110,14 @@ struct PhoneReceipt: View {
                 Text(summary).font(face(wide ? 22 : 25,.heavy)).fixedSize(horizontal:false,vertical:true)
                     .accessibilityAddTraits(.isHeader)
             }
+            if let event = day.after?.event {
+                PhoneNews(news:event).background(Color(rgb:0xffe180),in:RoundedRectangle(cornerRadius:12))
+            }
             if let money = DayMoney(g,day) { takings(money) }
             if let call = day.after?.prices { verdict(call) }
             if let call = day.after?.noon { verdict(call) }
             if let mix = day.after?.mix { recipe(mix) }
+            if !wide { bulletin }
             if !day.news.isEmpty || me.overnight != nil {
                 section("Tomorrow") {
                     if !day.news.isEmpty { Label(day.news,systemImage:"megaphone.fill") }
@@ -198,7 +209,7 @@ struct PhoneReceipt: View {
             Text("How many of the \(mix.crowd) people would have paid your price for each mix.").font(face(14,.medium))
             Grid(alignment:.leading,horizontalSpacing:10,verticalSpacing:6) {
                 pour("Yours",mix.yours,mix.crowd,.pine)
-                pour("Plain 2 / 2 / 2",mix.plain,mix.crowd,Color(rgb:0x8d9d6a))
+                pour(mix.yardstick,mix.plain,mix.crowd,Color(rgb:0x8d9d6a))
                 pour("Closest to the crowd",mix.favorite,mix.crowd,Color(rgb:0x8d9d6a))
             }
             Text(mix.note).font(face(14,.medium))

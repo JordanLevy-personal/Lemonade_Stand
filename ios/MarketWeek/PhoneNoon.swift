@@ -45,8 +45,11 @@ struct PhoneNoon: View {
 
     private var sheet: some View {
         VStack(alignment:.leading,spacing:wide ? 4 : 8) {
-            // Turned sideways, the count moves up beside the menu.
-            if !wide { Text(people(noon.waiting) + " still to come").font(face(17,.heavy)) }
+            // Turned sideways, the count and the news move up beside the menu.
+            if !wide {
+                Text(people(noon.waiting) + " still to come").font(face(17,.heavy))
+                if !noon.news.isEmpty { Label(noon.news,systemImage:"bus.fill").font(face(15,.heavy)) }
+            }
             table
             if !noon.passed.isEmpty {
                 VStack(alignment:.leading,spacing:wide ? 0 : 2) {

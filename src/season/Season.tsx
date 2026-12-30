@@ -3,9 +3,9 @@ import { formatBusinessClock } from '../game/daylight'
 import { noonView } from '../game/season/insights'
 import { onSale, priceCeiling } from '../game/season/market'
 import { newsFor } from '../game/season/events'
-import { dayProgress, promenade } from '../game/season/street'
+import { dayProgress } from '../game/season/street'
 import { soundtrack } from '../game/season/soundtrack'
-import { answerNoon, closeDay, commitMorning, pack, planMorning, postedNow, reprice, storageKey, unpack } from '../game/season/book'
+import { answerNoon, closeDay, commitMorning, pack, planMorning, postedNow, reprice, storageKey, unanswered, unpack } from '../game/season/book'
 import type { Book, NoonAnswer, Session } from '../game/season/book'
 import { createSeason, newestRules, offersFor, variants } from '../game/season/season'
 import { flexible } from '../game/season/types'
@@ -41,14 +41,6 @@ export default function Season({ offline = false }: {offline?: boolean}) {
     <Solo offline={offline} online={offline ? undefined : () => setOnline(true)}/>
 }
 
-// The price to offer again when the page was closed while the street waited
-// on a surprise. A new price would have been posted at that same moment.
-function unanswered(session: Session | null) {
-  const stop = session?.open && promenade(session.open).turn?.stop
-  const posted = stop !== undefined && session!.clock === stop && !session!.draft.plan.prices?.some(p => p.time >= stop - 0.001)
-  return posted ? postedNow(session!.open!) : null
-}
-
 // Orders are committed once, before playback. Reloading comes back to the
 // moment you left the street and never repeats a transaction.
 function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
@@ -61,7 +53,10 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
   const [paused, setPaused] = useState(false)
   const [musicOpen, setMusicOpen] = useState(false)
   // A price you are still choosing. The street waits for it.
-  const [asking, setAsking] = useState<number | null>(() => unanswered(initial.book.session))
+  const [asking, setAsking] = useState<number | null>(() => {
+    const { session } = initial.book
+    return session && unanswered(session) ? postedNow(session.open!) : null
+  })
   const frozen = paused || musicOpen || asking !== null
   const s = book.session
   const run = s?.run

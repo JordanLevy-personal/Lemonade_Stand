@@ -35,6 +35,7 @@ struct PhonePricing: View {
     let price: Double
     let ceiling: Double?
     let left, coming: Int
+    var bus = false
     let choose: (Double) -> Void
     @Environment(\.phoneLandscape) private var wide
 
@@ -50,7 +51,8 @@ struct PhonePricing: View {
                 }
             }
             Group {
-                Text((left > 0 ? "\(left) cup\(left == 1 ? "" : "s") left" : "Sold out") + " · " + people(coming) + " to come")
+                Text((left > 0 ? "\(left) cup\(left == 1 ? "" : "s") left" : "Sold out") + " · " + people(coming) + " to come" + (bus ? ", and a tour bus" : ""))
+                    .lineLimit(bus ? 2 : 1).fixedSize(horizontal:false,vertical:true)
                 if let ceiling { Text(dollars(ceiling) + " at most with Happy hour") }
             }.font(face(13,.semibold)).lineLimit(1).minimumScaleFactor(0.75)
         }.foregroundStyle(Color.darkPine).padding(.horizontal,wide ? 8 : 12).padding(.vertical,wide ? 4 : 8)

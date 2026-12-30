@@ -3,7 +3,7 @@ import SwiftUI
 // Artwork faces right. The origin stays on the pavement between the feet.
 // Stride is a full left/right cycle in radians, independent of frame rate.
 func drawWalker(_ ctx: inout GraphicsContext, id: Int, stride: Double, walking: Double,
-                mood: String, drink: String?, sip: Double, flyer: Bool = false) {
+                mood: String, drink: String?, sip: Double, flyer: Bool = false, bib: Bool = false) {
     let n = Int(id.magnitude % UInt(wardrobe.count))
     let look = wardrobe[n]
     let movement = min(1, max(0, walking))
@@ -32,6 +32,7 @@ func drawWalker(_ ctx: inout GraphicsContext, id: Int, stride: Double, walking: 
     pen.leg(look, hip: hip, phase: stride + .pi, movement: movement, near: false)
     pen.leg(look, hip: hip, phase: stride, movement: movement, near: true)
     body.shirt(look, kind: n)
+    if bib { body.at(2, -15, 0.05).number() }
     head.face(look, kind: n, mood: mood, sipping: taste > 0.7)
 
     if let drink {
@@ -380,6 +381,14 @@ private struct WalkerPen {
         }
     }
 
+    // Pinned on for a race.
+    func number() {
+        paint(Path(roundedRect: CGRect(x: -10, y: -8.5, width: 20, height: 17), cornerRadius: 2), cream, 1.7)
+        var digits = Path()
+        digits.move(to: CGPoint(x: -6, y: -3.5)); digits.addLine(to: CGPoint(x: -2.5, y: -3.5)); digits.addLine(to: CGPoint(x: -2.5, y: 4))
+        digits.move(to: CGPoint(x: 1.5, y: -3.5)); digits.addLine(to: CGPoint(x: 6, y: -3.5)); digits.addLine(to: CGPoint(x: 2.5, y: 4))
+        line(digits, dye(0xe5452f), 2.2)
+    }
     func sheet() {
         shape(lemon) { p in
             p.start(-7, -20); p.go(11, -20); p.go(11, 5); p.go(-7, 5)

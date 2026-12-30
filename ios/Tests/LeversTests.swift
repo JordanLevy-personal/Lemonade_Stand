@@ -25,7 +25,7 @@ final class LeversTests: XCTestCase {
     func testANewPriceReachesWhoeverComesNextAndEveryMomentIsKept() throws {
         var store = open()
         store.setup = Setup(seed:2,variant:"draft",days:7,rivals:["bargain","premium"])
-        XCTAssertEqual(store.setup.rules,5)
+        XCTAssertEqual(store.setup.rules,6)
         store.start()
         store.choose(nil)
         store.edit { $0.price = 2.6; $0.resize(to:6) }
@@ -182,7 +182,7 @@ final class LeversTests: XCTestCase {
     @MainActor
     func testEveryLeverAcrossFourteenDays() throws {
         var store = open()
-        store.setup = Setup(seed:30004,variant:"draft",days:14,rivals:["bargain","premium","seasonal"])
+        store.setup = Setup(seed:30005,variant:"draft",days:14,rivals:["bargain","premium","seasonal"])
         store.start()
         var tried = Set<String>(), guests = 0
         for i in 1...14 {
@@ -239,7 +239,7 @@ final class LeversTests: XCTestCase {
         XCTAssertEqual(tried,["both cold","morning price","more","afternoon price"])
         XCTAssertGreaterThan(guests,0)
         let report = try store.finalReport()
-        XCTAssertEqual(report.rules,5)
+        XCTAssertEqual(report.rules,6)
         XCTAssertTrue(report.matches(try XCTUnwrap(store.snapshot?.records.last)))
         for seat in 0..<4 {
             XCTAssertEqual(report.daysPlayed.reduce(0) { $0 + $1.stands[seat].profit },
@@ -252,7 +252,7 @@ final class LeversTests: XCTestCase {
             XCTAssertEqual(books.start + books.sales - spent,finish.stand.cash,accuracy:0.005)
         }
         XCTAssertEqual(report.highlight,review.why)
-        for title in ["Price changes","Extra cups at noon","Recipe","Fridge","Freezer"] {
+        for title in ["Price changes","Extra cups at noon","Recipe","Reading the news","Fridge","Freezer"] {
             XCTAssertTrue(review.choices.contains { $0.title == title },title)
         }
         XCTAssertEqual(report.finish.me.cost,report.finish.me.balance?.cup)
@@ -281,7 +281,7 @@ final class LeversTests: XCTestCase {
         resumed.returnHome()
         XCTAssertFalse(try XCTUnwrap(resumed.game).config.matches(resumed.setup))
         resumed.start()
-        XCTAssertEqual(resumed.game?.plan.edition,5)
+        XCTAssertEqual(resumed.game?.plan.edition,6)
         XCTAssertNotNil(resumed.game?.board.levers)
         XCTAssertNil(resumed.error)
     }

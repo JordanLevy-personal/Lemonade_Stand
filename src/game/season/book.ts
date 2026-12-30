@@ -120,6 +120,13 @@ export function closeDay(book: Book): Book {
 // The price on your cart now.
 export const postedNow = (open: Day) => onSale(open.results[0]).price
 
+// Whether somebody left while the street was waiting on a surprise. They get
+// the same question when they come back.
+export function unanswered({ open, clock }: Session) {
+  const stop = open && promenade(open).turn?.stop
+  return stop !== undefined && clock !== undefined && Math.abs(clock - stop) < 0.001
+}
+
 function settle(book: Book, { run }: Session, move: Move): Book {
   const after = playDay(run, move)
   return {

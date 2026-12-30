@@ -89,7 +89,7 @@ export function Receipt({ session, records, advance, action }: {
       <span>{me.sold} of {me.quote.available} sold · {change(net)} cash</span></div>
     <div className="ticket receipt">
       {end && <RunReport run={run}/>}
-      {event && <div className="verdict event"><EventMark event={day.market.event!}/><div><b>{event.title}</b><p>{event.detail}</p></div></div>}
+      {event && <div className="verdict event"><EventMark event={event.kind}/><div><b>{event.title}</b><p>{event.detail}</p></div></div>}
       {[priced,noon].map(v => v && <div className="verdict" key={v.title}><div className="line"><b>{v.title}</b>
         {v.gain !== null && <b className={v.gain < 0 ? 'loss' : 'gain'}>{change(v.gain)}</b>}</div><p>{v.detail}</p></div>)}
       <div className="split">
@@ -130,7 +130,7 @@ export function Receipt({ session, records, advance, action }: {
             <circle cx="-5" r="3"/><circle r="2"/><circle cx="5" r="2.5"/></g>)}</svg><b>{ants}</b></div>}
         <b>Kept {me.stand.inventory.lemons} lemons · {me.stand.inventory.sugar} sugar · {me.stand.inventory.ice} ice</b>
       </div>}
-      {news && <div className="rival-news bulletin"><EventMark event={tomorrow.event!}/><div><b>Tomorrow · {news.title}</b><p>{news.detail}</p></div></div>}
+      {news && <div className="rival-news bulletin"><EventMark event={news.kind}/><div><b>Tomorrow · {news.title}</b><p>{news.detail}</p></div></div>}
       {rival && <p className="rival-news"><b>Tomorrow</b> · {rival.message}</p>}
       {me.quote.batches?.map(b => <div key={b.flavor} className="line">
         <b className={'flavor-margin ' + b.flavor}>{fruit[b.flavor]} · {me.sales?.[b.flavor] ?? 0}/{b.cups} sold</b>

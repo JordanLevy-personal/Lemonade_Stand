@@ -92,7 +92,7 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
   const canShop = run.config.variant !== 'classic'
   const crowded = run.stands.length > 1
   return <>
-    <div className={news ? 'news event' : 'news'}>{news && <EventMark event={market.event!}/>}
+    <div className={news ? 'news event' : 'news'}>{news && <EventMark event={news.kind}/>}
       <b>{news?.title ?? (market.headline || weather[market.weather] + ' day')}</b><span>{news?.detail ?? tip[market.weather]}</span></div>
     <div className="ticket counter">
       <div className="line briefing">

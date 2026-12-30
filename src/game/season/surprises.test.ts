@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answerNoon, closeDay, commitMorning, planMorning, reprice } from './book'
+import { answerNoon, closeDay, commitMorning, planMorning, reprice, unanswered } from './book'
 import type { Book } from './book'
 import { calendar } from './calendar'
 import { announced, events, newsFor, publicMarket } from './events'
@@ -99,9 +99,22 @@ describe('a surprise on the street', () => {
       const after = reprice(book, 1.5, stop!)
       expect(after.session!.draft.plan.prices).toEqual([{ at:day.turn!.at, price:1.5, time:expect.closeTo(stop!, 3) }])
       const next = promenade(shown(after))
-      expect(next.turn).toEqual(street.turn)
+      expect(next.turn).toEqual({ ...street.turn, stop:undefined })
       expect(next.walks.slice(0, day.turn!.at)).toEqual(street.walks.slice(0, day.turn!.at))
       expect(next.walks.slice(day.turn!.at).every(w => w.start > stop!)).toBe(true)
+    }
+  })
+
+  it('asks once, and again if you left before answering', () => {
+    for (const kind of ['bus','shower'] as const) for (const run of mornings(kind, 3)) {
+      const book = afternoon(run), { stop, time } = promenade(shown(book)).turn!
+      const left = (book: Book, clock: number) => unanswered({ ...book.session!, clock })
+      expect([left(book, stop! - 1), left(book, stop!), left(book, stop! + 1)]).toEqual([false, true, false])
+      expect(unanswered(reprice(book, 1.5, stop!).session!)).toBe(false)
+      // A price posted as soon as it starts is already an answer. One from
+      // before nobody knew isn't.
+      expect(promenade(shown(reprice(book, 1.5, time + 0.4))).turn!.stop).toBeUndefined()
+      expect(promenade(shown(reprice(book, 1.5, time - 0.4))).turn!.stop).toBeDefined()
     }
   })
 
@@ -167,7 +180,7 @@ describe('what you read', () => {
   it('is out the evening before, unless it is a surprise', () => {
     for (const kind of eventKinds) {
       const market = today(mornings(kind)[0])
-      expect(newsFor(market)).toEqual(announced(kind) ? { title:events[kind].name, detail:events[kind].news } : undefined)
+      expect(newsFor(market)).toEqual(announced(kind) ? { kind, title:events[kind].name, detail:events[kind].news } : undefined)
       expect(publicMarket(market).event).toBe(announced(kind) ? kind : undefined)
       expect('event' in publicMarket(market)).toBe(announced(kind))
       expect(publicMarket(market, true)).toBe(market)

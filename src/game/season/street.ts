@@ -14,7 +14,8 @@ export function station(seat: number, count: number) {
 
 // A surprise on the street. The clock reads `share` of the business day when it
 // starts. A stand with anything left to sell can answer it at `stop`, before
-// the first person it brought or left behind comes into view.
+// the first person it brought or left behind comes into view. Posting a new
+// price is an answer, so after one the street has no reason to stop.
 export interface Turn { kind: EventKind; time: number; share: number; at: number; expected: number; stop?: number }
 // A line worth reading out as the day goes by.
 export interface Call { time: number; words: string; kind: EventKind | 'sold' }
@@ -89,12 +90,13 @@ export type Street = ReturnType<typeof promenade>
 // How long the street stays empty for you to see what happened.
 const answering = 1.5
 
-function surprise({ turn, noon = 0, visits, results }: Day, kind: EventKind, time: number): Turn {
+function surprise({ turn, noon = 0, visits, results: [me] }: Day, kind: EventKind, time: number): Turn {
   const { at, expected } = turn!
   const opening = noon ? morningShare : 0
   const sold = visits.slice(0, at).filter(v => v.winner === 0).length
+  const answered = me.plan.prices?.some(change => change.time >= time)
   return { kind, time, at, expected, share: opening + (1 - opening) * (at - noon) / (expected - noon),
-    ...(sold < results[0].quote.available ? { stop: time + answering } : {}) }
+    ...(sold < me.quote.available && !answered ? { stop: time + answering } : {}) }
 }
 
 // The first person who hasn't come into view, who will see a price posted now.

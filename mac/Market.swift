@@ -8,11 +8,11 @@ struct Setup: Codable, Equatable {
     var variant = "draft"
     var days = 7
     var rivals = ["premium"]
-    // New phone markets take new prices all day. Mac markets, and any saved
-    // before the change, keep the rules they started with.
+    // New phone markets have events and take new prices all day. Mac markets,
+    // and any saved before a change, keep the rules they started with.
     var rules = Setup.newest
     #if os(iOS)
-    static let newest: Int? = 5
+    static let newest: Int? = 6
     #else
     static let newest: Int? = nil
     #endif
@@ -166,11 +166,16 @@ struct Balance: Decodable {
 func people(_ n: Int) -> String { n == 1 ? "1 person" : "\(n) people" }
 func counted(_ n: Int, _ one: String) -> String { "\(n) \(one)" + (n == 1 ? "" : "s") }
 
+// What to read out about an event, before it or after it.
+struct News: Decodable { let kind, title, detail: String }
+
 struct NoonView: Decodable {
     struct Drink: Decodable { let flavor: String; let sold, left: Int }
     struct Row: Decodable { let name: String; let price: Double; let sold, left, cups: Int; let drinks: [Drink] }
     // costs[n-1] is the price of n more cups.
     struct Batch: Decodable { let flavor: String; let costs: [Double] }
+    // Something everybody on the boardwalk has heard by now.
+    let news: String
     let waiting: Int
     let cash, price: Double
     let ceiling: Double?
@@ -180,15 +185,21 @@ struct NoonView: Decodable {
 }
 struct Aftermath: Decodable {
     struct Call: Decodable { let title, detail: String; let gain: Double? }
-    // How many of the crowd would have paid your price for each mix.
-    struct Mix: Decodable { let crowd, yours, plain, favorite: Int; let note: String }
+    // How many of the crowd would have paid your price for each mix. The
+    // yardstick is a plain mix, or the ordinary one when an event changed tastes.
+    struct Mix: Decodable { let crowd, yours, plain, favorite: Int; let yardstick, note: String }
     let prices, noon: Call?
+    let event: News?
     let mix: Mix?
     let profit, flyers, ants: String
 }
 struct Closed: Decodable {
+    // The sky and the song for when a sudden shower starts.
+    struct Shower: Decodable { let light: [LightFrame]; let soundtrack: Track }
+    let shower: Shower?
     let after: Aftermath?
     let street: ServiceTimeline
+    let bulletin: News?
     let news: String
     let feedback: [String]
     let reputation: [Double]
@@ -213,6 +224,9 @@ struct Market: Decodable {
     }
     let tomorrow: Forecast?
     let day, visitors: Int
+    // An event has a name once anybody could know about it. Before then, and
+    // on an ordinary day, there is none.
+    let event: String?
     let headline, weather, favorite: String
     let demand: [String:Int]
     let prices: Ingredients
@@ -238,7 +252,7 @@ struct LedgerRow: Decodable {
     let day, sold, cups: Int
     let weather, flavor, posted: String
     let price, cash, change: Double
-    let pick: String?
+    let pick, event: String?
 }
 struct Score: Decodable {
     let config: Setup
@@ -256,12 +270,14 @@ struct Catalog: Decodable {
 }
 struct Game: Decodable {
     // A stand with customers. `clock` is where the street was when somebody
-    // last left it. A live stand takes new prices until closing.
-    struct Open: Decodable { let clock: Double?; let live: Bool; let ceiling: Double? }
+    // last left it, `asking` if it was waiting for an answer to a surprise. A
+    // live stand takes new prices until closing.
+    struct Open: Decodable { let clock: Double?; let live, asking: Bool; let ceiling: Double? }
     let open: Open?
     let light: [LightFrame]
     let soundtrack: Track
     let board: Board
+    let bulletin: News?
     let config: Setup
     let receipt, decided, tie: Bool
     let market: Market
@@ -356,7 +372,8 @@ class Store: ObservableObject {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             if FileManager.default.fileExists(atPath: saveURL.path) {
                 snapshot = try sim.change("load", String(contentsOf: saveURL, encoding: .utf8))
-                if let game { setup = game.config; home = false; audio.suggest(game.soundtrack) }
+                if let game { setup = game.config; home = false }
+                tune()
             }
         } catch {
             saveProtected = true
@@ -378,7 +395,7 @@ class Store: ObservableObject {
         do {
             let state = try sim.change(kind, data)
             snapshot = state
-            if let game { audio.suggest(game.soundtrack) }
+            tune()
             if !saveProtected {
                 do {
                     try Data(state.save.utf8).write(to: saveURL, options: .atomic)
@@ -391,6 +408,12 @@ class Store: ObservableObject {
             self.error = error.localizedDescription
             return false
         }
+    }
+    // A shower changes the song when it starts. Once the day is over, the
+    // receipt keeps it.
+    func tune() {
+        guard let game else { return }
+        audio.suggest(game.receipt && !playing ? game.closed?.shower?.soundtrack ?? game.soundtrack : game.soundtrack)
     }
     func start() {
         #if os(iOS)
@@ -442,10 +465,11 @@ class Store: ObservableObject {
     func scout(_ seat: Int) { edit { $0.scout = seat } }
     func open() {
         guard game?.canOpen == true else { return }
-        if send("open") {
-            playing = true
-            audio.effect((game?.plan.cups ?? 0) > 0 ? "pour" : "select")
-        }
+        // A closed stand gets its receipt right away. Playing first keeps
+        // whatever is on it out of the music until the street gets there.
+        playing = true
+        guard send("open") else { return playing = false }
+        audio.effect((game?.plan.cups ?? 0) > 0 ? "pour" : "select")
     }
     /// A new price reaches whoever comes next. `clock` is seconds into the street.
     @discardableResult
@@ -471,6 +495,7 @@ class Store: ObservableObject {
         guard let g = game, g.noon == nil, playing || g.open != nil else { return }
         if g.open != nil && !send("close") { return }
         playing = false
+        tune()
         audio.effect("paper")
     }
     func next() {

@@ -40,7 +40,7 @@ export function announced(event?: EventKind) {
 
 // What to read out the evening before, and all that day.
 export function newsFor({ event }: Pick<Market, 'event'>) {
-  return event && announced(event) ? { title: events[event].name, detail: events[event].news } : undefined
+  return event && announced(event) ? { kind: event, title: events[event].name, detail: events[event].news } : undefined
 }
 
 // The market as anybody can see it. A surprise is missing until it starts.

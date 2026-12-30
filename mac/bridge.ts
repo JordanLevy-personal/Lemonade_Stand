@@ -1,10 +1,10 @@
 // JavaScriptCore entry point. No browser globals or separate game simulation.
-import { answerNoon, closeDay, commitMorning, exportSheet, pack, planMorning, reprice, unpack } from '../src/game/season/book'
+import { answerNoon, closeDay, commitMorning, exportSheet, pack, planMorning, reprice, unanswered, unpack } from '../src/game/season/book'
 import type { Book, Draft, NoonAnswer } from '../src/game/season/book'
 import { announcement, fitPlan, prepareOrder, createSeason, offersFor, standings, today, validPlan, variants } from '../src/game/season/season'
 import type { Config, Day } from '../src/game/season/season'
 import { askedOf, flavorInfo, onSale, perkInfo, priceCeiling, quote, supplySavings, takingsAt } from '../src/game/season/market'
-import { newsFor, publicMarket } from '../src/game/season/events'
+import { events, newsFor, publicMarket } from '../src/game/season/events'
 import { morning, accounts, aftermath, feedback, noonView, reputationTrail } from '../src/game/season/insights'
 import { seatSession, waitingOn } from '../src/game/season/online'
 import type { RoomView } from '../src/game/season/online'
@@ -81,8 +81,10 @@ function snapshot(candidate: Book) {
   const { run, draft, receipt, open, clock } = s
   const { config, stands, history } = run
   const last = history.at(-1)
-  // A surprise is only in the street, at the moment it starts.
-  const market = publicMarket(receipt ? last!.market : today(run))
+  // A surprise is only in the street, at the moment it starts. After that it
+  // is no secret, so the sky and the music here may follow.
+  const turn = open && promenade(open).turn
+  const market = publicMarket(receipt ? last!.market : today(run), !!turn && clock !== undefined && clock >= turn.time)
   const news = newsFor(market)
   const next = receipt && history.length < config.days ? newsFor(today(run)) : undefined
   const me = receipt ? last!.starting[0] : stands[0]
@@ -110,7 +112,8 @@ function snapshot(candidate: Book) {
       quote(ready,market,{...plan, second:undefined, flavor:id as keyof typeof flavorInfo, cups:1}).flavorCost])),
     ledger: history.map(day => {
       const r = day.results[0]
-      return { balance:balances[day.market.day-1], day:day.market.day, weather:weather[day.market.weather],
+      const { event } = day.market
+      return { balance:balances[day.market.day-1], day:day.market.day, weather:weather[day.market.weather], ...(event ? { event:events[event].name } : {}),
         flavor:r.plan.second ? r.plan.flavor + ' + ' + r.plan.second.flavor : r.plan.flavor,
         price:r.plan.price, posted:postedPrice(r), sold:r.sold, cups:r.quote.available, cash:r.stand.cash,
         change:r.stand.cash-day.starting[0].cash, pick:day.picks[0] }
@@ -121,7 +124,7 @@ function snapshot(candidate: Book) {
     } : open ? { ...traded(open), feedback: [], news: '' } : null,
     // A live stand takes a new price at any time and stays open to the end.
     // Mornings saved before build 12 have no clock and were left at noon.
-    ...(open ? { open: { clock, live: flexible(plan.edition), ceiling: priceCeiling(open.results[0]) } } : {}),
+    ...(open ? { open: { clock, live: flexible(plan.edition), ceiling: priceCeiling(open.results[0]), asking: unanswered(s) } } : {}),
     ...(open?.waiting === undefined ? {} : { noon: noonView(open) }),
   }}
 }

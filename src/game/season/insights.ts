@@ -372,18 +372,19 @@ function profitNote(run: Season, day: Day, seat: number) {
 
 // What the event did, in people anybody could have counted.
 function eventNote({ market, visits, turn, results }: Day, seat: number) {
-  if (!market.event) return undefined
-  const { name:title, found } = events[market.event]
-  if (market.event === 'bus') {
+  const { event:kind } = market
+  if (!kind) return undefined
+  const { name:title, found } = events[kind]
+  if (kind === 'bus') {
     const aboard = visits.filter(v => v.bus)
     const served = aboard.filter(v => v.winner === seat).length
-    return { title, detail: 'It brought ' + people(aboard.length) + ' with more to spend. ' +
+    return { kind, title, detail: 'It brought ' + people(aboard.length) + ' with more to spend. ' +
       (!results[seat].plan.cups ? 'You were closed.' : served ? 'You served ' + served + '.' : 'None of them bought from you.') }
   }
-  if (market.event === 'shower') return { title, detail: 'It sent ' + people(turn!.expected - visits.length) + ' home. ' +
+  if (kind === 'shower') return { kind, title, detail: 'It sent ' + people(turn!.expected - visits.length) + ' home. ' +
     (visits.length - turn!.at) + ' came anyway, with less to spend.' }
   const crowd = visits.filter(v => v.flyer === undefined).length
-  return { title, detail: (crowd < visits.length ? 'Besides your guests, ' : '') + people(crowd) + ' came by, against ' + market.visitors +
+  return { kind, title, detail: (crowd < visits.length ? 'Besides your guests, ' : '') + people(crowd) + ' came by, against ' + market.visitors +
     ' on an ordinary ' + skies[market.weather] + ' day. ' + found }
 }
 
