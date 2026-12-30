@@ -1,5 +1,6 @@
 import { createSeason, offersFor, openMorning, playDay, starterPlan, prepareOrder, validPlan, variants } from './season'
 import type { Config, Day, Move, Season } from './season'
+import { dayName } from './events'
 import { accounts } from './insights'
 import { levered, onSale } from './market'
 import { review } from './review'
@@ -180,7 +181,7 @@ export function exportSheet(session: Session) {
     ...session.run.config,
     ...(session.run.history.length === session.run.config.days ? { review: review(session.run) } : {}),
     daysPlayed: session.run.history.map(day => ({
-      market: day.market,
+      market: { ...day.market, headline: dayName(day.market) },
       ...(day.announcement ? { announcement: day.announcement } : {}),
       stands: day.results.map((r, i) => ({
         balance: balances[i][day.market.day-1],

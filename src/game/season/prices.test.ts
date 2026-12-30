@@ -159,7 +159,7 @@ describe('what the player is told', () => {
     const { mix } = aftermath(run, run.history[0])
     const [me] = run.history[0].results
     expect(mix).toMatchObject({ crowd:run.history[0].visits.length, yours:run.history[0].visits.length - me.tooPricey })
-    expect(Object.keys(mix!)).toEqual(['crowd','yours','plain','favorite','note'])
+    expect(Object.keys(mix!)).toEqual(['crowd','yours','yardstick','plain','favorite','note'])
     expect(mix!.note).toMatch(/mix/)
     const plain = playDay(createSeason(config), { plan:{ ...base, recipe:{ lemons:2, sugar:2, ice:2 } }, pick:null }).history[0]
     expect(mix!.plain).toBe(plain.visits.length - plain.results[0].tooPricey)

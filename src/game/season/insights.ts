@@ -1,7 +1,8 @@
 import { defaultBalanceConfig } from '../balance'
 import { _effectiveWtp, calculateSellableCups, customerCountForWeather, emptyInventory } from '../engine'
 import type { Recipe, Weather } from '../types'
-import { closingReputation, fatigue, flavorInfo, guestRange, levered, modern as isModern, noonMarkup, onSale, pairs, perkInfo, postings, priceCeiling, quote, rating, resolveDay, ratePercent, restock, supplySavings, takingsAt, tastePanel } from './market'
+import { announced, crowdOf, events, noonLimit } from './events'
+import { closingReputation, fatigue, flavorInfo, guestRange, levered, modern as isModern, neighborhood, noonMarkup, onSale, pairs, perkInfo, postings, priceCeiling, quote, rating, resolveDay, ratePercent, restock, supplySavings, takingsAt, tastePanel } from './market'
 import type { Replay } from './market'
 import { announcement, applyPick, batchLimit, gearFor, isPerson, prepareOrder, prices, purchaseCost, rivalOrder, scoutFee, today, variants } from './season'
 import { ants, antRisk, cooling, gearPrice, roomIn, spoilage, storage, storeOvernight } from './storage'
@@ -15,6 +16,7 @@ export const dollars = (n: number) => '$' + n.toFixed(2)
 export const people = (n: number) => n === 1 ? '1 person' : n + ' people'
 export const counted = (n: number, one: string) => n + ' ' + one + (n === 1 ? '' : 's')
 const mix = (plan: Plan) => keys.map(k => plan.recipe[k]).join(' / ')
+const skies: Record<Weather, string> = { sunny:'sunny', hot:'hot', cloudy:'cloudy', raining:'rainy' }
 const average = (samples: Recipe[]) => keys.map(k =>
   (samples.reduce((n,taste) => n + taste[k],0) / samples.length).toFixed(1)).join(' / ')
 
@@ -85,17 +87,23 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
   const limitReason = flavoring.length && calculateSellableCups(stand.inventory, plan.recipe) > most &&
     batchLimit(stand, market, plain) > most ? flavoring.join('') + 'Classic has no added cost.' : ''
   const modern = isModern(plan)
-  const history = run.history.filter(d => d.market.weather === market.weather && d.results[0].plan.cups &&
-    (modern || d.results[0].plan.edition === plan.edition))
+  // A crowd that came for an event says little about an ordinary day, but a lot
+  // about the next time.
+  const news = announced(market.event)
+  const poured = run.history.filter(d => d.results[0].plan.cups && (modern || d.results[0].plan.edition === plan.edition))
+  const history = poured.filter(d => d.market.weather === market.weather && !announced(d.market.event))
+  const repeats = news ? poured.filter(d => d.market.event === market.event) : []
   // The order is reversible until opening. Never reveal samples for a kit
   // that can still be returned, or turn past unmeasured days into readings.
   const samples = history.filter(d => !modern || d.results[0].stand.tasting).flatMap(d => d.visits.map(v => v.taste))
   const panel = modern && run.stands[0].tasting ? run.sealed?.panel ?? tastePanel(run.config.seed, market, run.stands.length) : []
   const taste = [panel.length ? 'Morning sample (' + panel.length + ') · ' + average(panel) : '',
-    samples.length ? 'Average preference (' + samples.length + ' visits) · ' + average(samples) : ''].filter(Boolean).join('\n')
-  const recipes = history.slice().reverse().map(day => {
+    samples.length ? (news ? 'Ordinary days' : 'Average preference') + ' (' + samples.length + ' visits) · ' + average(samples) : ''].filter(Boolean).join('\n')
+  const recipes = [...repeats.reverse(), ...history.reverse()].map(day => {
     const r = day.results[0]
-    return { day:day.market.day, recipe:r.plan.recipe, label: 'Day ' + day.market.day + ' · ' + mix(r.plan) +
+    const { event, weather } = day.market
+    const name = event ? events[event].name + (announced(event) ? ', ' + skies[weather] : '') + ' · ' : ''
+    return { day:day.market.day, recipe:r.plan.recipe, label: 'Day ' + day.market.day + ' · ' + name + mix(r.plan) +
       ' · ' + r.sold + ' sold · ' + (r.sold ? Math.round(r.satisfaction*100) + '% happy' : 'no ratings') }
   })
   const gear = modern ? gearFor(run).map(key => ({
@@ -131,7 +139,7 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
   const spend = Math.round((bill.spend + cost + fee) * 100)
   const breakEven = !spend ? 0 : plan.price ? Math.ceil(spend / Math.round(plan.price*100)) : null
   const wear = Object.fromEntries(flavors.map(f => [f, modern ? Math.round(100 * fatigue(stand, f)) : 0]))
-  const news = modern ? announcement(run)?.message ?? '' : ''
+  const move = modern ? announcement(run)?.message ?? '' : ''
   const forecast = modern ? market.tomorrow : undefined
   const levers = levered(plan)
   const risk = !forecast ? '' : 'Overnight, 10–25% of spare lemons spoil with the weather. Ice melts. ' +
@@ -164,7 +172,7 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
   const guests = stand.invited ? 'Your ' + flavorInfo[stand.invited.flavor].name + ' flyers bring ' + stand.invited.low + ' to ' +
     stand.invited.high + ' extra people today. They try you first.' : ''
   return { ...(levers ? { levers: { cold, sugar, flyer, guests } } : {}), gear, cost, supplies, limit, limitReason, recipes, taste, intel, scoutPrice:scoutFee(plan), scouting, combos, breakEven,
-    wear, news, risk, spoilage, power:storage.power, protectedValue, protection, reputation:reputationHint(stand.reputation),
+    wear, news:move, risk, spoilage, power:storage.power, protectedValue, protection, reputation:reputationHint(stand.reputation),
     pitcher:!!stand.pitcher, cooler:!!stand.cooler, tasting:!!stand.tasting }
 }
 
@@ -230,10 +238,11 @@ const pantryValue = (day: Day, r: DayResult) => keys.reduce((sum,k) => sum + r.s
 export function noonView(half: Day) {
   const me = half.results[0]
   const waiting = half.waiting ?? 0
+  const limit = noonLimit(half.market, waiting)
   const cash = me.stand.cash
   const most = (flavor: Plan['flavor']) => {
     const costs: number[] = []
-    while (costs.length < waiting) {
+    while (costs.length < limit) {
       const { spend } = restock(me, half.market, flavor, costs.length + 1)
       if (spend > cash) break
       costs.push(spend)
@@ -246,6 +255,8 @@ export function noonView(half: Day) {
     me.lostToRival ? people(me.lostToRival) + ' liked it but bought elsewhere' : '',
   ].filter(Boolean)
   return {
+    // Anybody on the boardwalk has heard about the bus by now.
+    news: half.market.event === 'bus' ? events.bus.news : '',
     waiting, cash, price: onSale(me).price, ceiling: priceCeiling(me), passed,
     stands: half.results.map(r => ({
       name: r.stand.name, price: onSale(r).price, sold: r.sold, left: r.quote.available - r.sold, cups: r.plan.cups,
@@ -269,13 +280,24 @@ function favoriteMix(day: Day): Recipe {
   return { lemons: tenth(typical('lemons')), sugar: tenth(typical('sugar')), ice: Math.round(typical('ice')) }
 }
 
+// The mix this street likes in this weather when nothing is going on.
+function usualMix({ config: { seed } }: Season, { weather }: Day['market']): Recipe {
+  const { idealRecipe } = defaultBalanceConfig.weatherProfiles[weather]
+  const bias = neighborhood(seed)
+  const tenth = (n: number) => Math.round(n * 10) / 10
+  return { lemons: tenth(idealRecipe.lemons + bias.lemons), sugar: tenth(idealRecipe.sugar + bias.sugar), ice: idealRecipe.ice }
+}
+
 // What another mix would have done at the same prices, with the same crowd.
+// When an event changed their taste, that includes the mix for an ordinary day.
 export function mixes(run: Season, day: Day, seat = 0) {
   const me = day.results[seat]
   if (run.sealed || !me.plan.cups || !day.visits.length) return null
   const row = (r: DayResult) => ({ won: day.visits.length - r.tooPricey, value: dayValue(run, day, r) })
   const pour = (recipe: Recipe) => row(again(run, day, seat, 'whatIf', { recipe }).result)
-  return { crowd: day.visits.length, yours: row(me), plain: pour(plain), favorite: pour(favoriteMix(day)) }
+  const { taste } = crowdOf(day.market)
+  return { crowd: day.visits.length, yours: row(me), plain: pour(plain), favorite: pour(favoriteMix(day)),
+    ...(keys.some(k => taste[k]) ? { usual: pour(usualMix(run, day.market)) } : {}) }
 }
 
 // What changing the price and making more did, each against leaving it alone.
@@ -322,11 +344,13 @@ export function verdicts(run: Season, day: Day, seat = 0) {
 function mixNote(run: Season, day: Day, seat: number) {
   const poured = levered(day.results[seat].plan) ? mixes(run, day, seat) : null
   if (!poured) return null
-  const { crowd, yours: { won: yours }, plain: { won: plain }, favorite: { won: favorite } } = poured
+  const { crowd, yours: { won: yours }, usual, favorite: { won: favorite } } = poured
+  const { won: plain } = usual ?? poured.plain
+  const yardstick = usual ? 'An ordinary ' + skies[day.market.weather] + ' day’s mix' : 'Plain 2 / 2 / 2'
   const note = yours === plain && yours === favorite ? 'At this price the mix made no difference.' :
     favorite > yours ? 'The mix closest to the crowd’s taste would have won over ' + (favorite - yours) + ' more.' :
     'No single mix closer to the crowd’s taste would have won over more.'
-  return { crowd, yours, plain, favorite, note }
+  return { crowd, yours, yardstick, plain, favorite, note }
 }
 
 // Where the profit came from. Cash can grow on a day that lost money, when
@@ -346,6 +370,23 @@ function profitNote(run: Season, day: Day, seat: number) {
   ].filter(Boolean).join(' ')
 }
 
+// What the event did, in people anybody could have counted.
+function eventNote({ market, visits, turn, results }: Day, seat: number) {
+  if (!market.event) return undefined
+  const { name:title, found } = events[market.event]
+  if (market.event === 'bus') {
+    const aboard = visits.filter(v => v.bus)
+    const served = aboard.filter(v => v.winner === seat).length
+    return { title, detail: 'It brought ' + people(aboard.length) + ' with more to spend. ' +
+      (!results[seat].plan.cups ? 'You were closed.' : served ? 'You served ' + served + '.' : 'None of them bought from you.') }
+  }
+  if (market.event === 'shower') return { title, detail: 'It sent ' + people(turn!.expected - visits.length) + ' home. ' +
+    (visits.length - turn!.at) + ' came anyway, with less to spend.' }
+  const crowd = visits.filter(v => v.flyer === undefined).length
+  return { title, detail: (crowd < visits.length ? 'Besides your guests, ' : '') + people(crowd) + ' came by, against ' + market.visitors +
+    ' on an ordinary ' + skies[market.weather] + ' day. ' + found }
+}
+
 // What each of the day's levers did, in words both screens share.
 export function aftermath(run: Season, day: Day, seat = 0) {
   const me = day.results[seat]
@@ -356,8 +397,9 @@ export function aftermath(run: Season, day: Day, seat = 0) {
     (!me.plan.cups ? 'You were closed.' : 'You served ' + (served === guests.length ? 'all of them.' : (served || 'none') + '.') +
     (letDown ? ' ' + letDown + ' found you sold out' + (letDown === 1 ? ' and' : ', and each') + ' left an unhappy rating.' : ''))
   const lost = me.overnight?.lost.sugar ?? 0
+  const event = eventNote(day, seat)
   return { ...verdicts(run, day, seat), mix: mixNote(run, day, seat), profit: profitNote(run, day, seat), flyers,
-    ants: lost ? 'Ants took ' + lost + ' sugar.' : '' }
+    ants: lost ? 'Ants took ' + lost + ' sugar.' : '', ...(event ? { event } : {}) }
 }
 
 function perkValue(run: Season, day: Day, seat: number) {
@@ -394,7 +436,7 @@ export function feedback(run: Season, day: Day, seat = 0) {
       day.visits.length - me.plan.recipe[key]})).sort((a,b) => Math.abs(b.gap)-Math.abs(a.gap))
     const {key,gap} = gaps[0]
     notes.push('Tasting kit · ' + (Math.abs(gap) < 0.15 ? 'Close to local tastes.' :
-      'Try ' + (gap > 0 ? 'more ' : 'less ') + key + ' in this weather.'))
+      'Try ' + (gap > 0 ? 'more ' : 'less ') + key + (announced(day.market.event) ? ' for this crowd.' : ' in this weather.')))
   }
   const demand: Perk[] = ['local','special','reserve','loyalty']
   if (levered(me.plan)) {

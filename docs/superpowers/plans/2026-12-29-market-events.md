@@ -24,8 +24,9 @@
 - `events: Record<EventKind, { name, news, crowd, taste, budget }>`, `announced(kind)`, `newsFor(market)`.
 - `calendar(seed): (EventKind | undefined)[]`, 30 days long, day 1 first.
 - `Resolution.turn?: { at: number; expected: number }`. `at` is the first place in line after the surprise starts. `expected` is how long the line would have been.
-- `Street.turn?: number` and `Street.calls: { time, words, kind }[]`, all in street seconds. `stillToCome(day, street, time)`.
-- `aftermath().event?: { title, detail }`, and `mix.yardstick` for the label of the middle row.
+- `Street.turn?: { kind, time, share, at, expected, stop? }` and `Street.calls: { time, words, kind }[]`, in street seconds. `share` is how far through the business day the surprise starts. `stop` is where the street waits for an answer, missing when you have nothing left to sell. `stillToCome(day, street, time)`.
+- `publicMarket(market)` leaves out a surprise. Every screen draws that market until `turn.time`.
+- `aftermath().event?: { title, detail }`, and `mix.yardstick` for the label of the middle row. The bridge adds `bulletin` (today's news), `closed.bulletin` (tomorrow's), `noon.news` and `closed.shower` (its light and song).
 
 ## Review focus
 
@@ -58,7 +59,7 @@ Each has a test in the task that owns the code.
 
 **Files:** `street.ts`, `insights.ts`, `review.ts`, `mac/bridge.ts` and their tests.
 
-- [ ] Tests: later people set out after the surprise. The clock keeps an ordinary pace until it. Counts do not leak. Callouts for the bus, the shower and rivals selling out. Event notes, the recipe yardstick, past mixes, and "Event days" in the final report.
+- [ ] Tests: later people set out after the surprise. The clock keeps an ordinary pace until it. Counts do not leak. Callouts for the bus, the shower and rivals selling out. Event notes, the recipe yardstick, past mixes, and "Reading the news" in the final report.
 - [ ] Implement and commit.
 
 ### Task 5: Web

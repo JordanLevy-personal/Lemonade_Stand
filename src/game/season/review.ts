@@ -94,6 +94,13 @@ function choicesFor(run: Season): Finding[] {
     if (poured.length) found.push({ title: 'Recipe', value: cents(total(m => m.yours.value - m.plain.value)),
       detail: 'Your mixes won over ' + share(m => m.yours.won) + ' of people at your prices. A plain 2 / 2 / 2 every day would have won ' +
         share(m => m.plain.won) + ', and the crowd’s own favorite each day ' + share(m => m.favorite.won) + '.' })
+    // An event changed the crowd's taste on these days. Did your mix follow?
+    const moved = poured.flatMap(m => m.usual ? [{ ...m, usual: m.usual }] : [])
+    const won = (f: (m: typeof moved[number]) => { won: number }) =>
+      Math.round(100 * moved.reduce((n,m) => n + f(m).won, 0) / moved.reduce((n,m) => n + m.crowd, 0)) + '%'
+    if (moved.length) found.push({ title: 'Reading the news', value: cents(moved.reduce((n,m) => n + m.yours.value - m.usual.value, 0)),
+      detail: 'On ' + days(moved.length) + ' the crowd’s taste changed. Your mix won over ' + won(m => m.yours) +
+        ' of people at your prices. An ordinary day’s mix would have won ' + won(m => m.usual) + '.' })
   }
   const printed = mine.filter(r => r.plan.flyer).length
   if (printed) {

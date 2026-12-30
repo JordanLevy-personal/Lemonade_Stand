@@ -2,6 +2,8 @@ import { expect, it } from 'vitest'
 import { dispatch, exportRun } from '../../../mac/bridge'
 import { accounts } from './insights'
 import { answerNoon, callNoon, closeDay, commitMorning, exportSheet, planMorning, reprice } from './book'
+import { calendar } from './calendar'
+import { announced, events } from './events'
 import { quote } from './market'
 import { sealSeason } from './online'
 import type { RoomView } from './online'
@@ -146,6 +148,37 @@ it('leaves a market without the new rules on its original day', () => {
 })
 
 // The iPhone tests read these views, so both sides test one contract.
+it.each(['carnival', 'bus', 'shower'] as const)('tells the phone the news, and nothing about a surprise until it starts · %s', kind => {
+  const seed = 1 + Array.from({ length: 400 }, (_, i) => calendar(i + 1).indexOf(kind)).findIndex(on => on > 1 && on < 6)
+  const on = calendar(seed).indexOf(kind)
+  let { game } = act('start', { seed, days: 7, rivals: ['bargain', 'premium'], variant: 'classic', rules: 6 })
+  const hinted = (text: unknown) => new RegExp(events[kind].name + '|"' + kind + '"', 'i').test(JSON.stringify(text))
+  while (game.market.day < on + 1) {
+    act('open')
+    act('noon', { price: game.plan.price })
+    game = act('close').game
+    if (game.market.day === on) {
+      expect(game.closed.bulletin).toEqual(announced(kind) ? { title: events[kind].name, detail: events[kind].news } : undefined)
+      expect(hinted(game)).toBe(announced(kind))
+    }
+    game = act('continue').game
+  }
+  expect(game.bulletin?.title).toBe(announced(kind) ? events[kind].name : undefined)
+  expect(hinted(game)).toBe(announced(kind))
+  const { price } = game.plan
+  game = act('open').game
+  expect(game.noon.news).toBe(kind === 'bus' ? events.bus.news : '')
+  expect(hinted({ ...game, noon: null })).toBe(announced(kind))
+  game = act('noon', { price }).game
+  expect(game.closed.street.turn?.kind).toBe(announced(kind) ? undefined : kind)
+  expect(game.closed.shower?.soundtrack).toBe(kind === 'shower' ? 'Rain Check' : undefined)
+  // The top of the screen still describes an ordinary day.
+  expect(hinted([game.market, game.soundtrack])).toBe(announced(kind))
+  const { closed } = act('close').game
+  expect(closed.after.event.title).toBe(events[kind].name)
+  expect(JSON.parse(exportRun()).daysPlayed[on].market).toMatchObject({ event: kind, headline: events[kind].name })
+})
+
 it('keeps the views the iPhone tests use current', async () => {
   const order: Move = { plan: { ...base, cups: 4 }, pick: null }
   const views = {

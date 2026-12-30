@@ -4,6 +4,7 @@ import type { Book, Draft, NoonAnswer } from '../src/game/season/book'
 import { announcement, fitPlan, prepareOrder, createSeason, offersFor, standings, today, validPlan, variants } from '../src/game/season/season'
 import type { Config, Day } from '../src/game/season/season'
 import { askedOf, flavorInfo, onSale, perkInfo, priceCeiling, quote, supplySavings, takingsAt } from '../src/game/season/market'
+import { newsFor, publicMarket } from '../src/game/season/events'
 import { morning, accounts, aftermath, feedback, noonView, reputationTrail } from '../src/game/season/insights'
 import { seatSession, waitingOn } from '../src/game/season/online'
 import type { RoomView } from '../src/game/season/online'
@@ -56,8 +57,10 @@ function update(action: Action): Book {
 // the cups on each cart, `till` the takings after every sale and `paid` what
 // each buyer was charged.
 function traded(day: Day) {
+  const street = promenade(day)
   return {
-    street: promenade(day),
+    street,
+    ...(street.turn?.kind === 'shower' ? { shower:{ light:lightFrames('raining'), soundtrack:soundtrack([day.market]) } } : {}),
     reputation: reputationTrail(day),
     visits: day.visits.map((v,i) => ({
       id: Number(v.id.substring(9)), winner:v.winner, preferred:v.preferred, served:v.served, satisfaction:v.satisfaction,
@@ -78,7 +81,10 @@ function snapshot(candidate: Book) {
   const { run, draft, receipt, open, clock } = s
   const { config, stands, history } = run
   const last = history.at(-1)
-  const market = receipt ? last!.market : today(run)
+  // A surprise is only in the street, at the moment it starts.
+  const market = publicMarket(receipt ? last!.market : today(run))
+  const news = newsFor(market)
+  const next = receipt && history.length < config.days ? newsFor(today(run)) : undefined
   const me = receipt ? last!.starting[0] : stands[0]
   const fee = variants[config.variant].price
   const morningRun = receipt ? {config, stands:last!.starting, history:history.slice(0,-1),
@@ -91,7 +97,7 @@ function snapshot(candidate: Book) {
   const sorted = standings(run)
   return { ...base, game: {
     board: morning(morningRun, draft.plan, draft.pick ?? null),
-    config, receipt, market, light: lightFrames(market.weather), weathertype: weather[market.weather], hint: tip[market.weather],
+    config, receipt, market, ...(news ? { bulletin:news } : {}), light: lightFrames(market.weather), weathertype: weather[market.weather], hint: tip[market.weather],
     soundtrack: soundtrack([...run.history.slice(0,market.day-1).map(day => day.market), market]),
     plan: { ...plan, extra: plan.extra ?? emptyInventory() }, pick: draft.pick ?? null,
     decided: !offers.length || draft.pick !== undefined, offers, fee, bill,
@@ -111,6 +117,7 @@ function snapshot(candidate: Book) {
     }),
     closed: receipt ? {
       ...traded(last!), feedback: feedback(run,last!), news: announcement(run)?.message ?? '', after: aftermath(run,last!),
+      ...(next ? { bulletin:next } : {}),
     } : open ? { ...traded(open), feedback: [], news: '' } : null,
     // A live stand takes a new price at any time and stays open to the end.
     // Mornings saved before build 12 have no clock and were left at noon.
