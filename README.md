@@ -61,7 +61,7 @@ With Xcode, the iOS SDK and XcodeGen installed, run `npm ci` and `npm run prepar
 
 ## Market Week for Android
 
-The Android app matches the iPhone app: solo play offline, live rooms, Classic, both orientations, the same rules, art and music. It needs Android 8 or later. Saves, scores and ledgers stay on the phone. Share a ledger from the market menu or the report. It is distributed as an APK, not through Google Play, so the phone asks to allow installs from wherever the file was opened.
+The Android app has the iPhone app’s solo play offline, live rooms, Classic, both orientations, art and music. Its solo markets still use the edition 3 rules, without noon calls, flyers or the new cold storage. It needs Android 8 or later. Saves, scores and ledgers stay on the phone. Share a ledger from the market menu or the report. It is distributed as an APK, not through Google Play, so the phone asks to allow installs from wherever the file was opened.
 
 ### Building the Android app
 
