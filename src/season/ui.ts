@@ -1,3 +1,4 @@
+import { postings } from '../game/season/market'
 import type { DayResult, Flavor, Perk, Plan } from '../game/season/types'
 import type { Weather } from '../game/types'
 export const money = (n: number) => (n < -0.0001 ? '−' : '') + '$' + Math.abs(n).toFixed(2)
@@ -12,7 +13,11 @@ export const tip: Record<Weather, string> = {
 }
 export const fruit: Record<Flavor, string> = { classic: 'Classic', mint: 'Mint', strawberry: 'Strawberry' }
 export const drinks = (plan: Plan) => !plan.cups ? 'Closed' : fruit[plan.flavor] + (plan.second ? ' + ' + fruit[plan.second.flavor] : '')
-export const postedPrice = ({ plan, noon }: DayResult) => money(plan.price) + (noon && noon.price !== plan.price ? ' → ' + money(noon.price) : '')
+// Every price of the day, or the first and last when there were many.
+export function postedPrice(result: DayResult) {
+  const all = postings(result).map(p => p.price).filter((price, i, list) => price !== list[i - 1])
+  return (all.length > 3 ? [all[0], all.at(-1)!] : all).map(money).join(' → ') + (all.length > 3 ? ' · ' + (all.length - 1) + ' changes' : '')
+}
 export const icons: Record<Perk, string> = {
   press: '🍋', freezer: '🧊', local: '🏡', special: '⭐', tour: '🚲', value: '🏷️', reserve: '🏆', loyalty: '💌',
 }

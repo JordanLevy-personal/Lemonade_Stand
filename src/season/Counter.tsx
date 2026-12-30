@@ -5,13 +5,14 @@ import { morning } from '../game/season/insights'
 import { emptyInventory } from '../game/engine'
 import { prepareOrder, drawDays, fitPlan, offersFor, today, variants } from '../game/season/season'
 import { modern as isModern, perkInfo, quote, splitBatch, supplySavings } from '../game/season/market'
+import { coolingFor, roomFor, roomIn, switchCold } from '../game/season/storage'
 import type { Draft, Session } from '../game/season/book'
 import { flavors } from '../game/season/types'
-import type { Flavor, Perk, Plan } from '../game/season/types'
+import type { Cooling, Flavor, Perk, Plan } from '../game/season/types'
 import { change, fruit, icons, ingredients, money, tip, weather } from './ui'
 
-export function Stepper({ label, value, edit, step = 1, onFocus, onBlur }: {
-  label: string; value: number; edit: (value: number) => void; step?: number
+export function Stepper({ label, value, edit, step = 1, disabled = false, onFocus, onBlur }: {
+  label: string; value: number; edit: (value: number) => void; step?: number; disabled?: boolean
   onFocus?: () => void; onBlur?: () => void
 }) {
   const [text, setText] = useState<string>()
@@ -22,8 +23,8 @@ export function Stepper({ label, value, edit, step = 1, onFocus, onBlur }: {
     if (Number.isSafeInteger(Math.round(n * (amount ? 100 : 1)))) edit(n)
   }
   return <div className="stepper">
-    <button aria-label={'Decrease ' + label} disabled={!value} onClick={() => changeBy(-step)}>−</button>
-    <input aria-label={label} inputMode={amount ? 'decimal' : 'numeric'}
+    <button aria-label={'Decrease ' + label} disabled={disabled || !value} onClick={() => changeBy(-step)}>−</button>
+    <input aria-label={label} disabled={disabled} inputMode={amount ? 'decimal' : 'numeric'}
       value={text ?? (amount ? value.toFixed(2) : value)}
       onFocus={e => { e.target.select(); onFocus?.() }} onBlur={() => { setText(undefined); onBlur?.() }}
       onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
@@ -36,7 +37,7 @@ export function Stepper({ label, value, edit, step = 1, onFocus, onBlur }: {
           edit(normalized(n))
         }
       }}/>
-    <button aria-label={'Increase ' + label} onClick={() => changeBy(step)}>+</button>
+    <button aria-label={'Increase ' + label} disabled={disabled} onClick={() => changeBy(step)}>+</button>
   </div>
 }
 
@@ -72,12 +73,14 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
     cups > market.visitors + (stand.invited?.high ?? 0) ? 'More cups than visitors. Leftovers may spoil.' : ''
   const modern = isModern(plan)
   const { levers } = board
-  const keepsIce = !!plan.chill || plan.cold === 'chest'
-  const cooled = plan.equipment && plan.equipment === (plan.cold ?? (plan.chill ? 'cooler' : ''))
-  const refund = cooled ? levers?.cold.find(c => c.key === plan.cold)?.power ?? board.power : 0
+  const keepsIce = roomFor(plan).ice > 0
+  const apart = plan.edition === 5
+  // Sending back an appliance also switches it off.
+  const cooled = coolingFor(plan).find(unit => unit === plan.equipment)
+  const refund = cooled ? roomIn(cooled as Cooling, plan.edition).power : 0
   function changeGear(equipment: Plan['equipment']) {
-    edit({ equipment, chill:cooled ? undefined : plan.chill, cold:cooled ? undefined : plan.cold,
-      second: plan.equipment === 'pitcher' ? undefined : second })
+    edit({ equipment, chill:cooled === 'cooler' ? undefined : plan.chill,
+      cold:cooled && cooled !== 'cooler' ? switchCold(plan, cooled) : plan.cold, second: plan.equipment === 'pitcher' ? undefined : second })
   }
   const chooseFlavor = (flavor: Flavor) => edit({flavor,second:
     second?.flavor === flavor ? {...second,flavor:plan.flavor} : second})
@@ -205,13 +208,18 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
         <p>{board.protection}</p>
       </div>}
       {!!levers?.cold.length && <div className="cooler">
-        <div className="line"><b>Tonight</b><div className="segments" role="group" aria-label="Overnight storage">
+        <div className="line"><b>Tonight</b>{!apart && <div className="segments" role="group" aria-label="Overnight storage">
           <button aria-pressed={!plan.cold} onClick={() => edit({cold:undefined})}>Off</button>
           {levers.cold.map(c => <button key={c.key} aria-pressed={plan.cold === c.key}
-            disabled={plan.cold !== c.key && stand.cash + (levers.cold.find(o => o.key === plan.cold)?.power ?? 0) < c.power}
+            disabled={plan.cold !== c.key && stand.cash + roomFor(plan).power < c.power}
             onClick={() => edit({cold:c.key})}>{c.name} {money(c.power)}</button>)}
-        </div></div>
-        {levers.cold.map(c => <p key={c.key}><b>{c.name}</b> {c.detail}</p>)}
+        </div>}</div>
+        {levers.cold.map(c => {
+          const on = coolingFor(plan).includes(c.key)
+          return apart ? <label key={c.key}><input type="checkbox" checked={on} disabled={!on && stand.cash < c.power}
+            onChange={() => edit({cold:switchCold(plan,c.key)})}/><span><b>{c.name} on · {money(c.power)}</b>{c.detail}</span></label> :
+            <p key={c.key}><b>{c.name}</b> {c.detail}</p>
+        })}
       </div>}
       {levers?.flyer && <div className="flyers">
         <div className="line"><b>Flyers for tomorrow · {money(levers.flyer.price)}</b><div className="segments" role="group" aria-label="Flyers">

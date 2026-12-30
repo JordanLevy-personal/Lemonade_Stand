@@ -631,7 +631,7 @@ body:has(.season)::before { display: none; }
 @media (min-width: 600px) and (max-height: 525px) {
   .season[data-phase="simulating"] {
     display: grid;
-    grid-template-columns: minmax(0,1fr) 215px;
+    grid-template-columns: minmax(0,1fr) 236px;
     grid-template-rows: auto minmax(0,1fr) auto;
     grid-template-areas: "forecast forecast" "park scores" "controls controls";
     height: 100dvh;
@@ -726,7 +726,7 @@ body:has(.season)::before { display: none; }
 @media (orientation: landscape) and (max-height: 525px) {
   .season { max-width: none; border-radius: 0; }
   .season[data-phase="simulating"] {
-    grid-template-columns: minmax(0,1fr) calc(215px + var(--safe-right));
+    grid-template-columns: minmax(0,1fr) calc(236px + var(--safe-right));
   }
   .season[data-phase="simulating"] .service { margin-right: calc(5px + var(--safe-right)); }
   .season[data-phase="simulating"] :is(.street, .market-crowd) {
@@ -775,20 +775,30 @@ body:has(.season)::before { display: none; }
 .season .noon th:last-child { text-align: left; }
 .season .noon :is(th,td):last-child { padding-left: 14px; }
 .season .waiting b { font-size: 1.25em; }
-.season .passed { margin: 9px 0; padding: 8px 12px; list-style: none; border-radius: 10px; background: #fff0bf; }
-.season .calls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-.season .calls button { min-height: 48px; padding-block: 7px; }
-.season .calls b { display: block; font-size: 1.08em; }
-.season .calls [aria-pressed="true"] { color: white; background: var(--pine); box-shadow: 0 2px var(--deep); }
-.season .call { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #dcf3ef; animation: call-in 160ms ease-out; }
-.season .call p { margin-top: 8px; font-size: .95em; }
-.season .call .segments { margin-bottom: 8px; }
+.season .passed { margin: 7px 0; padding: 7px 12px; list-style: none; border-radius: 10px; background: #fff0bf; }
+.season :is(.call, .pricing) { margin-top: 7px; padding: 7px 12px; border-radius: 12px; background: #dcf3ef; }
+.season .service :is(.call, .pricing) .line { display: flex; margin-top: 0; }
+.season :is(.call, .pricing) .line > b { font-size: 1.12em; }
+.season :is(.call, .pricing) .stepper { background: var(--paper); }
+.season :is(.call, .pricing) .stepper button { min-width: 44px; min-height: 40px; }
+.season :is(.call, .pricing) p { margin-top: 3px; font-size: .95em; }
+.season .call .segments { margin-top: 8px; }
 .season .noon + .rail { flex-wrap: wrap; }
-.season .noon + .rail button { min-height: 44px; flex: 1; }
-@keyframes call-in { from { opacity: 0; transform: translateY(-5px); } }
-.season .noon-result { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: #fff0bf; }
-.season .noon-result .line { font-size: 1.12em; }
-.season .noon-result p { margin-top: 4px; }
+.season .noon + .rail button { min-height: 44px; flex: 1; white-space: normal; line-height: 1.1; }
+.season .verdict { margin-bottom: 12px; padding: 10px 12px; border-radius: 12px; background: #fff0bf; }
+.season .verdict .line { font-size: 1.12em; }
+.season .verdict p { margin-top: 4px; }
+.season .mix-result { margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: #dcf3ef; }
+.season .mix-result p { margin: 4px 0; }
+.season .mix-result .line { margin-top: 6px; }
+.season .mix-result .line span { flex: 0 0 43%; }
+.season .mix-result progress { flex: 1; min-width: 0; accent-color: #07815e; }
+.season .mix-result .line:nth-of-type(n+2) progress { accent-color: #8d9d6a; }
+.season .mix-result .line b { min-width: 1.6em; text-align: right; }
+.season .cooler label { display: flex; align-items: start; gap: 9px; padding-block: 6px; }
+.season .cooler label span { font-weight: 500; }
+.season .cooler label b { display: block; }
+.season .cooler input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--pine); }
 
 .season .flyers { margin-block: 10px; padding: 9px 12px; border-radius: 12px; background: #fff0bf; }
 .season :is(.flyers, .cooler) > .line { flex-wrap: wrap; }
@@ -803,11 +813,24 @@ body:has(.season)::before { display: none; }
 .season .ants g:nth-child(even) { animation-delay: -.55s; }
 @keyframes march { 50% { translate: 2px 1px; } }
 
+@media (min-width: 600px) {
+  .season .calls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+}
+
 @media (orientation: landscape) and (max-height: 525px) and (min-width: 600px) {
-  .season[data-calling] { grid-template-columns: minmax(0,1fr) calc(318px + var(--safe-right)); }
-  .season .noon :is(th,td) { padding-block: 4px; }
-  .season .noon { padding-block: 6px; }
-  .season .noon .passed { margin-block: 4px; padding-block: 4px; }
-  .season .noon .calls { margin-top: 4px; }
-  .season .noon .calls button { min-height: 44px; padding-block: 4px; }
+  .season[data-calling] { grid-template-columns: minmax(0,1fr) calc(336px + var(--safe-right)); }
+  .season .noon :is(th,td) { padding-block: 2px; }
+  .season .noon { padding-block: 5px; }
+  .season .noon .waiting { font-size: .95em; line-height: 1.15; }
+  .season .noon .passed { margin-block: 4px; padding: 4px 8px; font-size: .87em; line-height: 1.2; }
+  .season .calls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+  .season .calls .hint { display: none; }
+  .season .service :is(.call, .pricing) { margin-top: 5px; padding: 5px 8px; }
+  .season .service .call .line { display: grid; grid-template-columns: none; gap: 3px; }
+  .season .service .call .line .stepper { grid-area: auto; justify-self: start; }
+  .season .service :is(.call, .pricing) .stepper input { width: 48px; padding: 0; }
+  .season .service :is(.call, .pricing) .stepper button { min-width: 42px; min-height: 36px; }
+  .season .service .pricing .line { gap: 4px; }
+  .season .service .pricing .line > b { font-size: 1em; }
+  .season .service :is(.call, .pricing) p { margin-top: 3px; font-size: .88em; line-height: 1.15; }
 }

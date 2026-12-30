@@ -67,10 +67,11 @@ export function Receipt({ session, records, advance, action }: {
   const balance = accounts(run).at(-1)!
   const net = me.stand.cash - day.starting[0].cash
   const rep = Math.round(me.stand.reputation) - Math.round(day.starting[0].reputation)
-  const levers = me.plan.edition === 4
-  // Edition 4 counts supplies in the perk line above the scores.
+  const levers = !!run.config.rules
+  // Since edition 4 the perk line above the scores counts supplies too.
   const saved = levers ? 0 : supplySavings(day.starting[0], day.market, me.plan, me.quote)
-  const { noon, flyers, ants } = aftermath(run, day)
+  const { noon, prices:priced, mix, profit, flyers, ants } = aftermath(run, day)
+  const pantry = Math.round((balance.pantry - balance.brought) * 100) / 100
   const printed = me.plan.flyer ? prices.flyer : 0
   const late = me.noon?.spend ?? 0
   const news = announcement(run)
@@ -82,24 +83,21 @@ export function Receipt({ session, records, advance, action }: {
       <span>{me.sold} of {me.quote.available} sold · {change(net)} cash</span></div>
     <div className="ticket receipt">
       {end && <RunReport run={run}/>}
-      {noon && <div className="noon-result"><div className="line"><b>{noon.title}</b>
-        {noon.gain !== null && <b className={noon.gain < 0 ? 'loss' : 'gain'}>{change(noon.gain)}</b>}</div><p>{noon.detail}</p></div>}
+      {[priced,noon].map(v => v && <div className="verdict" key={v.title}><div className="line"><b>{v.title}</b>
+        {v.gain !== null && <b className={v.gain < 0 ? 'loss' : 'gain'}>{change(v.gain)}</b>}</div><p>{v.detail}</p></div>)}
       <div className="split">
         <div><h2>Day {day.market.day} receipt</h2>
           <div className="line">Sales <b>{money(me.revenue)}</b></div>
-          <div className="line">Supplies <b>{money(late-me.quote.spend)}</b></div>
-          {!!late && <div className="line">Extra supplies at noon <b>{money(-late)}</b></div>}
+          <div className="line">Ingredients bought <b>{money(late-me.quote.spend)}</b></div>
+          {!!late && <div className="line">Ingredients at noon <b>{money(-late)}</b></div>}
           {!!fee && <div className="line">Upgrade <b>{money(-fee)}</b></div>}
-          {balance.purchases > power + printed + 0.001 && <div className="line">Equipment & scouting <b>{money(power+printed-balance.purchases)}</b></div>}
+          {balance.purchases > power + printed + 0.001 && <div className="line">Gear & scouting <b>{money(power+printed-balance.purchases)}</b></div>}
           {!!printed && <div className="line">Flyers for tomorrow <b>{money(-printed)}</b></div>}
-          {!!power && <div className="line">Refrigeration <b>{money(-power)}</b></div>}
-          <div className="line">Pantry at cost <b>{money(balance.pantry)}</b></div>
-          {!!balance.spoiled && <div className="line">{ants ? 'Spoilage, ice & ants' : 'Spoilage & melted ice'} <b>{money(balance.spoiled)}</b></div>}
-          {!!balance.waste && <div className="line">Unused flavoring <b>{money(balance.waste)}</b></div>}
-          {!!balance.expired && <div className="line">Stock written off <b>{money(balance.expired)}</b></div>}
+          {!!power && <div className="line">Electricity <b>{money(-power)}</b></div>}
+          <div className="line sum">Cash today <b className={net < 0 ? 'loss' : 'gain'}>{change(net)}</b></div>
+          {!!pantry && <div className="line">{pantry < 0 ? 'Used up from earlier days' : 'Kept for later days'} <b>{change(pantry)}</b></div>}
           <div className="line sum">Profit <b className={balance.profit < 0 ? 'loss' : 'gain'}>{change(balance.profit)}</b></div>
-          <p>Profit includes the change in pantry value. Waste is already deducted.</p>
-          <div className="line sum">Cash change <b className={net < 0 ? 'loss' : 'gain'}>{change(net)}</b></div>
+          {profit && <p>{profit}</p>}
         </div>
         <div><h2>{day.visits.length} visitors</h2>
           {me.plan.cups > 0 ? <>
@@ -109,12 +107,17 @@ export function Receipt({ session, records, advance, action }: {
             <div className="line sum">Bought from you <b>{me.sold}</b></div>
           </> : <p>You stayed closed.</p>}
           {flyers && <p className="flyer-result">{flyers}</p>}
+          {mix && <div className="mix-result"><h3>Your recipe</h3>
+            <p>How many of the {mix.crowd} people would have paid your price for each mix.</p>
+            {([['Yours',mix.yours],['Plain 2 / 2 / 2',mix.plain],['Closest to the crowd',mix.favorite]] as const).map(([name,n]) =>
+              <div className="line" key={name}><span>{name}</span><progress aria-label={name} max={mix.crowd} value={n}/><b>{n}</b></div>)}
+            <p>{mix.note}</p></div>}
         </div>
       </div>
       {night && <div className="overnight">
         <h3>Overnight · {weather[night.weather]} tomorrow</h3>
         <p>{night.percent}% loss on exposed lemons. Lost {night.lost.lemons} lemons and {night.lost.ice} ice.
-          {!!power && ' Refrigeration saved ' + night.saved.lemons + ' lemons and ' + night.saved.ice + ' ice.'}</p>
+          {!!power && ' Cold storage saved ' + night.saved.lemons + ' lemons and ' + night.saved.ice + ' ice.'}</p>
         {ants && <div className="ants"><svg viewBox="0 0 240 16" aria-hidden="true">{Array.from({length:9},(_,i) =>
           <g key={i} transform={'translate(' + (14+i*26) + ' ' + (8 + (i%2 ? 2 : -2)) + ')'}><path d="M-4-5l2 10M1-5v10M5-5L3 5" stroke="#3b2320" fill="none"/>
             <circle cx="-5" r="3"/><circle r="2"/><circle cx="5" r="2.5"/></g>)}</svg><b>{ants}</b></div>}

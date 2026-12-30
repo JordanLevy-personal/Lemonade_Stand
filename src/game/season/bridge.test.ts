@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { dispatch, exportRun } from '../../../mac/bridge'
 import { accounts } from './insights'
-import { commitMorning, callNoon, exportSheet, planMorning } from './book'
+import { answerNoon, callNoon, closeDay, commitMorning, exportSheet, planMorning, reprice } from './book'
 import { quote } from './market'
 import { sealSeason } from './online'
 import type { RoomView } from './online'
@@ -70,12 +70,12 @@ it('stops at noon for one call, then closes on the ledger the web plays', () => 
   expect(half.noon.waiting).toBeGreaterThan(0)
   expect(half.closed.street.noon).toBe(half.closed.street.duration)
   expect(half.stands[0].cash).toBe(half.noon.cash)
-  expect(() => act('draft', { plan })).toThrow(/noon/)
-  expect(() => act('open')).toThrow(/noon/)
+  expect(() => act('draft', { plan })).toThrow(/open/)
+  expect(() => act('open')).toThrow(/open/)
   // Closing the app here comes back to the same call.
   expect(act('load', save).game).toEqual(half)
   const call = { kind: 'price', price: 1.8 } as const
-  const { game: closed } = act('noon', call)
+  const { game: closed } = act('noon', { price: 1.8 })
   expect(closed.receipt).toBe(true)
   expect(closed.noon).toBeUndefined()
   const me = closed.closed.results[0]
@@ -88,9 +88,46 @@ it('stops at noon for one call, then closes on the ledger the web plays', () => 
   const start = planMorning(createSeason(config))
   const web = callNoon(commitMorning({ session: { ...start, draft: { plan } }, records: [] }), call)
   expect(JSON.parse(exportRun())).toEqual(JSON.parse(JSON.stringify(exportSheet(web.session!))))
-  expect(() => act('noon', call)).toThrow(/closed/)
+  expect(() => act('noon', { price: 1.8 })).toThrow(/closed/)
   act('continue')
-  expect(() => act('noon', call)).toThrow(/no noon call/)
+  expect(() => act('noon', { price: 1.8 })).toThrow(/no noon call/)
+})
+
+it('takes new prices all day and closes on the ledger the web plays', () => {
+  const config = { seed: 2, days: 7 as const, variant: 'draft' as const, rivals: ['bargain' as const, 'premium' as const], rules: 5 as const }
+  const { game: counter } = act('start', config)
+  const plan = { ...counter.plan, price: 2.6, cups: 6 }
+  act('draft', { plan, pick: null })
+  const { game: half } = act('open')
+  expect(half.open).toEqual({ clock: 0, live: true, ceiling: null })
+  const { game: cheaper } = act('price', { price: 2.2, clock: 8 })
+  expect(cheaper.open.clock).toBe(8)
+  expect(cheaper.closed.results[0].posted).toBe('$2.60 → $2.20')
+  expect(cheaper.noon.price).toBe(2.2)
+  const more = { flavor: plan.flavor, cups: 2 }
+  const { game: afternoon, save } = act('noon', { price: 2, more })
+  expect(afternoon.receipt).toBe(false)
+  expect(afternoon.noon).toBeUndefined()
+  const { street, visits, results: [me] } = afternoon.closed
+  expect(afternoon.open.clock).toBeCloseTo(street.noon, 9)
+  // The till counts what each buyer paid, in the order they paid it.
+  const paid = visits.filter((v: { winner: number }) => v.winner === 0).map((v: { paid: number }) => v.paid)
+  paid.forEach((_: number, i: number) => expect(me.till[i + 1] - me.till[i]).toBeCloseTo(paid[i], 9))
+  // Leaving the app keeps the moment. Coming back carries on from it.
+  expect(act('load', save).game).toEqual(afternoon)
+  act('clock', street.noon + 3)
+  const { game: closed } = act('close')
+  expect(closed.receipt).toBe(true)
+  expect(closed.open).toBeUndefined()
+  expect(closed.closed.results).toEqual(afternoon.closed.results)
+  expect(closed.closed.after.prices.title).toBe('You changed the price 2 times')
+  expect(closed.closed.after.noon.title).toMatch(/You made 2 more/)
+  expect(closed.closed.after.mix.crowd).toBe(visits.length)
+  const start = planMorning(createSeason(config))
+  let web = commitMorning({ session: { ...start, draft: { plan, pick: null } }, records: [] })
+  web = closeDay(answerNoon(reprice(web, 2.2, 8), { price: 2, more }))
+  expect(JSON.parse(exportRun())).toEqual(JSON.parse(JSON.stringify(exportSheet(web.session!))))
+  expect(() => act('price', { price: 1, clock: 50 })).toThrow(/closed/)
 })
 
 it('leaves a market without the new rules on its original day', () => {

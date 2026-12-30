@@ -54,23 +54,30 @@ export interface Stand {
   // Prior buyers and purchase counts, per persistent customer.
   regulars: Record<string, number>
 }
-// One decision after 40% of the crowd has passed.
+// One decision after 40% of the crowd has passed. Edition 5 sets its prices
+// separately, so its call is only about cups.
 export type NoonCall = { kind: 'hold' } | { kind: 'price'; price: number } | { kind: 'more'; flavor: Flavor; cups: number }
+// A price posted after opening. It reaches the `at`th person in line and
+// everybody after. The time is where the street was, so a day replays the way
+// it was played.
+export interface PriceChange { at: number; price: number; time: number }
 export interface Plan extends Omit<DailyPlan, 'purchases'> {
   flavor: Flavor
   cups: number
   extra?: Inventory
-  // A run on rules 4 plays edition 4 orders from its first day to its last.
-  edition?: 2 | 3 | 4
+  // A run on rules 4 or 5 plays that edition from its first day to its last.
+  edition?: 2 | 3 | 4 | 5
   // Press and freezer were shop purchases only on edition 2 orders.
   equipment?: 'press' | 'freezer' | Equipment
   scout?: number
-  // Edition 3 has one refrigerator to switch on. Edition 4 picks an appliance.
+  // Edition 3 has one refrigerator to switch on. Edition 4 runs one of its two
+  // appliances. Since edition 5 they do different jobs and can both run.
   chill?: boolean
-  cold?: 'fridge' | 'chest'
+  cold?: 'fridge' | 'chest' | 'both'
   // Printed today for tomorrow's crowd.
   flyer?: Flavor
   noon?: NoonCall
+  prices?: PriceChange[]
   // The second pitcher reserves a portion of the total, not extra cups.
   second?: { flavor: Flavor; cups: number }
 }
@@ -115,6 +122,8 @@ export interface DayResult {
   plan: Plan
   quote: Quote
   noon?: Noon
+  // Each price posted after opening, and the cups sold before it went up.
+  prices?: { at: number; sold: number; price: number }[]
   // Guests with your flyer who found you sold out.
   letDown?: number
   sold: number

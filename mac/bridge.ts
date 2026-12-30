@@ -1,10 +1,9 @@
 // JavaScriptCore entry point. No browser globals or separate game simulation.
-import { callNoon, commitMorning, exportSheet, pack, planMorning, unpack } from '../src/game/season/book'
-import type { Book, Draft } from '../src/game/season/book'
+import { answerNoon, closeDay, commitMorning, exportSheet, pack, planMorning, reprice, unpack } from '../src/game/season/book'
+import type { Book, Draft, NoonAnswer } from '../src/game/season/book'
 import { announcement, fitPlan, prepareOrder, createSeason, offersFor, standings, today, validPlan, variants } from '../src/game/season/season'
 import type { Config, Day } from '../src/game/season/season'
-import type { NoonCall } from '../src/game/season/types'
-import { flavorInfo, onSale, perkInfo, quote, supplySavings, takingsAt } from '../src/game/season/market'
+import { askedOf, flavorInfo, onSale, perkInfo, priceCeiling, quote, supplySavings, takingsAt } from '../src/game/season/market'
 import { morning, accounts, aftermath, feedback, noonView, reputationTrail } from '../src/game/season/insights'
 import { seatSession, waitingOn } from '../src/game/season/online'
 import type { RoomView } from '../src/game/season/online'
@@ -16,8 +15,10 @@ import { postedPrice, tip, weather } from '../src/season/ui'
 type Action =
   | { kind: 'load'; data: string } | { kind: 'start'; data: Config }
   | { kind: 'room'; data: { view: RoomView; saved?: { day: number; draft: Draft } } }
-  | { kind: 'draft'; data: Draft } | { kind: 'noon'; data: NoonCall }
-  | { kind: 'open' | 'continue' | 'fit' }
+  | { kind: 'draft'; data: Draft } | { kind: 'noon'; data: NoonAnswer }
+  // Where the street is, in seconds. A new price reaches whoever comes next.
+  | { kind: 'price'; data: { price: number; clock: number } } | { kind: 'clock'; data: number }
+  | { kind: 'open' | 'continue' | 'fit' | 'close' }
 
 let book: Book = { session: null, records: [] }
 
@@ -33,8 +34,11 @@ function update(action: Action): Book {
     return { ...book, session: planMorning(run) }
   }
   if (s.receipt) throw Error('Already closed for the day.')
-  if (action.kind === 'noon') return callNoon(book, action.data)
-  if (s.noon) throw Error('The stand is open. Make your noon call first.')
+  if (action.kind === 'noon') return answerNoon(book, action.data)
+  if (action.kind === 'price') return reprice(book, action.data.price, action.data.clock)
+  if (action.kind === 'clock') return s.open ? { ...book, session: { ...s, clock: action.data } } : book
+  if (action.kind === 'close') return closeDay(book)
+  if (s.open) throw Error('The stand is open. Finish the day first.')
   if (run.sealed && action.kind === 'open') throw Error('The room opens the day.')
   if (action.kind === 'open') return commitMorning(book)
   const draft = action.kind === 'draft' ? action.data : s.draft
@@ -47,15 +51,17 @@ function update(action: Action): Book {
   return { ...book, session: { ...s, draft: { ...draft, plan } } }
 }
 
-// A day on the street, whole or stopped at noon. `sale` is the price and cups
-// on each cart after any noon call, and `till` the takings after every sale.
+// A day on the street, whole or stopped at noon. `sale` is the last price and
+// the cups on each cart, `till` the takings after every sale and `paid` what
+// each buyer was charged.
 function traded(day: Day) {
   return {
     street: promenade(day),
     reputation: reputationTrail(day),
-    visits: day.visits.map(v => ({
+    visits: day.visits.map((v,i) => ({
       id: Number(v.id.substring(9)), winner:v.winner, preferred:v.preferred, served:v.served, satisfaction:v.satisfaction,
-      outOfStock:v.outOfStock, regular:v.winner !== null && !!day.starting[v.winner].regulars[v.id]
+      outOfStock:v.outOfStock, ...(v.winner === null ? { regular:false } :
+        { regular:!!day.starting[v.winner].regulars[v.id], paid:askedOf(day,v.winner,i) }),
     })),
     results: day.results.map((r,i) => ({
       ...r, pick:day.picks[i], opening:day.starting[i].cash, repBefore:day.starting[i].reputation,
@@ -68,7 +74,7 @@ function snapshot(candidate: Book) {
   const s = candidate.session
   const base = { records: candidate.records, save: s?.run.sealed ? '' : pack(candidate) }
   if (!s) return base
-  const { run, draft, receipt, noon } = s
+  const { run, draft, receipt, open, clock } = s
   const { config, stands, history } = run
   const last = history.at(-1)
   const market = receipt ? last!.market : today(run)
@@ -89,7 +95,7 @@ function snapshot(candidate: Book) {
     plan: { ...plan, extra: plan.extra ?? emptyInventory() }, pick: draft.pick ?? null,
     decided: !offers.length || draft.pick !== undefined, offers, fee, bill,
     perks: ready.perks, available: ready.cash, saved: supplySavings(ready,market,plan,bill),
-    stands: (noon ? noon.results.map(r => r.stand) : stands).map(({name,cash,reputation,inventory,seller}) => ({name,cash,reputation,inventory,seller})),
+    stands: (open?.waiting === undefined ? stands : open.results.map(r => r.stand)).map(({name,cash,reputation,inventory,seller}) => ({name,cash,reputation,inventory,seller})),
     names: sorted.map(s => s.name),
     tie: sorted.length > 1 && sorted[0].cash === sorted[1].cash && sorted[0].reputation === sorted[1].reputation,
     costs: Object.fromEntries(Object.keys(flavorInfo).map(id => [id,
@@ -104,8 +110,10 @@ function snapshot(candidate: Book) {
     closed: receipt ? {
       ...traded(last!), feedback: feedback(run,last!), news: announcement(run)?.message ?? '',
       ...(config.rules ? { after: aftermath(run,last!) } : {}),
-    } : noon ? { ...traded(noon), feedback: [], news: '' } : null,
-    ...(noon ? { noon: noonView(noon) } : {}),
+    } : open ? { ...traded(open), feedback: [], news: '' } : null,
+    // A live stand takes a new price at any time and stays open to the end.
+    ...(open ? { open: { clock: clock ?? 0, live: plan.edition === 5, ceiling: priceCeiling(open.results[0]) } } : {}),
+    ...(open?.waiting === undefined ? {} : { noon: noonView(open) }),
   }}
 }
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Session } from '../game/season/book'
-import { onSale, takingsAt } from '../game/season/market'
+import { askedOf, onSale, takingsAt } from '../game/season/market'
 import { dayProgress } from '../game/season/street'
 import { today } from '../game/season/season'
 import { Park } from './Park'
@@ -10,10 +10,10 @@ import { change, fruit, money } from './ui'
 
 // One day at the park, shared by solo runs and rooms. What the player can do
 // about it (order, pause, move on) comes from whoever runs the clock.
-export function MarketDay({ session, service, title, description, openMenu, note, counter, transport, receipt, noon }: {
+export function MarketDay({ session, service, title, description, openMenu, note, counter, pricing, transport, receipt, noon }: {
   session: Session; service: ReturnType<typeof useService>; title: string
   description: string; openMenu: () => void
-  note?: ReactNode; counter: ReactNode; transport: ReactNode; receipt: ReactNode; noon?: ReactNode
+  note?: ReactNode; counter: ReactNode; pricing?: ReactNode; transport: ReactNode; receipt: ReactNode; noon?: ReactNode
 }) {
   const { run, draft } = session
   const { last, street, live, calling, now, visits, sold } = service
@@ -24,12 +24,14 @@ export function MarketDay({ session, service, title, description, openMenu, note
   return <>
     <Park market={market} days={run.config.days} stands={stands} plans={plans}
       openMenu={openMenu} description={description}
-      visits={visits} ended={session.receipt && !live} now={now} street={live ? street : undefined}/>
+      visits={visits} ended={session.receipt && !live} now={now} street={live ? street : undefined}
+      asked={(seat, index) => askedOf(last!, seat, index)}/>
     {note}
     {!open ? counter : calling ? noon : live ? <>
-      <div className="news"><b>{title}</b><span>{session.noon ? 'Your call at noon' : 'Closing at 6 PM'}</span></div>
+      <div className="news"><b>{title}</b><span>{session.open?.waiting !== undefined ? 'Your call at noon' : 'Closing at 6 PM'}</span></div>
       <div className="ticket service">
         <progress value={dayProgress(street!,now) * street!.duration} max={street!.duration} aria-label="Day progress"/>
+        {pricing}
         {stands.map((stand, i) => <div key={stand.name} className="line">
           <b>{stand.name}</b>
           <span className="pour-count">{last!.results[i].quote.batches?.map(b =>

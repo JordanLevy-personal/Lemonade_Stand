@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Book, RecordSheet } from '../game/season/book'
 import type { Config } from '../game/season/season'
-import { drawDays, sameMarket, strategies, variants } from '../game/season/season'
+import { drawDays, newestRules, sameMarket, strategies, variants } from '../game/season/season'
 import { perkInfo } from '../game/season/market'
 import { rivalInfo } from '../game/season/rivals'
 import type { Variant } from '../game/season/types'
@@ -39,7 +39,7 @@ export function Setup({ book, resume, start, online }: {
   const unfinished = previous && previous.history.length < previous.config.days
   const [replace, setReplace] = useState(false)
   const [config, setConfig] = useState<Config>(() => ({
-    seed: shuffle(), variant: 'draft', rivals: ['premium'], days: 7, ...previous?.config, rules: 4,
+    seed: shuffle(), variant: 'draft', rivals: ['premium'], days: 7, ...previous?.config, rules: newestRules,
   }))
   const { days, variant, rivals, seed } = config
   function update(patch: Partial<Config>) {

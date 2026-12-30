@@ -2,6 +2,7 @@ import { BUSINESS_DAY_END_MINUTES, BUSINESS_DAY_START_MINUTES } from '../dayligh
 import type { Weather } from '../types'
 import { morningShare } from './market'
 import type { Day } from './season'
+import type { PriceChange } from './types'
 
 export function station(seat: number, count: number) {
   if (count === 1) return 0.5
@@ -13,10 +14,13 @@ export function station(seat: number, count: number) {
 // Leave enough time to reach each counter, sip, react and clear the lane.
 // With a noon call, everybody from the morning is served before the clock
 // stops, and nobody from the afternoon sets out until it starts again. The
-// whole day therefore opens with exactly the street the morning showed.
+// whole day therefore opens with exactly the street the morning showed. In the
+// same way, people who will see a new price set out after it goes up, so
+// posting one never moves anybody already in view.
 export function promenade(day: Day) {
   const { visits, results, starting } = day
   const pausing = !!results[0].noon || day.waiting !== undefined
+  const changes: PriceChange[] = results[0].plan.prices ?? []
   let noon: number | undefined
   const count = results.length
   const trading = results.flatMap((r,i) => r.plan.cups ? [i] : [])
@@ -34,7 +38,8 @@ export function promenade(day: Day) {
     const speed = 0.127 + (id % 5) * 0.006
     const entry = (0.59 + direction * (target - 0.5)) / speed
     if (pausing && index === day.noon) noon = next + 0.7
-    const handoff = Math.max(next, (noon ?? 0) + entry, (recent[seat] ?? -2) + 1.6)
+    const out = Math.max(noon ?? 0, changes.findLast(c => c.at <= index)?.time ?? 0)
+    const handoff = Math.max(next, out + entry, (recent[seat] ?? -2) + 1.6)
     const drink = v.winner === null ? null : v.served ?? results[v.winner].plan.flavor
     const regular = v.winner !== null && !!starting[v.winner].regulars[v.id]
     const favorite = drink === 'strawberry' ? 'Love berries!' : drink === 'mint' ? 'Minty!' : 'So lemony!'
@@ -59,12 +64,22 @@ export function promenade(day: Day) {
 
 export type Street = ReturnType<typeof promenade>
 
-// How far through the business day the street is, from 8 AM to 6 PM. Noon
-// falls 40% of the way in however long each half takes to play.
-export function dayProgress({ duration, noon }: Pick<Street, 'duration' | 'noon'>, time: number) {
-  const at = Math.max(0, Math.min(duration, time))
-  if (noon === undefined) return duration ? at / duration : 0
-  return at <= noon ? morningShare * at / noon : morningShare + (1 - morningShare) * (at - noon) / (duration - noon)
+// The first person who hasn't come into view, who will see a price posted now.
+export function nextArrival({ walks }: Pick<Street, 'walks'>, time: number) {
+  return walks.findLastIndex(w => w.start <= time) + 1
+}
+
+// How far through the business day the street is, from 8 AM to 6 PM. When the
+// day stops at noon, the crowd carries the clock. Each person moves it on by
+// the same amount between coming into view and leaving the counter, so nothing
+// decided for later can turn it back, and noon falls 40% of the way in however
+// long each half takes to play.
+export function dayProgress({ walks, noon, duration }: Pick<Street, 'walks' | 'noon' | 'duration'>, time: number) {
+  if (noon === undefined) return duration ? Math.max(0, Math.min(1, time / duration)) : 0
+  const passed = (people: typeof walks) => people.reduce((total, { start, handoff }) =>
+    total + Math.max(0, Math.min(1, (time - start) / (handoff + 1.7 - start))), 0) / (people.length || 1)
+  if (time <= noon) return morningShare * passed(walks.filter(w => w.handoff < noon))
+  return morningShare + (1 - morningShare) * passed(walks.filter(w => w.handoff >= noon))
 }
 
 // Only the sky and distant scenery darken. Carts and price boards stay legible.

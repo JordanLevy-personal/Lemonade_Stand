@@ -49,19 +49,19 @@ it('explains the gap in terms that add up to it', () => {
 it('judges each kind of choice and never reveals a budget', () => {
   const run = play(config, busy)
   const { choices } = review(run)
-  expect(choices.map(c => c.title)).toEqual(['Noon calls', 'Flyers', 'Reputation', 'Freezer'])
+  expect(choices.map(c => c.title)).toEqual(['Noon calls', 'Recipe', 'Flyers', 'Reputation', 'Freezer'])
   expect(JSON.stringify(choices)).not.toMatch(/budget|taste/)
   const calls = run.history.map(d => aftermath(run, d).noon?.gain ?? 0)
   expect(choices[0].value).toBeCloseTo(calls.reduce((n, c) => n + c, 0), 1)
 })
 
 it('counts each cube a freezer kept only when it was used', () => {
-  expect(coldSavings(play(config, p => p))).toBe(0)
+  expect(coldSavings(play(config, p => p))).toEqual({ lemons: 0, ice: 0 })
   // Ice kept all week and never needed saved nothing, however many nights it lasted.
   const idle = play({ ...config, rivals: [] }, (plan, run) => run.history.length ? 
     { ...plan, cups: 0, extra: undefined, ...(run.history.length < 6 ? { cold: 'chest' as const } : {}) } :
     { ...plan, cups: 1, equipment: 'chest', cold: 'chest', extra: { lemons: 0, sugar: 0, ice: 40 } })
-  expect(coldSavings(idle)).toBe(0)
+  expect(coldSavings(idle)).toEqual({ lemons: 0, ice: 0 })
 })
 
 it('goes into the ledger only when the market is over', () => {

@@ -1,12 +1,13 @@
 import { defaultBalanceConfig } from '../balance'
 import { _effectiveWtp, calculateSellableCups, customerCountForWeather, emptyInventory } from '../engine'
 import type { Recipe, Weather } from '../types'
-import { closingReputation, fatigue, flavorInfo, guestRange, modern as isModern, noonCeiling, noonMarkup, pairs, perkInfo, quote, rating, resolveDay, ratePercent, restock, supplySavings, tastePanel } from './market'
+import { closingReputation, fatigue, flavorInfo, guestRange, levered, modern as isModern, noonMarkup, onSale, pairs, perkInfo, postings, priceCeiling, quote, rating, resolveDay, ratePercent, restock, supplySavings, takingsAt, tastePanel } from './market'
+import type { Replay } from './market'
 import { announcement, applyPick, batchLimit, gearFor, isPerson, prepareOrder, prices, purchaseCost, rivalOrder, scoutFee, today, variants } from './season'
-import { ants, antRisk, cooling, spoilage, storage, storeOvernight } from './storage'
+import { ants, antRisk, cooling, gearPrice, roomIn, spoilage, storage, storeOvernight } from './storage'
 import type { Day, Season } from './season'
 import { flavors } from './types'
-import type { DayResult, Equipment, NoonCall, Perk, Plan, Stand } from './types'
+import type { DayResult, Equipment, Perk, Plan, Stand } from './types'
 
 const keys = ['lemons', 'sugar', 'ice'] as const
 export const cents = (n: number) => Math.round(n * 100) / 100
@@ -25,6 +26,14 @@ export const equipment: Record<Equipment, {name: string; description: string}> =
   jars: { name:'Sealed jars', description:'Keep ants out of ' + ants.jarred + ' sugar for the rest of the run.' },
   pitcher: { name:'Second pitcher', description:'Split your cups between two flavors. Use one base mix and one price. Each flavor can sell out.' },
   tasting: { name:'Tasting kit', description:'Measure the crowd at closing. From tomorrow, sample eight local tastes before you mix.' },
+}
+
+// Since edition 5 each appliance does one job.
+export function gearInfo(key: Equipment, edition: Plan['edition']) {
+  if (edition !== 5 || (key !== 'fridge' && key !== 'chest')) return equipment[key]
+  const { lemons, ice, power } = roomIn(key, edition)
+  return { name: equipment[key].name, description: (key === 'fridge' ? 'Keep up to ' + lemons + ' lemons fresh' : 'Keep up to ' + ice + ' ice frozen') +
+    ' for ' + Math.round(power * 100) + '¢ a night. ' + (key === 'fridge' ? 'Pays off when you stock lemons ahead.' : 'Pays off when you stock ice ahead or often have cups left.') }
 }
 
 export function reputationHint(reputation: number) {
@@ -89,7 +98,7 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
       ' · ' + r.sold + ' sold · ' + (r.sold ? Math.round(r.satisfaction*100) + '% happy' : 'no ratings') }
   })
   const gear = modern ? gearFor(run).map(key => ({
-    key, price: prices[key], owned: !!run.stands[0][key], ...equipment[key],
+    key, price: gearPrice(key, plan.edition), owned: !!run.stands[0][key], ...gearInfo(key, plan.edition),
   })) : (['press','freezer','tasting'] as const).map(key => ({
     key, price: prices[key], owned: key === 'tasting' ? !!run.stands[0].tasting : run.stands[0].perks.includes(key) || pick === key,
     ...key === 'tasting' ? equipment.tasting : perkInfo[key],
@@ -123,21 +132,22 @@ export function morning(run: Season, plan: Plan, pick: Perk | null) {
   const wear = Object.fromEntries(flavors.map(f => [f, modern ? Math.round(100 * fatigue(stand, f)) : 0]))
   const news = modern ? announcement(run)?.message ?? '' : ''
   const forecast = modern ? market.tomorrow : undefined
-  const levers = plan.edition === 4
+  const levers = levered(plan)
   const risk = !forecast ? '' : 'Overnight, 10–25% of spare lemons spoil with the weather. Ice melts. ' +
     (levers ? 'Ants may come for sugar above ' + antRisk(0, !!stand.jars, market.weather).safe + '.' : 'Sugar keeps.')
   const left = emptyInventory()
   for (const k of keys) left[k] = Math.max(0, Math.round((stand.inventory[k] + bill.purchases[k] - plan.cups * plan.recipe[k]) * 10) / 10)
-  const { saved } = storeOvernight(left, 'cooler', forecast?.likely ?? 'sunny')
+  const { saved } = storeOvernight(left, storage, forecast?.likely ?? 'sunny')
   const protectedValue = cents(saved.lemons * market.prices.lemons + saved.ice * market.prices.ice)
   const protection = 'Up to ' + storage.lemons + ' lemons and ' + storage.ice + ' ice. If you sell out and the forecast holds, ' +
     'you’ll save $' + protectedValue.toFixed(2) + ' in stock at today’s prices.'
   // The same estimate for each appliance on hand, including one in this order.
   const cold = (levers && forecast ? ['fridge','chest'] as const : []).filter(key => stand[key]).map(key => {
-    const { lemons, ice, power } = cooling[key]
-    const { saved } = storeOvernight(left, key, forecast?.likely ?? 'sunny')
+    const room = roomIn(key, plan.edition)
+    const { lemons, ice, power } = room
+    const { saved } = storeOvernight(left, room, forecast?.likely ?? 'sunny')
     const value = cents(saved.lemons * market.prices.lemons + saved.ice * market.prices.ice)
-    return { key, name: equipment[key].name, power, value, detail: 'Keeps ' + lemons + ' lemons' + (ice ? ' and ' + ice + ' ice' : '') +
+    return { key, name: equipment[key].name, power, value, detail: 'Keeps ' + [lemons && lemons + ' lemons', ice && ice + ' ice'].filter(Boolean).join(' and ') +
       '. Saves about ' + dollars(value) + ' tonight if you sell out and the forecast holds.' }
   })
   const bite = antRisk(left.sugar, !!stand.jars, market.weather)
@@ -166,7 +176,8 @@ export function accounts(run: Season, seat = 0) {
   return run.history.map(day => {
     const r = day.results[seat]
     const start = day.starting[seat]
-    let spoiled = 0
+    const brought = previous
+    let spoiled = 0, ingredients = 0
     for (const k of keys) {
       // A noon restock pays its own markup. The rest is this morning's order.
       const late = r.noon?.purchases[k] ?? 0
@@ -175,6 +186,7 @@ export function accounts(run: Season, seat = 0) {
       const stock = start.inventory[k] + bought + late
       const paid = day.market.prices[k] * (extra + (bought - extra) * ratePercent(r.quote.active,k) / 100 + late * noonMarkup)
       if (stock && r.overnight) spoiled += (basis[k] + paid) * r.overnight.lost[k] / stock
+      if (stock) ingredients += (basis[k] + paid) / stock * r.plan.recipe[k]
       basis[k] = stock ? (basis[k] + paid) * r.stand.inventory[k] / stock : 0
     }
     const value = cents(keys.reduce((sum,k) => sum + basis[k],0))
@@ -185,20 +197,23 @@ export function accounts(run: Season, seat = 0) {
     const waste = r.quote.batches ?
       cents(r.quote.batches.reduce((sum,b) => sum + b.flavorCost * (1 - (r.sales?.[b.flavor] ?? 0) / b.cups), 0)) :
       r.plan.cups ? cents(r.quote.flavorCost * (1 - r.sold / r.plan.cups)) : 0
-    return { profit, change, pantry, waste, expired: cents(value - pantry), purchases: purchaseCost(r.plan),
+    return { profit, change, pantry, brought, waste, expired: cents(value - pantry), purchases: purchaseCost(r.plan),
+      // What a cup cost at the prices you paid, some of them days ago.
+      cup: r.plan.cups ? cents(ingredients + r.quote.flavorCost / r.quote.available) : null,
       ...(isModern(r.plan) ? { spoiled: cents(spoiled), power: r.overnight?.power ?? 0 } : {}) }
   })
 }
 
-// Run the day again with one thing changed. Discounts and purchases stay as
-// they were, and exactly the same people come by in the same order.
-export function again(run: Season, day: Day, seat: number, mode: 'normal' | 'withoutPlayerBoosts', noon?: NoonCall, change: Partial<Stand> = {}) {
+// Run the day again with one thing changed. Exactly the same people come by
+// in the same order. Money is no object to the seat in question, so judge the
+// result by its sales, bill and stock rather than its cash.
+export function again(run: Season, day: Day, seat: number, mode: Replay, edit: Partial<Plan> = {}, change: Partial<Stand> = {}) {
   const stands: Stand[] = day.starting.map((s,i) => {
     const before = applyPick(s,day.picks[i],variants[run.config.variant].price)
     const { stand,plan } = day.results[i]
-    return { ...before, pitcher:stand.pitcher, perks:stand.perks, cash:cents(before.cash-purchaseCost(plan)), ...(i === seat ? change : {}) }
+    return { ...before, pitcher:stand.pitcher, perks:stand.perks, cash:cents(before.cash-purchaseCost(plan)), ...(i === seat ? { cash:1e6, ...change } : {}) }
   })
-  const plans = day.results.map((r,i) => noon && i === seat ? { ...r.plan, noon } : r.plan)
+  const plans = day.results.map((r,i) => i === seat ? { ...r.plan, ...edit } : r.plan)
   return { ready: stands[seat], result: resolveDay(run.config.seed, day.market, stands, plans, mode, day.market.day === run.config.days, seat).results[seat] }
 }
 
@@ -230,9 +245,9 @@ export function noonView(half: Day) {
     me.lostToRival ? people(me.lostToRival) + ' liked your offer but chose another stand' : '',
   ].filter(Boolean)
   return {
-    waiting, cash, price: me.plan.price, ceiling: noonCeiling(me), passed,
+    waiting, cash, price: onSale(me).price, ceiling: priceCeiling(me), passed,
     stands: half.results.map(r => ({
-      name: r.stand.name, price: r.plan.price, sold: r.sold, left: r.quote.available - r.sold, cups: r.plan.cups,
+      name: r.stand.name, price: onSale(r).price, sold: r.sold, left: r.quote.available - r.sold, cups: r.plan.cups,
       drinks: (r.plan.cups ? r.quote.batches ?? [] : []).map(b => ({
         flavor: b.flavor, sold: r.sales?.[b.flavor] ?? 0, left: b.cups - (r.sales?.[b.flavor] ?? 0) })),
     })),
@@ -241,27 +256,98 @@ export function noonView(half: Day) {
   }
 }
 
+export interface Verdict { title: string; detail: string; gain: number | null }
+
+// The mix every market starts with, so a fair yardstick for changing it.
+const plain: Recipe = { lemons: 2, sugar: 2, ice: 2 }
+
+// The one mix closest to everybody who came by.
+function favoriteMix(day: Day): Recipe {
+  const typical = (k: keyof Recipe) => day.visits.reduce((n,v) => n + v.taste[k],0) / day.visits.length
+  const tenth = (n: number) => Math.round(n * 10) / 10
+  return { lemons: tenth(typical('lemons')), sugar: tenth(typical('sugar')), ice: Math.round(typical('ice')) }
+}
+
+// What another mix would have done at the same prices, with the same crowd.
+export function mixes(run: Season, day: Day, seat = 0) {
+  const me = day.results[seat]
+  if (run.sealed || !me.plan.cups || !day.visits.length) return null
+  const row = (r: DayResult) => ({ won: day.visits.length - r.tooPricey, value: dayValue(run, day, r) })
+  const pour = (recipe: Recipe) => row(again(run, day, seat, 'whatIf', { recipe }).result)
+  return { crowd: day.visits.length, yours: row(me), plain: pour(plain), favorite: pour(favoriteMix(day)) }
+}
+
+// What changing the price and making more did, each against leaving it alone.
+export function verdicts(run: Season, day: Day, seat = 0) {
+  const me = day.results[seat]
+  const call = me.plan.noon
+  const morning = (r: DayResult) => ({ sold: r.noon?.sold ?? 0, revenue: takingsAt(r, r.noon?.sold ?? 0) })
+  const later = (r: DayResult) => ({ sold: r.sold - morning(r).sold, revenue: cents(r.revenue - morning(r).revenue) })
+  const sales = ({ sold, revenue }: { sold: number; revenue: number }) => sold ? sold + ' sold after noon for ' + dollars(revenue) : 'Nothing sold after noon'
+  // Leftover ingredients are worth something every night but the last.
+  const stock = (r: DayResult) => day.market.day === run.config.days ? 0 : cents(pantryValue(day, me) - pantryValue(day, r))
+  const gain = (r: DayResult) => cents(dayValue(run, day, me) - dayValue(run, day, r))
+  const step = (from: number, to: number) => 'You ' + (to < from ? 'cut' : to > from ? 'raised' : 'kept') + ' the price ' + (to === from ? 'at ' : 'to ') + dollars(to)
+  let noon: Verdict | null = null
+  if (me.noon && call?.kind === 'hold' && !me.prices) noon = { title: 'You held at noon', detail: sales(later(me)) + '.', gain: null }
+  if (me.noon && call && call.kind !== 'hold') {
+    const { result } = again(run, day, seat, 'whatIf', { noon: { kind: 'hold' } })
+    const carried = call.kind === 'more' ? stock(result) : 0
+    const held = later(result)
+    noon = {
+      title: call.kind === 'more' ? 'You made ' + call.cups + ' more for ' + dollars(me.noon.spend) : step(me.plan.price, call.price),
+      detail: sales(later(me)) + (me.prices ? '. Without them you’d have sold ' : '. Holding would have sold ') +
+        (held.sold ? held.sold + ' for ' + dollars(held.revenue) : 'none') + '.' +
+        (carried > 0 ? ' You kept ' + dollars(carried) + ' of the ingredients for tomorrow.' : ''),
+      gain: gain(result),
+    }
+  }
+  let prices: Verdict | null = null
+  if (me.prices?.length) {
+    const { result } = again(run, day, seat, 'whatIf', { prices: undefined })
+    const carried = stock(result)
+    prices = {
+      title: me.prices.length > 1 ? 'You changed the price ' + me.prices.length + ' times' : step(me.plan.price, me.prices[0].price),
+      detail: 'You sold ' + me.sold + ' for ' + dollars(me.revenue) + '. At ' + dollars(me.plan.price) + ' all day you’d have sold ' +
+        result.sold + ' for ' + dollars(result.revenue) + '.' + (Math.abs(carried) < 0.01 ? '' : ' You ' +
+        (carried > 0 ? 'kept ' : 'used ') + dollars(Math.abs(carried)) + ' more in ingredients.'),
+      gain: gain(result),
+    }
+  }
+  return { noon, prices }
+}
+
+// How many people each mix would have won over at the prices you charged.
+function mixNote(run: Season, day: Day, seat: number) {
+  const poured = levered(day.results[seat].plan) ? mixes(run, day, seat) : null
+  if (!poured) return null
+  const { crowd, yours: { won: yours }, plain: { won: plain }, favorite: { won: favorite } } = poured
+  const note = yours === plain && yours === favorite ? 'At this price the mix made no difference.' :
+    favorite > yours ? 'The mix closest to the crowd’s taste would have won ' + (favorite - yours) + ' more.' :
+    'No single mix closer to the crowd’s taste would have won more.'
+  return { crowd, yours, plain, favorite, note }
+}
+
+// Where the profit came from. Cash can grow on a day that lost money, when
+// the cups were made from ingredients paid for earlier.
+function profitNote(run: Season, day: Day, seat: number) {
+  const me = day.results[seat]
+  const { cup, waste, spoiled = 0, expired } = accounts(run, seat)[day.market.day - 1]
+  const lost = [
+    spoiled ? dollars(spoiled) + ' of ingredients spoiled, melted or went to ants' : '',
+    waste ? dollars(waste) + ' of flavoring went unused' : '',
+    expired ? dollars(expired) + ' of ingredients were left when the market ended' : '',
+  ].filter(Boolean)
+  return [
+    cup === null ? '' : 'Each cup cost ' + dollars(cup) + ' to make at the prices you paid' +
+      (me.sold ? ' and sold for ' + dollars(me.revenue / me.sold) + (new Set(postings(me).map(p => p.price)).size > 1 ? ' on average' : '') : '') + '.',
+    lost.length ? 'Already counted above: ' + [lost.slice(0, -1).join(', '), lost.at(-1)].filter(Boolean).join(' and ') + '.' : '',
+  ].filter(Boolean).join(' ')
+}
+
 // What each of the day's levers did, in words both screens share.
 export function aftermath(run: Season, day: Day, seat = 0) {
   const me = day.results[seat]
-  const call = me.plan.noon
-  const after = { sold: me.sold - (me.noon?.sold ?? 0), revenue: cents(me.revenue - (me.noon?.sold ?? 0) * me.plan.price) }
-  const sales = ({ sold, revenue }: typeof after) => sold ? sold + ' sold after noon for ' + dollars(revenue) : 'Nothing sold after noon'
-  let noon: { title: string; detail: string; gain: number | null } | null = null
-  if (me.noon && call?.kind === 'hold') noon = { title: 'You held at noon', detail: sales(after) + '.', gain: null }
-  if (me.noon && call && call.kind !== 'hold') {
-    const { result } = again(run, day, seat, 'normal', { kind: 'hold' })
-    const carried = call.kind === 'more' && day.market.day < run.config.days ? cents(pantryValue(day, me) - pantryValue(day, result)) : 0
-    const held = { sold: result.sold - me.noon.sold, revenue: cents(result.revenue - me.noon.sold * me.plan.price) }
-    noon = {
-      title: call.kind === 'more' ? 'You made ' + call.cups + ' more for ' + dollars(me.noon.spend) :
-        'You ' + (call.price < me.plan.price ? 'cut' : call.price > me.plan.price ? 'raised' : 'kept') + ' the price ' +
-          (call.price === me.plan.price ? 'at ' : 'to ') + dollars(call.price),
-      detail: sales(after) + '. Holding would have sold ' + (held.sold ? held.sold + ' for ' + dollars(held.revenue) : 'none') + '.' +
-        (carried > 0 ? ' You kept ' + dollars(carried) + ' of the ingredients for tomorrow.' : ''),
-      gain: cents(dayValue(run, day, me) - dayValue(run, day, result)),
-    }
-  }
   const guests = day.visits.filter(v => v.flyer === seat)
   const served = guests.filter(v => v.winner === seat).length
   const { letDown = 0 } = me
@@ -269,7 +355,8 @@ export function aftermath(run: Season, day: Day, seat = 0) {
     (!me.plan.cups ? 'You were closed.' : 'You served ' + (served === guests.length ? 'all of them.' : (served || 'none') + '.') +
     (letDown ? ' ' + letDown + ' found you sold out, and each left an unhappy rating.' : ''))
   const lost = me.overnight?.lost.sugar ?? 0
-  return { noon, flyers, ants: lost ? 'Ants took ' + lost + ' sugar.' : '' }
+  return { ...verdicts(run, day, seat), mix: mixNote(run, day, seat), profit: profitNote(run, day, seat), flyers,
+    ants: lost ? 'Ants took ' + lost + ' sugar.' : '' }
 }
 
 function perkValue(run: Season, day: Day, seat: number) {
@@ -309,7 +396,7 @@ export function feedback(run: Season, day: Day, seat = 0) {
       'Try ' + (gap > 0 ? 'more ' : 'less ') + key + ' in this weather.'))
   }
   const demand: Perk[] = ['local','special','reserve','loyalty']
-  if (me.plan.edition === 4) {
+  if (levered(me.plan)) {
     if (me.quote.active.length) notes.push(perkValue(run, day, seat))
   } else if (me.quote.active.some(p => demand.includes(p)) || (me.plan.edition &&
       pairs.some(p => me.quote.active.includes(p.a) && me.quote.active.includes(p.b)))) {

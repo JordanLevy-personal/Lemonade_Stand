@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { pack, planMorning, storageKey, unpack } from '../game/season/book'
+import { commitMorning, pack, planMorning, storageKey, unpack } from '../game/season/book'
 import { createSeason, playDay, starterPlan } from '../game/season/season'
 import { promenade } from '../game/season/street'
 import Season from './Season'
@@ -52,11 +52,19 @@ it('lets the player revise a paid choice, fit an order, resume after service and
   expect(morning.run.history).toHaveLength(0)
   cleanup()
   render(<Season/>)
-  // Leaving in the morning comes back to the same noon.
+  // Leaving in the morning comes back to the same morning.
+  expect(screen.getByLabelText('Market time 8:00 AM')).toBeTruthy()
+  expect(read()).toEqual(morning)
+  click(/Skip to noon/)
   expect(screen.getByRole('region', {name:'Noon call'})).toBeTruthy()
   expect(screen.getByLabelText('Market time 12:00 PM')).toBeTruthy()
-  expect(read()).toEqual(morning)
   click(/^Hold at/)
+  // The afternoon stays open too, until the last person has gone.
+  expect(read().run.history).toHaveLength(0)
+  cleanup()
+  render(<Season/>)
+  expect(screen.getByLabelText('Market time 12:00 PM')).toBeTruthy()
+  click(/See receipt/)
   const after = read()
   expect(after.run.stands[0].perks).toEqual(['freezer'])
   expect(after.run.history[0].results[0].plan.flavor).toBe('strawberry')
@@ -132,7 +140,7 @@ it('keeps split edits reversible and hands out the drink actually sold on the se
   expect(container.querySelectorAll('.flavor-margin')).toHaveLength(2)
   fireEvent.click(gear.getByText(/^Fridge/))
   expect(saved().draft.plan.second).toBeUndefined()
-  click(/^Fridge \$0.40$/)
+  fireEvent.click(screen.getByRole('checkbox',{name:/^Fridge on · \$0.50/}))
   expect(saved().draft.plan.cold).toBe('fridge')
   fireEvent.click(gear.getByText(/Second pitcher/))
   expect(saved().draft.plan.cold).toBeUndefined()
@@ -140,7 +148,7 @@ it('keeps split edits reversible and hands out the drink actually sold on the se
   fireEvent.change(field,{target:{value:'6'}})
   click(/^Split batch$/)
   click(/^Open stand$/)
-  const street = promenade(saved().noon!)
+  const street = promenade(saved().open!)
   const app = window as Window & { advanceTime?:(ms:number) => void }
   const advance = (ms:number) => act(() => app.advanceTime!(ms))
   expect(screen.getByLabelText('Market time 8:00 AM')).toBeTruthy()
@@ -157,7 +165,7 @@ it('keeps split edits reversible and hands out the drink actually sold on the se
   expect(screen.getByLabelText('Market time 12:00 PM')).toBeTruthy()
   click(/^Hold at/)
   expect(screen.getByLabelText('Market time 12:00 PM')).toBeTruthy()
-  advance(promenade(saved().run.history[0]).duration*1000)
+  advance(promenade(saved().open!).duration*1000)
   expect(screen.getByLabelText('Market time 6:00 PM')).toBeTruthy()
   expect(container.querySelector('.park')).toHaveAttribute('data-time-of-day','dusk')
   expect(saved().run.history).toHaveLength(1)
@@ -192,7 +200,7 @@ it('restores equipment and a confirmed report, then shows the actual sale and pr
   trade()
   expect(screen.getByText(/Tasting kit · Try/)).toBeTruthy()
   expect(screen.getByText(/Crowd average/)).toBeTruthy()
-  expect(screen.getByText(/Equipment & scouting/)).toBeTruthy()
+  expect(screen.getByText(/Gear & scouting/, {selector:'div'})).toBeTruthy()
   expect(screen.getByText('Profit', {selector:'div'})).toBeTruthy()
 })
 
@@ -213,7 +221,7 @@ it('keeps each seller behind their own counter and reports recovery alongside ma
   expect(row.getByText(/per cup/)).toHaveClass('loss')
 })
 
-it('changes the price at noon, prints flyers and explains both afterwards', () => {
+it('changes the price while open and at noon, prints flyers and explains it all afterwards', () => {
   const { container } = render(<Season offline/>)
   fireEvent.change(screen.getByLabelText('Market number'),{target:{value:'2'}})
   click(/Start run/)
@@ -223,20 +231,41 @@ it('changes the price at noon, prints flyers and explains both afterwards', () =
   fireEvent.change(screen.getByLabelText('Cups to stock'),{target:{value:'6'}})
   fireEvent.change(screen.getByLabelText('Price per cup'),{target:{value:'3'}})
   click(/Open stand/)
+  const saved = () => unpack(localStorage.getItem(storageKey)!).session!
+  const app = window as Window & { advanceTime?:(ms:number) => void }
+  const clock = () => container.querySelector('.clock')!.textContent
+  act(() => app.advanceTime!(9000))
+  // The street waits while you choose, and forgets a price you don't charge.
+  click(/^Increase Your price$/)
+  const time = clock()
+  act(() => app.advanceTime!(9000))
+  expect(clock()).toBe(time)
+  click(/^Keep \$3.00$/)
+  expect(saved().draft.plan.prices).toBeUndefined()
+  click(/^Decrease Your price$/)
+  click(/^Charge \$2.95$/)
+  expect(clock()).toBe(time)
+  expect(saved().draft.plan.prices).toMatchObject([{ price:2.95, time:9 }])
   click(/Skip to noon/)
   const noon = within(screen.getByRole('region',{name:'Noon call'}))
   expect(noon.getByRole('rowheader',{name:'Bea'})).toBeTruthy()
   expect(container.textContent).toContain('still to come')
-  click(/^Change price/)
-  expect(screen.getByRole('button',{name:/^Charge/})).toBeDisabled()
   fireEvent.click(screen.getByRole('button',{name:'Decrease Afternoon price'}))
-  click(/^Charge \$2.95$/)
-  const saved = () => unpack(localStorage.getItem(storageKey)!).session!
-  expect(saved().run.history[0].results[0].plan.noon).toEqual({ kind:'price', price:2.95 })
+  click(/^Charge \$2.90$/)
+  expect(saved().draft.plan.prices!.map(p => p.price)).toEqual([2.95,2.9])
   click(/See receipt/)
-  expect(screen.getByText('You cut the price to $2.95')).toBeTruthy()
-  expect(screen.getByText(/Holding would have sold/)).toBeTruthy()
+  expect(saved().run.history[0].results[0].prices).toHaveLength(2)
+  expect(screen.getByText('You changed the price 2 times')).toBeTruthy()
+  expect(screen.getByText(/all day you’d have sold/)).toBeTruthy()
   expect(screen.getByText(/Flyers for tomorrow/)).toBeTruthy()
+  expect(screen.getByText('Your recipe')).toBeTruthy()
+  // Every line above the profit adds up to it.
+  const lines = [...container.querySelectorAll('.receipt .split > div:first-child .line')].map(row => ({
+    label:row.firstChild!.textContent!.trim(), amount:Number(row.querySelector('b')!.textContent!.replace('−','-').replace(/[$+]/g,'')) }))
+  const at = (label:string) => lines.findIndex(l => l.label === label)
+  const sum = (rows:typeof lines) => rows.reduce((n,l) => n + l.amount, 0)
+  expect(sum(lines.slice(0,at('Cash today')))).toBeCloseTo(lines[at('Cash today')].amount, 5)
+  expect(sum(lines.slice(at('Cash today'),at('Profit')))).toBeCloseTo(lines[at('Profit')].amount, 5)
   click(/Next day/)
   expect(screen.getByText(/Your Mint flyers bring/)).toBeTruthy()
 })
@@ -249,10 +278,10 @@ it('makes more at noon for the quoted price', () => {
   fireEvent.change(screen.getByLabelText('Cups to stock'),{target:{value:'4'}})
   click(/Open stand/)
   click(/Skip to noon/)
-  click(/^Make more/)
   fireEvent.change(screen.getByLabelText('Extra cups'),{target:{value:'2'}})
-  const quoted = screen.getByRole('button',{name:/^Make 2 ·/}).textContent!.split('$')[1]
-  click(/^Make 2 ·/)
+  const quoted = screen.getByRole('button',{name:/^Make 2 for/}).textContent!.split('$')[1]
+  click(/^Make 2 for/)
+  click(/See receipt/)
   const r = unpack(localStorage.getItem(storageKey)!).session!.run.history[0].results[0]
   expect(r.noon!.spend.toFixed(2)).toBe(quoted)
   expect(r.quote.available).toBe(6)
@@ -268,4 +297,38 @@ it('finishes an older game under the rules it started with', () => {
   click(/See receipt/)
   expect(screen.getByText('Day 2 receipt')).toBeTruthy()
   expect(unpack(localStorage.getItem(storageKey)!).session!.run.history[1].results[0].plan.edition).toBe(3)
+})
+
+it('carries on a morning saved under the last rules, with one choice at noon', () => {
+  const config = { seed:2, days:7, variant:'classic', rivals:['premium'], rules:4 } as const
+  const run = createSeason({ ...config, rivals:[...config.rivals] })
+  const saved = pack(commitMorning({ records:[], session:{ ...planMorning(run), draft:{ plan:{ ...starterPlan(run), price:2.5, cups:6 } } } }))
+  localStorage.setItem(storageKey, saved)
+  render(<Season offline/>)
+  expect(screen.queryByLabelText('Your price')).toBeNull()
+  click(/Skip to noon/)
+  click(/^Increase Extra cups$/)
+  click(/^Decrease Afternoon price$/)
+  // Choosing a price puts the extra cups back.
+  expect(screen.queryByRole('button',{name:/^Make/})).toBeNull()
+  click(/^Charge \$2.45$/)
+  expect(unpack(localStorage.getItem(storageKey)!).session!.run.history[0].results[0].plan.noon).toEqual({ kind:'price', price:2.45 })
+  click(/See receipt/)
+  expect(screen.getByText('You cut the price to $2.45')).toBeTruthy()
+})
+
+it('keeps the moment when the page is hidden', () => {
+  const { container } = render(<Season offline/>)
+  click(/Start run/)
+  click(/^Pass$/)
+  click(/Open stand/)
+  const app = window as Window & { advanceTime?:(ms:number) => void }
+  act(() => app.advanceTime!(12_000))
+  const time = container.querySelector('.clock')!.textContent
+  expect(time).not.toBe('8:00 AM')
+  const hidden = vi.spyOn(document,'hidden','get').mockReturnValue(true)
+  try { fireEvent(document,new Event('visibilitychange')) } finally { hidden.mockRestore() }
+  cleanup()
+  render(<Season offline/>)
+  expect(document.querySelector('.clock')!.textContent).toBe(time)
 })

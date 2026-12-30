@@ -17,9 +17,9 @@ export function Welcome() {
   </div>
 }
 
-export function Park({ market, days, stands, plans, visits, ended, street, now, openMenu, description }: {
+export function Park({ market, days, stands, plans, visits, ended, street, now, asked, openMenu, description }: {
   market: Market; days: number; stands: Stand[]; plans: Plan[]; visits?: Visit[]; ended: boolean
-  street?: Street; now: number; openMenu: () => void; description: string
+  street?: Street; now: number; asked: (seat: number, index: number) => number; openMenu: () => void; description: string
 }) {
   const me = stands[0]
   const park = useRef<HTMLDivElement>(null)
@@ -67,7 +67,7 @@ export function Park({ market, days, stands, plans, visits, ended, street, now, 
             <b>{stand.name}{status && ' · ' + status}</b>
             <span>{plan ? plan.cups ? soldOut && !street ? 'Sold out' : names : null : money(stand.cash)}</span>
           </span>
-          {serving && now >= serving.handoff && <strong key={serving.id} className="sale">+{money(plan.price)}</strong>}
+          {serving && now >= serving.handoff && <strong key={serving.id} className="sale">+{money(asked(i,street!.walks.indexOf(serving)))}</strong>}
         </div>
       })}
     </div>

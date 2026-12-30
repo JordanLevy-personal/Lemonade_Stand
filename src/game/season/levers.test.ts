@@ -5,7 +5,7 @@ import { accounts, aftermath, feedback, morning, noonView, reputationTrail } fro
 import { guestRange, marketFor, resolveDay, resolveMorning } from './market'
 import { createSeason, drawDays, fitPlan, gearFor, offersFor, openMorning, playDay, prepareOrder, starterPlan, today, validPlan } from './season'
 import type { Config, Season } from './season'
-import { antRisk, storeOvernight } from './storage'
+import { antRisk, cooling, storeOvernight, warmRoom } from './storage'
 import { dayProgress, promenade } from './street'
 import type { Market, NoonCall, Plan, Stand } from './types'
 
@@ -194,7 +194,7 @@ describe('flyers', () => {
 describe('overnight', () => {
   it('keeps what each appliance promises', () => {
     const left = { lemons:120, sugar:50, ice:130 }
-    const at = (unit?: 'fridge' | 'chest' | 'cooler') => storeOvernight(left, unit, 'hot')
+    const at = (unit?: 'fridge' | 'chest' | 'cooler') => storeOvernight(left, unit ? cooling[unit] : warmRoom, 'hot')
     expect(at().kept).toEqual({ lemons:90, sugar:50, ice:0 })
     expect(at('fridge')).toMatchObject({ kept:{ lemons:100, ice:0 }, power:0.4 })
     expect(at('chest')).toMatchObject({ kept:{ lemons:115, ice:100 }, power:0.75 })
@@ -303,7 +303,7 @@ describe('the book', () => {
     const before = pack(open)
     expect(() => callNoon(open, { kind:'more', flavor:'classic', cups:60 })).toThrow()
     expect(pack(open)).toBe(before)
-    expect(noonView(open.session!.noon!).more[0].costs.length).toBeLessThan(60)
+    expect(noonView(open.session!.open!).more[0].costs.length).toBeLessThan(60)
   })
 
   it('skips noon when closed, and on older rules', () => {
@@ -314,7 +314,7 @@ describe('the book', () => {
     old.session!.draft.plan = { ...base, edition:3 }
     const done = commitMorning(old).session!
     expect(done.receipt).toBe(true)
-    expect(done.noon).toBeUndefined()
+    expect(done.open).toBeUndefined()
     expect(pack(commitMorning(old))).not.toContain('noon')
   })
 
@@ -329,7 +329,7 @@ describe('the book', () => {
       if (m.tomorrow && run.stands[0].cash > 25) Object.assign(plan, { flyer:'mint', extra:{ lemons:4, sugar:40, ice:0 } })
       plan = fitPlan(prepareOrder(run,plan,null), m, plan)
       book = commitMorning({ ...book, session:{ run, receipt, draft:{ plan, pick:null } } })
-      const view = book.session!.noon && noonView(book.session!.noon)
+      const view = book.session!.open && noonView(book.session!.open)
       if (view) {
         const { costs, flavor } = view.more[0]
         book = callNoon(book, costs.length > 2 && view.stands[0].left < 4 ? { kind:'more', flavor, cups:3 } : { kind:'price', price:2 })

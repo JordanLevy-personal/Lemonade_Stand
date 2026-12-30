@@ -54,7 +54,7 @@ function Key({ seat }: { seat:number }) {
 }
 
 // What a stand did on one day. The market is over, so nothing is held back.
-function DayDetail({ r }: { r:DayResult }) {
+function DayDetail({ r, cup }: { r:DayResult; cup:number|null }) {
   const { plan, quote, stand } = r
   const bought = [plan.equipment && plan.equipment in equipment ? equipment[plan.equipment as keyof typeof equipment].name : '',
     plan.flyer ? fruit[plan.flyer] + ' flyers' : ''].filter(Boolean)
@@ -62,7 +62,7 @@ function DayDetail({ r }: { r:DayResult }) {
   return <div className="day-detail">
     {plan.cups ? <>
       <p><b>{r.sold} of {quote.available} sold</b> · {drinks(plan)} · {postedPrice(r)}</p>
-      <p>Mix {ingredients.map(k => plan.recipe[k]+' '+k).join(', ')} · {money(quote.unitCost)} a cup · {r.sold ? pct(r.satisfaction)+' happy' : 'no ratings'}</p>
+      <p>Mix {ingredients.map(k => plan.recipe[k]+' '+k).join(', ')} · {money(cup ?? quote.unitCost)} a cup to make · {r.sold ? pct(r.satisfaction)+' happy' : 'no ratings'}</p>
       <p>{r.lostToRival} chose another stand · {r.tooPricey} found it too pricey · {r.soldOut} came after it sold out</p>
     </> : <p><b>Closed</b></p>}
     {!!bought.length && <p>Bought {bought.join(' and ')}</p>}
@@ -115,9 +115,11 @@ export function RunReport({ run }: { run:Season }) {
     const { plan, quote, sold, revenue } = d.results[seat]
     // What a cup really went for, across both halves of the day.
     const price = !plan.cups ? null : sold ? revenue / sold : plan.price
+    // At the prices you paid for the ingredients, some of them days earlier.
+    const cost = balances[seat][i].cup
     return { day:i+1, cash:d.results.map(r => r.stand.cash), rep:d.results.map(r => r.stand.reputation), sold, unsold:quote.available-sold,
-      profit:balances[seat][i].profit, price, cost:plan.cups ? quote.unitCost : null,
-      margin:price === null ? null : [Math.min(price,quote.unitCost),Math.max(price,quote.unitCost)] }
+      profit:balances[seat][i].profit, price, cost,
+      margin:price === null || cost === null ? null : [Math.min(price,cost),Math.max(price,cost)] }
   })
   const now = data[index]
   const report = recordRun(run)
@@ -185,7 +187,7 @@ export function RunReport({ run }: { run:Season }) {
     {!!choices.length && <><div className="line"><h2>What your choices did</h2></div>
       <p>Each day played again without that choice, with the same people walking by.</p>
       {choices.map(c => <div className="choice" key={c.title}><b>{c.title}</b>
-        {c.value !== null && <b className={c.value < 0 ? 'loss' : 'gain'}>{change(c.value)}</b>}<p>{c.detail}</p></div>)}</>}
+        {c.value !== null && <b className={c.value <= -0.005 ? 'loss' : c.value >= 0.005 ? 'gain' : undefined}>{change(c.value)}</b>}<p>{c.detail}</p></div>)}</>}
     <div className="line"><h2>Day by day</h2></div>
     <div className="segments panels" role="group" aria-label="Charts">{panels.map(p =>
       <button key={p} aria-pressed={shown.includes(p)} onClick={() => toggle(p)}>{p}</button>)}</div>
@@ -196,7 +198,7 @@ export function RunReport({ run }: { run:Season }) {
     </div>
     <div className="stand-picker" role="group" aria-label="Stand to inspect">{day.results.map((r,i) =>
       <button key={r.stand.name} aria-pressed={i === seat} onClick={() => setSeat(i)}><Key seat={i}/> {r.stand.name}</button>)}</div>
-    <DayDetail r={day.results[seat]}/>
+    <DayDetail r={day.results[seat]} cup={balances[seat][index].cup}/>
     <div className="results-chart" role="slider" tabIndex={0} aria-label="Report day" aria-valuemin={1} aria-valuemax={history.length}
       aria-valuenow={index+1} aria-valuetext={'Day '+(index+1)+', cash '+money(now.cash[0])+', profit '+change(now.profit)}
       onKeyDown={key} onPointerDown={event => {
