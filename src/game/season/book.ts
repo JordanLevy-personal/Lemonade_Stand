@@ -190,6 +190,7 @@ export function exportSheet(session: Session) {
     daysPlayed: session.run.history.map(day => ({
       market: { ...day.market, headline: dayName(day.market) },
       ...(day.announcement ? { announcement: day.announcement } : {}),
+      ...(day.turn ? { turn: day.turn } : {}),
       stands: day.results.map((r, i) => ({
         balance: balances[i][day.market.day-1],
         starting: day.starting[i], offers: day.offers[i], pick: day.picks[i],

@@ -1,6 +1,6 @@
 # Events for Market Week
 
-Status: approved by Jordan on December 29, 2026: "yeah build those six events, one day in three, words only". "Call" marks a choice made for them.
+Status: built. Approved by Jordan on December 29, 2026: "yeah build those six events, one day in three, words only". "Call" marks a choice made for them.
 
 ## Why
 
@@ -41,8 +41,14 @@ Two parts of the game run out of things to say. Once you know the weather's reci
 - The bus is news at noon, when you can still make more cups. The limit is the people you expect plus 20, which gives nothing away. It arrives at about 2 PM.
 - The shower starts somewhere between half past twelve and two. It was going to be one to three and take 40¢, but by then too few people were left for any price to matter.
 - The street stops just after either one starts, if you have cups left, and offers the price: "Keep $2.25" or "Charge $1.85" (call). "See receipt" stops there first. A surprise you can't answer would only be bad luck.
-- Until it starts, nothing on screen gives it away: not the count of people still to come, not the pace of the clock, not the page's debug text.
+- A price posted after it starts is your answer, so the street stops only once. Closing the game while it waits brings the question back.
+- The sky, the weather label and the song change when the shower starts, and not before.
+- Until it starts, nothing on screen gives it away: not the count of people still to come, not the pace of the clock, not the page's debug text. One hint remains. Everybody ahead of it is served first, so the street is quiet for the last few seconds.
 - When a rival sells out, a short callout says so. The street does not stop for it.
+
+## What the street looks like
+
+All of this is a call. Each event has a place behind the carts: a carnival tent, a finish arch, a big wheel, a digger with barriers, or the bus itself. Festive days hang flags on the light cord. Three walkers in five dress for the day, as small children at the carnival or with race numbers at the fun run, so you can see who came. Each announced event always brings the same song, unless you picked one yourself.
 
 ## How it works
 
@@ -59,7 +65,7 @@ Two parts of the game run out of things to say. Once you know the weather's reci
 - The same orders give the same ledger on web and iPhone. Closing the app during a surprise brings you back to it.
 - Matched whole markets, at 7, 14 and 30 days: reading the news beats ignoring it, reading half of it earns part of the gain, no fixed habit wins more than about 70% of 14-day markets, and a player who ignores every event can still come second. An event that fails is changed or dropped. Final numbers go in `docs/market-week-decisions.md`.
 - Web is checked in a browser. iPhone is checked in portrait and landscape.
-- The telemetry catalog covers events.
+- The telemetry catalog covers events. The ledger keeps the event and, for a surprise, how many people had come by when it started, so an answer can be told from a coincidence.
 - Build 13 is on Jordan's iPhone with a backup taken first and the saves compared afterwards.
 
 The human check, after a few games: did the news change your mix, and did you hesitate?

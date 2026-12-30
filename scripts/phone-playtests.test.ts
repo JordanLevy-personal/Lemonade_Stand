@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { answerNoon, callNoon, closeDay, commitMorning, exportSheet, pack, planMorning, reprice } from '../src/game/season/book'
 import type { Book } from '../src/game/season/book'
 import { createSeason } from '../src/game/season/season'
+import { promenade } from '../src/game/season/street'
 import { phoneReport } from './phone-playtests'
 
 let folder: string
@@ -81,6 +82,33 @@ it('reports every price and both cold units once the stand closes', () => {
   expect(me.prices![0].sold).toBeLessThanOrEqual(me.prices![1].sold)
   expect(me.prices![1].sold).toBeLessThanOrEqual(me.sold)
   expect(me.overnight!.power).toBe(1)
+})
+
+it('reports what an event did to the crowd and how the player answered it', () => {
+  // Market 4 has a tour bus on day five.
+  let book: Book = { records: [], session: planMorning(createSeason({ variant: 'classic', seed: 4, days: 7, rivals: ['premium'], rules: 6 })) }
+  const morning = (cups = 6, price = 1.6) => {
+    const session = planMorning(book.session!.run)
+    session.draft = { pick: null, plan: { ...session.draft.plan, cups, price } }
+    return answerNoon(commitMorning({ ...book, session }), { price })
+  }
+  for (let day = 1; day < 5; day++) book = closeDay(morning())
+  book = morning(12, 2.1)
+  const { stop } = promenade(book.session!.open!).turn!
+  book = closeDay(reprice(book, 2.4, stop!))
+  writeFileSync(join(folder, 'MarketWeek-v1.json'), pack(book))
+  const [run] = phoneReport(folder).runs
+  expect(run.rules).toBe(6)
+  const { visits, turn, results } = book.session!.run.history[4]
+  const day = run.days[4], [me] = day.stands
+  expect(day).toMatchObject({ market: { event: 'bus', headline: 'Tour bus' }, turn, came: visits.length, passengers: 8 })
+  // A price that went up after the bus came is an answer to it.
+  expect(me.plan.prices![0].at).toBeGreaterThanOrEqual(turn!.at)
+  expect(me.prices).toEqual(results[0].prices)
+  expect(day.stands.reduce((n, s) => n + s.passengersServed, 0)).toBe(visits.filter(v => v.bus && v.winner !== null).length)
+  const quiet = run.days.find(d => !d.market.event)!
+  expect(quiet).toMatchObject({ market: { headline: '' }, came: quiet.market.visitors, passengers: 0 })
+  expect(quiet.turn).toBeUndefined()
 })
 
 it('counts identical markets independently and keeps partial runs distinct', () => {

@@ -35,6 +35,8 @@ Open tomorrow’s forecast to see the odds, expected foot traffic and overnight 
 
 Change **Your price** at any moment while the stand is open. The street waits while you choose, and the new price reaches everybody who hasn’t come into view yet. The day also stops at noon, when you can make more cups with supplies at 25% extra. The panel shows what every stand has sold and has left, and why people passed you by. The receipt runs from sales to cash to profit, including stock used up from earlier days. It shows what your price changes, extra cups and recipe were worth by playing the day again without them. **Flyers** cost $3 and bring people tomorrow who prefer the drink you print. More come when the weather draws a crowd. They try you first and leave an unhappy rating if you’ve sold out. Closing the app keeps the stand open at the same moment.
 
+About one day in three brings an event. The receipt tells you the evening before that a carnival, a fun run, a town fair or road works are coming, and the counter says it again. The news is about who will be there. What they like, how many come and what they can spend is yours to work out, and the receipt explains it afterwards. You hear about a tour bus at noon, two hours ahead. A sudden shower comes without warning. The street stops for your price when either one starts.
+
 Read reactions and use **Past mixes** to recall your own recipes in this weather. Only measured days contribute exact taste readings. A drink loses appeal on its third consecutive day. Rest it for a day or draft **House special** to specialize in your lead flavor. Watch for a rival's next move at closing. The receipts also compare sales with the same visitors without your demand boosts. Pair counts can overlap. Daily profit includes changes in pantry value at weighted cost. Markets started before these rules finish with the old ones.
 
 Rotate either way during service. The street extends to the screen edges and the controls clear the camera. The clock runs from 8 AM to 6 PM through sunshine, heat, cloud or rain. Your draft, pause state and speed carry across rotation. Each device keeps its own saves and scores. In the market menu choose **Automatic** for weather and event music, or select any song to keep it across days and launches. A previous song choice stays pinned. The game respects Silent mode.
@@ -61,7 +63,7 @@ With Xcode, the iOS SDK and XcodeGen installed, run `npm ci` and `npm run prepar
 
 ## Market Week for Android
 
-The Android app has the iPhone app’s solo play offline, live rooms, Classic, both orientations, art and music. Its solo markets still use the edition 3 rules, without noon calls, flyers or the new cold storage. It needs Android 8 or later. Saves, scores and ledgers stay on the phone. Share a ledger from the market menu or the report. It is distributed as an APK, not through Google Play, so the phone asks to allow installs from wherever the file was opened.
+The Android app has the iPhone app’s solo play offline, live rooms, Classic, both orientations, art and music. Its solo markets still use the edition 3 rules, without events, noon calls, flyers or the new cold storage. It needs Android 8 or later. Saves, scores and ledgers stay on the phone. Share a ledger from the market menu or the report. It is distributed as an APK, not through Google Play, so the phone asks to allow installs from wherever the file was opened.
 
 ### Building the Android app
 
