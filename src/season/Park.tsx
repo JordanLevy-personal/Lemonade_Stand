@@ -38,6 +38,9 @@ export function Park({ market, days, stands, plans, visits, ended, street, now, 
   // The same stations and handoff times work for two staggered rows.
   // A rotation changes only the scenery and the depth of each walk.
   const terraces = !!street && stands.length > 2 && size.height >= 330 && size.width < size.height * 1.6
+  // Price signs fill the sky of a wide scene, and you need to read them to
+  // answer a callout. There it reads over the pavement.
+  const low = !terraces && size.width > size.height
   const aspect = Math.sqrt(size.width / size.height / 2.5 / (terraces ? 0.58 : 1))
   const scale = Math.min(1.45,Math.max(0.78,Math.min(560/size.width, (terraces ? 1.34 : 2.4)*size.height/size.width)))
   const progress = ended ? 1 : street ? dayProgress(street,now) : 0
@@ -79,7 +82,7 @@ export function Park({ market, days, stands, plans, visits, ended, street, now, 
       })}
     </div>
     {sky === 'raining' && <Rain opacity={rain || 1}/>}
-    {call && <p className={'callout ' + call.kind} role="status">{call.words}</p>}
+    {call && <p className={'callout ' + call.kind + (low ? ' low' : '')} role="status">{call.words}</p>}
     {street ? <>
       {terraces && <Crowd street={street} now={now} scale={scale} row="back"/>}
       <Crowd street={street} now={now} scale={scale} row={terraces ? 'front' : 'all'}/>

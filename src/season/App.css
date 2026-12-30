@@ -847,8 +847,8 @@ body:has(.season)::before { display: none; }
   .season .service :is(.call, .pricing) p { margin-top: 3px; font-size: .88em; line-height: 1.15; }
 }
 
-/* Event days. The scenery sits behind the carts, and a callout reads over the
-   sky for as long as the news is new. */
+/* Event days. The scenery sits behind the carts. A callout reads over the sky,
+   or the pavement in a wide scene, for as long as the news is new. */
 .season .event-mark { flex: none; width: 44px; height: 36px; }
 .season .news.event { justify-content: flex-start; gap: 4px 12px; padding-block: 7px; background: #0e5d55; }
 .season .news.event span { margin-left: auto; }
@@ -883,6 +883,7 @@ body:has(.season)::before { display: none; }
   text-align: center;
   animation: arrive .28s ease-out;
 }
+.season .callout.low { top: auto; bottom: 11px; }
 .season .callout.shower { background: #274d86; }
 .season .callout.bus { color: var(--deep); background: var(--gold); }
 @keyframes arrive { from { opacity: 0; transform: translateY(-9px); } }
