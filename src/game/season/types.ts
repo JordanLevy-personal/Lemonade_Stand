@@ -10,6 +10,8 @@ export type Strategy = 'bargain' | 'premium' | 'seasonal'
 export type Cooling = 'cooler' | 'fridge' | 'chest'
 export type Equipment = Cooling | 'jars' | 'pitcher' | 'tasting'
 export const sellers = ['Lou', 'Pip', 'Bea', 'Sol'] as const
+export const eventKinds = ['carnival', 'run', 'fair', 'works', 'bus', 'shower'] as const
+export type EventKind = (typeof eventKinds)[number]
 export type Seller = (typeof sellers)[number]
 export interface Forecast {
   likely: Weather
@@ -26,8 +28,12 @@ export interface Market {
   day: number
   weather: Weather
   prices: Inventory
+  // The usual number for this weather, whatever else is going on.
   visitors: number
+  // Since edition 6 only a day with news has one.
   headline: string
+  // A bus or a shower is a surprise. Nothing may show it before it starts.
+  event?: EventKind
   favorite: Flavor
   // Public estimate of how many out of 100 prefer each drink.
   demand: Record<Flavor, number>
@@ -65,8 +71,8 @@ export interface Plan extends Omit<DailyPlan, 'purchases'> {
   flavor: Flavor
   cups: number
   extra?: Inventory
-  // A run on rules 4 or 5 plays that edition from its first day to its last.
-  edition?: 2 | 3 | 4 | 5
+  // A run since rules 4 plays that edition from its first day to its last.
+  edition?: 2 | 3 | 4 | 5 | 6
   // Press and freezer were shop purchases only on edition 2 orders.
   equipment?: 'press' | 'freezer' | Equipment
   scout?: number
@@ -81,6 +87,9 @@ export interface Plan extends Omit<DailyPlan, 'purchases'> {
   // The second pitcher reserves a portion of the total, not extra cups.
   second?: { flavor: Flavor; cups: number }
 }
+// Since edition 5 the price can change all day, and the fridge and freezer do
+// separate jobs.
+export const flexible = (edition: Plan['edition']) => (edition ?? 0) >= 5
 export interface Batch {
   flavor: Flavor
   cups: number
@@ -151,6 +160,8 @@ export interface Visit {
   outOfStock: number[]
   // The stand whose flyer brought them.
   flyer?: number
+  // They came on the tour bus.
+  bus?: true
 }
 export interface Resolution {
   visits: Visit[]
@@ -159,4 +170,6 @@ export interface Resolution {
   // are still on their way.
   noon?: number
   waiting?: number
+  // Where in line a surprise started, and how long the line would have been.
+  turn?: { at: number; expected: number }
 }

@@ -14,7 +14,7 @@ import { fatigue, flavorInfo, quote, splitBatch, tastePanel } from '../src/game/
 import { createSeason, fitPlan, offersFor, openMorning, playDay, prepareOrder, purchaseCost, rivalOrder, strategies, today } from '../src/game/season/season'
 import { ants, coolingFor, gearPrice, roomIn, spoilage, storeOvernight } from '../src/game/season/storage'
 import type { Weather } from '../src/game/types'
-import { flavors } from '../src/game/season/types'
+import { flavors, flexible } from '../src/game/season/types'
 import type { Cooling, Equipment, Flavor, NoonCall, Perk, Plan, PriceChange } from '../src/game/season/types'
 import type { Config, Season } from '../src/game/season/season'
 
@@ -200,7 +200,7 @@ function order(run: Season, p: Policy) {
   }
   plan = fitPlan(ready,m,plan)
   const owned = (['chest','fridge','cooler'] as Cooling[]).filter(key => ready[key])
-  const units = edition === 5 ? owned : owned.slice(0,1)
+  const units = flexible(edition) ? owned : owned.slice(0,1)
   const most = (k: 'lemons' | 'ice') => Math.max(...(units.length ? units : ['cooler' as const]).map(unit => roomIn(unit,edition)[k]))
   const chilled = units.some(unit => roomIn(unit,edition).lemons), frozen = units.some(unit => roomIn(unit,edition).ice)
   const extra = emptyInventory()

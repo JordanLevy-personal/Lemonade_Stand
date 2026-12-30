@@ -4,7 +4,7 @@ import { accounts } from './insights'
 import { levered, onSale } from './market'
 import { review } from './review'
 import { nextArrival, promenade } from './street'
-import { perks } from './types'
+import { flexible, perks } from './types'
 import type { Flavor, NoonCall, Perk, Plan } from './types'
 
 export interface Draft {
@@ -98,7 +98,7 @@ export function answerNoon(book: Book, { price, more }: NoonAnswer): Book {
 // anybody new turns up replaces the last one.
 export function reprice(book: Book, price: number, clock: number): Book {
   const { session } = book
-  if (!session?.open || session.draft.plan.edition !== 5) throw new Error('The stand is not open for a new price.')
+  if (!session?.open || !flexible(session.draft.plan.edition)) throw new Error('The stand is not open for a new price.')
   const { run, draft, open } = session
   const at = nextArrival(promenade(open), clock)
   if (at >= open.visits.length && open.waiting === undefined) throw new Error('Nobody else is coming today.')
@@ -166,7 +166,7 @@ export function unpack(json: string): Book {
   }
   if (!receipt) prepareOrder(run, draft.plan, draft.pick ?? null)
   if (stage) {
-    if (receipt || !draft.plan.cups || (stage === 'afternoon' && draft.plan.edition !== 5)) throw new Error('Invalid saved morning.')
+    if (receipt || !draft.plan.cups || (stage === 'afternoon' && !flexible(draft.plan.edition))) throw new Error('Invalid saved morning.')
     const open = stage === 'morning' ? openMorning(run, { plan: draft.plan, pick: draft.pick ?? null }) : afternoon(run, draft.plan, draft.pick)
     return { records, session: { run, draft, receipt, open, ...(Number.isFinite(clock) ? { clock } : {}) } }
   }

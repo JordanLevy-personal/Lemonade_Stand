@@ -5,13 +5,13 @@ import type { Book } from './book'
 import { accounts, aftermath, dayValue, morning, reputationTrail } from './insights'
 import { askedOf, takingsAt } from './market'
 import { coldSavings, review } from './review'
-import { createSeason, drawDays, fitPlan, newestRules, offersFor, playDay, prepareOrder, purchaseCost, starterPlan, today, validPlan } from './season'
+import { createSeason, drawDays, fitPlan, offersFor, playDay, prepareOrder, purchaseCost, starterPlan, today, validPlan } from './season'
 import type { Config, Season } from './season'
 import { gearPrice, roomIn, switchCold } from './storage'
 import { dayProgress, nextArrival, promenade } from './street'
 import type { Plan, PriceChange } from './types'
 
-const config: Config = { seed:2, days:14, rivals:['bargain','premium','seasonal'], variant:'draft', rules:newestRules }
+const config: Config = { seed:2, days:14, rivals:['bargain','premium','seasonal'], variant:'draft', rules:5 }
 const base: Plan = { edition:5, recipe:{ lemons:3, sugar:2.5, ice:4 }, price:2.5, flavor:'classic', cups:9 }
 const start = (plan: Partial<Plan> = {}, run = createSeason(config)): Book =>
   ({ records:[], session:{ ...planMorning(run), draft:{ plan:{ ...base, ...plan }, pick:null } } })
@@ -120,9 +120,10 @@ describe('a price that changes while you are open', () => {
     expect(played(closeDay(callNoon(reprice(open, 1.6, 3), hold))).results[0].prices).toHaveLength(1)
   })
 
-  it('belongs to the newest rules', () => {
+  it('needs edition 5 or later', () => {
     const change: PriceChange = { at:4, price:2, time:5 }
     expect(validPlan({ ...base, prices:[change] })).toBe(true)
+    expect(validPlan({ ...base, edition:6, prices:[change] })).toBe(true)
     expect(validPlan({ ...base, edition:4, prices:[change] })).toBe(false)
     expect(validPlan({ ...base, prices:[change, { ...change, time:9 }] })).toBe(false)
     expect(validPlan({ ...base, prices:[change, { at:6, price:2, time:4 }] })).toBe(false)

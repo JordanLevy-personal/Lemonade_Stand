@@ -1,5 +1,6 @@
 import { defaultBalanceConfig } from '../balance'
 import { customerCountForWeather, emptyInventory } from '../engine'
+import { crowdOf, turnout } from './events'
 import { fatigue, flavorInfo, levered, quote, randomStream, tastePanel } from './market'
 import type { Season } from './season'
 import { ants, gearPrice, roomIn, storeOvernight } from './storage'
@@ -73,14 +74,16 @@ export function rivalPlan(strategy: Strategy, stand: Stand, market: Market, prev
   const response = adjust(previous)
   const flavor = adjustment.flavor ?? pickFlavor(strategy, stand, market)
   const { lighterBy, share, markup } = styles[strategy]
-  const recipe = {
-    lemons: idealRecipe.lemons - lighterBy,
-    sugar: idealRecipe.sugar - lighterBy,
-    ice: idealRecipe.ice,
-  }
-  const traffic = customerCountForWeather(market.weather, 1)
-  const target = Math.min(market.visitors, Math.round(traffic * share * response.volume * (adjustment.volume ?? 1)))
-  let price = baseWillingnessToPay + flavorInfo[flavor].cost + markup + response.price + (adjustment.price ?? 0)
+  // Everybody hears the same news, and each acts on one part of it. Pip
+  // changes the batch, Bea the mix and Sol the price.
+  const news = crowdOf(market)
+  const mixed = (key: keyof typeof idealRecipe, less = 0) =>
+    Math.round((idealRecipe[key] - less + (strategy === 'premium' ? news.taste[key] : 0)) * 10) / 10
+  const recipe = { lemons: mixed('lemons', lighterBy), sugar: mixed('sugar', lighterBy), ice: Math.min(5, mixed('ice')) }
+  const traffic = customerCountForWeather(market.weather, 1) * (strategy === 'bargain' ? news.crowd : 1)
+  const target = Math.min(turnout(market), Math.round(traffic * share * response.volume * (adjustment.volume ?? 1)))
+  let price = baseWillingnessToPay + flavorInfo[flavor].cost + markup + response.price + (adjustment.price ?? 0) +
+    (strategy === 'seasonal' ? 0.7 * news.budget : 0)
   if (strategy === 'premium' && stand.perks.includes('reserve')) price = Math.max(price, 2.4)
 
   const plan = { recipe, flavor, cups: target, price: Math.round(price * 20) / 20 }
@@ -120,7 +123,8 @@ export function rivalPlan(strategy: Strategy, stand: Stand, market: Market, prev
 // Rivals make commitments from the previous receipt. Neither a draft order
 // nor paying to scout can change the plan that gets delivered.
 export function rivalIntent(seed: number, seat: number, strategy: Strategy, stand: Stand,
-  market: Market, prior: DayResult[] = [], announce = false, edition: Plan['edition'] = 3): { plan: Plan; move?: Announcement } {
+  market: Market, prior: DayResult[] = [], announce = false, edition: Plan['edition'] = 3,
+  typical: DayResult | undefined = prior[seat]): { plan: Plan; move?: Announcement } {
   const draw = randomStream(seed, market.day, 0x21fa914c + seat)
   const usual = pickFlavor(strategy, stand, market)
   const alternatives = flavors.filter(f => f !== usual).sort((a,b) => market.demand[b] - market.demand[a])
@@ -132,7 +136,7 @@ export function rivalIntent(seed: number, seat: number, strategy: Strategy, stan
   const style = !market.tomorrow && prior.length ? draw() : 0.5
   const limited = style < 0.15, bulk = style > 0.85
   const make = ({ flavor: drink = flavor, price = 0, volume = 1 }: Adjustment) => ({
-    ...rivalPlan(strategy, stand, market, prior[seat], {
+    ...rivalPlan(strategy, stand, market, typical, {
       flavor:drink, price:price + (limited ? 0.2 : bulk ? -0.15 : 0),
       volume:volume * (limited ? 0.55 : bulk ? 1.35 : 1),
     }),

@@ -1,10 +1,12 @@
 import { defaultBalanceConfig } from '../balance'
 import { emptyInventory } from '../engine'
 import { nextInt } from '../rng'
+import { calendar } from './calendar'
+import { announced, events } from './events'
 import { forecast, levered, marketFor, modern, pairs, quote, resolveDay, resolveMorning, splitBatch, validSplit } from './market'
 import { coolingFor, gearPrice, prices, roomFor } from './storage'
 import { choosePerk, rivalInfo, rivalIntent, rivalPlan, rivalSupplies } from './rivals'
-import { flavors, perks, sellers } from './types'
+import { flavors, flexible, perks, sellers } from './types'
 import type { Announcement, Equipment, Market, NoonCall, Perk, Plan, PriceChange, Resolution, Seller, Stand, Strategy, Variant } from './types'
 import type { Recipe } from '../types'
 
@@ -23,10 +25,11 @@ export interface Config {
   // Fixed when the run starts. Without it a run keeps edition 3 rules, which
   // is every game saved before there was a noon call, and every room. Rules 5
   // let prices change all day and gave the fridge and freezer separate jobs.
-  rules?: 4 | 5
+  // Rules 6 brought events.
+  rules?: 4 | 5 | 6
 }
 // What a new solo market plays on web and iPhone.
-export const newestRules = 5
+export const newestRules = 6
 export interface Move {
   plan: Plan
   pick: Perk | null
@@ -57,7 +60,7 @@ export function drawDays(days: Config['days']): number[] {
 
 export function createSeason(config: Config, people?: Person[]): Season {
   if (!Number.isInteger(config.seed) || config.seed <= 0 || config.seed > 0xffffffff ||
-    ![7, 14, 30].includes(config.days) || ![undefined, 4, 5].includes(config.rules) || !Object.hasOwn(variants, config.variant) ||
+    ![7, 14, 30].includes(config.days) || ![undefined, 4, 5, 6].includes(config.rules) || !Object.hasOwn(variants, config.variant) ||
     !config.rivals.every(s => strategies.includes(s)) || new Set(config.rivals).size !== config.rivals.length) {
     throw new Error('Invalid market setup.')
   }
@@ -78,7 +81,9 @@ export function today(run: Season): Market {
   if (run.sealed) return run.sealed.market
   const market = marketFor(run.config.seed, run.history.length + 1, run.stands.length)
   if (market.day < run.config.days) market.tomorrow = forecast(run.config.seed, market.day, run.stands.length)
-  return market
+  if (run.config.rules !== 6) return market
+  const event = calendar(run.config.seed)[run.history.length]
+  return { ...market, headline: event && announced(event) ? events[event].name : '', ...(event ? { event } : {}) }
 }
 
 // First week's two offers never overlap. Later rounds rotate through the
@@ -187,8 +192,10 @@ export function rivalOrder(run: Season, seat: number, edition: Plan['edition'] =
   const pick = choosePerk(strategy, stand, market, offersFor(run, stand), fee)
   const ready = applyPick(stand, pick, fee)
   if (edition && edition >= 3) {
+    // A day with an event says little about the next one.
+    const usual = run.history.findLast(d => !d.market.event)
     const intent = rivalIntent(run.config.seed, seat, strategy, ready, market,
-      run.history.at(-1)?.results, seat === speakingSeat(run), edition)
+      run.history.at(-1)?.results, seat === speakingSeat(run), edition, usual?.results[seat])
     const plan = rivalSupplies(run, seat, ready, market, intent.plan)
     return { pick, ready:prepareOrder(run,plan,pick,seat), plan, move:intent.move }
   }
@@ -217,7 +224,9 @@ export function batchLimit(ready: Stand, market: Market, plan: Plan) {
 }
 
 export function fitPlan(ready: Stand, market: Market, plan: Plan) {
-  return splitBatch(plan, Math.min(plan.cups, market.visitors + (ready.invited?.high ?? 0), batchLimit(ready, market, plan)))
+  // Nobody knows how many will turn up on a day with news.
+  const people = announced(market.event) ? Infinity : market.visitors + (ready.invited?.high ?? 0)
+  return splitBatch(plan, Math.min(plan.cups, people, batchLimit(ready, market, plan)))
 }
 
 const validPrice = (price: number) => price >= 0 && Number.isSafeInteger(Math.round(price * 100)) && Math.round(price * 100) / 100 === price
@@ -239,8 +248,8 @@ export function validPlan(plan: Plan): boolean {
   const { edition, recipe, cups, price, extra } = plan
   const whole = (n: number) => Number.isSafeInteger(n) && n >= 0
   const levers = plan.cold !== undefined || plan.flyer !== undefined || plan.noon !== undefined
-  const free = edition === 5
-  return [undefined, 2, 3, 4, 5].includes(edition) && !!validSplit(plan) &&
+  const free = flexible(edition)
+  return [undefined, 2, 3, 4, 5, 6].includes(edition) && !!validSplit(plan) &&
     (!levers || levered(plan)) && [undefined, 'fridge', 'chest', ...(free ? ['both'] : [])].includes(plan.cold) &&
     (plan.flyer === undefined || flavors.includes(plan.flyer)) &&
     (plan.noon === undefined || (validCall(plan.noon) && !(free && plan.noon.kind === 'price'))) &&
@@ -254,8 +263,9 @@ export function validPlan(plan: Plan): boolean {
 
 export function starterPlan(run: Season): Plan {
   const market = today(run)
-  const last = run.history.at(-1)?.results[0].plan
-  const comparable = run.history.slice().reverse().find(d => d.market.weather === market.weather && d.results[0].sold)
+  // Yesterday's carnival mix would be a poor start for an ordinary day.
+  const last = run.history.findLast(d => !announced(d.market.event))?.results[0].plan
+  const comparable = run.history.findLast(d => d.market.weather === market.weather && !d.market.event && d.results[0].sold)
   const share = market.visitors / run.stands.length
   const plan: Plan = {
     edition: run.config.rules ?? 3,

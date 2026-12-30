@@ -7,7 +7,7 @@ import { prepareOrder, drawDays, fitPlan, offersFor, today, variants } from '../
 import { modern as isModern, perkInfo, quote, splitBatch, supplySavings } from '../game/season/market'
 import { coolingFor, roomFor, roomIn, switchCold } from '../game/season/storage'
 import type { Draft, Session } from '../game/season/book'
-import { flavors } from '../game/season/types'
+import { flavors, flexible } from '../game/season/types'
 import type { Cooling, Flavor, Perk, Plan } from '../game/season/types'
 import { change, fruit, icons, ingredients, money, tip, weather } from './ui'
 
@@ -74,7 +74,7 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
   const modern = isModern(plan)
   const { levers } = board
   const keepsIce = roomFor(plan).ice > 0
-  const apart = plan.edition === 5
+  const apart = flexible(plan.edition)
   // Sending back an appliance also switches it off.
   const cooled = coolingFor(plan).find(unit => unit === plan.equipment)
   const refund = cooled ? roomIn(cooled as Cooling, plan.edition).power : 0

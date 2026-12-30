@@ -7,6 +7,7 @@ import { soundtrack } from '../game/season/soundtrack'
 import { answerNoon, closeDay, commitMorning, pack, planMorning, postedNow, reprice, storageKey, unpack } from '../game/season/book'
 import type { Book, NoonAnswer, Session } from '../game/season/book'
 import { createSeason, newestRules, offersFor, today, variants } from '../game/season/season'
+import { flexible } from '../game/season/types'
 import type { RoomPhase } from '../game/types'
 import { Setup } from './Setup'
 import { Music } from './Music'
@@ -70,7 +71,7 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
   const plans = s && (s.receipt || open ? last!.results.map(onSale) : [s.draft.plan])
   const me = open?.results[0]
   const posted = open && postedNow(open)
-  const repriced = open && s?.draft.plan.edition === 5
+  const repriced = open && flexible(s?.draft.plan.edition)
 
   function store(next: Book) {
     setBook(next)

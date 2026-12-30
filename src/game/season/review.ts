@@ -5,6 +5,7 @@ import { levered, modern, quote, supplySavings } from './market'
 import { prices, scoutFee, variants } from './season'
 import type { Season } from './season'
 import { coolingFor, gearPrice, roomFor, roomIn, storeOvernight, warmRoom } from './storage'
+import { flexible } from './types'
 
 const keys = ['lemons', 'sugar', 'ice'] as const
 
@@ -84,7 +85,7 @@ function choicesFor(run: Season): Finding[] {
       detail: did + ' on ' + days(made.length) + '. It beat ' + instead + ' on ' + made.filter(v => v!.gain! > 0).length + '.' })
   }
   judge('Price changes', results.map(r => r.prices), 'You changed your price', 'keeping the first one')
-  if (run.config.rules === 5) judge('Extra cups at noon', results.map(r => r.noon), 'You made more', 'selling what you had')
+  if (flexible(run.config.rules)) judge('Extra cups at noon', results.map(r => r.noon), 'You made more', 'selling what you had')
   else judge('Noon calls', results.map(r => r.noon), 'You changed something', 'holding')
   if (mine.some(r => levered(r.plan))) {
     const poured = history.map(d => mixes(run, d)).filter(m => m !== null)
@@ -125,7 +126,7 @@ function choicesFor(run: Season): Finding[] {
   }
   // Before edition 5 only one could run at a time, and either kept lemons.
   const saved = coldSavings(run)
-  if (run.config.rules === 5) units.forEach(unit => cold(equipment[unit].name, [unit], unit === 'fridge' ? saved.lemons : saved.ice))
+  if (flexible(run.config.rules)) units.forEach(unit => cold(equipment[unit].name, [unit], unit === 'fridge' ? saved.lemons : saved.ice))
   else if (units.length) cold(units.map(unit => equipment[unit].name).join(' and '), units, saved.lemons + saved.ice)
   return found
 }

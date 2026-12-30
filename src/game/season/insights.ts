@@ -6,7 +6,7 @@ import type { Replay } from './market'
 import { announcement, applyPick, batchLimit, gearFor, isPerson, prepareOrder, prices, purchaseCost, rivalOrder, scoutFee, today, variants } from './season'
 import { ants, antRisk, cooling, gearPrice, roomIn, spoilage, storage, storeOvernight } from './storage'
 import type { Day, Season } from './season'
-import { flavors } from './types'
+import { flavors, flexible } from './types'
 import type { DayResult, Equipment, Perk, Plan, Stand } from './types'
 
 const keys = ['lemons', 'sugar', 'ice'] as const
@@ -31,7 +31,7 @@ export const equipment: Record<Equipment, {name: string; description: string}> =
 
 // Since edition 5 each appliance does one job.
 export function gearInfo(key: Equipment, edition: Plan['edition']) {
-  if (edition !== 5 || (key !== 'fridge' && key !== 'chest')) return equipment[key]
+  if (!flexible(edition) || (key !== 'fridge' && key !== 'chest')) return equipment[key]
   const { lemons, ice, power } = roomIn(key, edition)
   return { name: equipment[key].name, description: (key === 'fridge' ? 'Keep up to ' + lemons + ' lemons fresh' : 'Keep up to ' + ice + ' ice frozen') +
     ' for ' + Math.round(power * 100) + '¢ a night. ' + (key === 'fridge' ? 'Pays off when you stock lemons ahead.' : 'Pays off when you stock ice ahead or often have cups left.') }

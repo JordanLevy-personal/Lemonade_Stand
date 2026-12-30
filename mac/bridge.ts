@@ -10,6 +10,7 @@ import type { RoomView } from '../src/game/season/online'
 import { emptyInventory } from '../src/game/engine'
 import { lightFrames, promenade } from '../src/game/season/street'
 import { soundtrack } from '../src/game/season/soundtrack'
+import { flexible } from '../src/game/season/types'
 import { postedPrice, tip, weather } from '../src/season/ui'
 
 type Action =
@@ -113,7 +114,7 @@ function snapshot(candidate: Book) {
     } : open ? { ...traded(open), feedback: [], news: '' } : null,
     // A live stand takes a new price at any time and stays open to the end.
     // Mornings saved before build 12 have no clock and were left at noon.
-    ...(open ? { open: { clock, live: plan.edition === 5, ceiling: priceCeiling(open.results[0]) } } : {}),
+    ...(open ? { open: { clock, live: flexible(plan.edition), ceiling: priceCeiling(open.results[0]) } } : {}),
     ...(open?.waiting === undefined ? {} : { noon: noonView(open) }),
   }}
 }
