@@ -206,12 +206,12 @@ describe('a surprise', () => {
   it('sends every second person home when it pours', () => {
     const { visits, turn } = resolveDay(9, market('shower'), stands(), plans)
     const { at, expected } = turn!
-    expect(at / expected).toBeGreaterThan(0.48)
-    expect(at / expected).toBeLessThanOrEqual(0.7)
+    expect(at / expected).toBeGreaterThan(0.43)
+    expect(at / expected).toBeLessThanOrEqual(0.6)
     expect(visits).toHaveLength(at + Math.ceil((expected - at) / 2))
     const before = new Map(usual.visits.map(v => [v.id, v]))
     for (const v of visits.slice(at)) {
-      expect(v.budget).toBeCloseTo(before.get(v.id)!.budget - 0.4, 5)
+      expect(v.budget).toBeCloseTo(before.get(v.id)!.budget + events.shower.budget, 5)
       expect(v.taste).toEqual(before.get(v.id)!.taste)
     }
   })
@@ -223,7 +223,10 @@ describe('a surprise', () => {
       const { visits, turn, noon } = resolveDay(seed, { ...day, event }, crowd(count), orders(count))
       expect(visits.length).toBeGreaterThan(noon! + 1)
       if (announced(event)) expect(visits).toHaveLength(turnout({ ...day, event }))
-      else expect(turn!.at).toBeLessThan(visits.length)
+      else {
+        expect(turn!.at).toBeGreaterThan(noon!)
+        expect(turn!.at).toBeLessThan(visits.length)
+      }
       if (event === 'bus') expect(visits.filter(v => v.bus)).toHaveLength(count === 1 ? 6 : 8)
     }
   })

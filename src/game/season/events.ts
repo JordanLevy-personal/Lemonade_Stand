@@ -24,7 +24,7 @@ export const events: Record<EventKind, Happening> = {
   // These two change the day after it has started. The budget is for the
   // people on the bus, or for everybody who stays out in the rain.
   bus: { name: 'Tour bus', news: 'A tour bus is due around two.', crowd: 1, taste: same, budget: 0.4 },
-  shower: { name: 'Sudden shower', news: 'It’s pouring! People are running for cover.', crowd: 1, taste: same, budget: -0.4 },
+  shower: { name: 'Sudden shower', news: 'It’s pouring! People are running for cover.', crowd: 1, taste: same, budget: -0.5 },
 }
 
 // You read about these the evening before. The others are surprises.

@@ -284,7 +284,9 @@ function surprise(seed: number, market: Market, stands: number, usual: Visit[], 
   if (event !== 'bus' && event !== 'shower') return { line }
   const draw = randomStream(seed, day, 0x2b7e1516)
   const pay = (budget: number) => money(Math.max(0.05, budget + events[event].budget))
-  const at = Math.floor(line.length * (event === 'bus' ? 0.6 : 0.5 + 0.2 * draw()))
+  // The bus is due around two. Rain starts between half past twelve and two.
+  const share = event === 'bus' ? 0.6 : 0.45 + 0.15 * draw()
+  const at = Math.max(Math.floor(line.length * morningShare) + 1, Math.floor(line.length * share))
   const turn = { at, expected: line.length }
   const later = line.slice(at)
   if (event === 'shower') {

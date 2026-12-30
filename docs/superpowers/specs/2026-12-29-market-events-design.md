@@ -15,7 +15,7 @@ Two parts of the game run out of things to say. Once you know the weather's reci
 | Old town fair | The whole town is coming. There are stalls and rides all down the street. | 60% more people, 15¢ less to spend |
 | Road works | The road past the park is closed all day. | 40% fewer people |
 | Tour bus | At noon: a tour bus is due around two. | A busload arrives together with 40¢ more to spend. 12 people with four stands, down to 6 in solo practice (call) |
-| Sudden shower | Nothing until it pours. | Half the people still to come go home. The rest will pay 40¢ less |
+| Sudden shower | Nothing until it pours. | Half the people still to come go home. The rest will pay 50¢ less |
 
 **Words only.** The news says who is coming. It never says what they want, how many will come or what they can spend. The receipt says that afterwards, in words, with the number of people who came by.
 
@@ -39,7 +39,7 @@ Two parts of the game run out of things to say. Once you know the weather's reci
 ## How a surprise plays
 
 - The bus is news at noon, when you can still make more cups. The limit is the people you expect plus 20, which gives nothing away. It arrives at about 2 PM.
-- The shower starts somewhere between one and three.
+- The shower starts somewhere between half past twelve and two. It was going to be one to three and take 40¢, but by then too few people were left for any price to matter.
 - The street stops just after either one starts, if you have cups left, and offers the price: "Keep $2.25" or "Charge $1.85" (call). "See receipt" stops there first. A surprise you can't answer would only be bad luck.
 - Until it starts, nothing on screen gives it away: not the count of people still to come, not the pace of the clock, not the page's debug text.
 - When a rival sells out, a short callout says so. The street does not stop for it.
