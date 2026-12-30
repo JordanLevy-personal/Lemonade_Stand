@@ -79,7 +79,7 @@ private func drawPeople(_ ctx: inout GraphicsContext, size: CGSize, people: [Ped
         local.fill(Path(ellipseIn:CGRect(x:-35,y:-5,width:70,height:9)),with:.color(Color(rgb:0x773719).opacity(0.19)))
         let phase = x * p.direction * .pi * 2 / (72 * scale)
         drawWalker(&local, id:p.id, stride:phase, walking:reduced ? 0 : p.walking,
-                   mood:p.mood, drink:p.cup, sip:p.sip)
+                   mood:p.mood, drink:p.cup, sip:p.sip, flyer:p.flyer)
         if let words = p.words, x > 12, x < size.width - 12 {
             let tagX = min(max(x + p.direction * 10, 75), size.width - 75)
             var tagY = y - 132 * scale
@@ -183,7 +183,7 @@ struct ParkView: View {
     }
 
     private func drinks(_ game: Game, _ seat: Int, _ t: Double) -> [String] {
-        guard let plan = game.closed?.results[seat].plan ?? (seat == 0 ? game.plan : nil) else { return [] }
+        guard let plan = game.closed?.results[seat].sale ?? (seat == 0 ? game.plan : nil) else { return [] }
         return plan.menu.map { batch in
             let sold = street?.sold(at:t,seat:seat,flavor:batch.flavor) ??
                 game.closed.map { $0.results[seat].sales?[batch.flavor] ?? (plan.second == nil ? $0.results[seat].sold : 0) } ?? 0
@@ -198,7 +198,7 @@ struct ParkView: View {
         if let game {
             for i in game.stands.indices {
                 let x = station(i,count:game.stands.count) * w
-                let plan = game.closed?.results[i].plan ?? (i == 0 ? game.plan : nil)
+                let plan = game.closed?.results[i].sale ?? (i == 0 ? game.plan : nil)
                 let price = plan.map { $0.cups > 0 ? dollars($0.price) : "Closed" } ?? "Setting up"
                 let depleted = live && (plan?.cups ?? 0) > 0 && street?.sold(at:t, seat:i) == plan?.cups
                 let sign = game.stands[i].name + "  " + (depleted ? "Sold out" : price)
@@ -324,7 +324,7 @@ private struct Figure {
         local.scaleBy(x:scale*person.direction, y:scale)
         local.fill(Path(ellipseIn:CGRect(x:-35,y:-5,width:70,height:9)),with:.color(Color(rgb:0x773719).opacity(0.19)))
         drawWalker(&local, id:person.id, stride:foot.x * person.direction * .pi * 2 / (72 * scale),
-                   walking:reduced ? 0 : person.walking, mood:person.mood, drink:person.cup, sip:person.sip)
+                   walking:reduced ? 0 : person.walking, mood:person.mood, drink:person.cup, sip:person.sip, flyer:person.flyer)
     }
 }
 
@@ -594,7 +594,7 @@ private extension ParkView {
     }
 
     func sign(_ ctx: inout GraphicsContext, _ stage: Stage, _ game: Game, _ seat: Int, _ street: Promenade?, _ t: Double) -> CGRect {
-        let plan = game.closed?.results[seat].plan ?? (seat == 0 ? game.plan : nil)
+        let plan = game.closed?.results[seat].sale ?? (seat == 0 ? game.plan : nil)
         let price = plan.map { $0.cups > 0 ? dollars($0.price) : "Closed" } ?? "Setting up"
         let depleted = (plan?.cups ?? 0) > 0 && (street?.sold(at:t,seat:seat) ?? game.closed?.results[seat].sold) == plan?.cups
         return phoneSign(&ctx,stage:stage,seat:seat,name:game.stands[seat].name,status:depleted ? "Sold out" : price,depleted:depleted)
@@ -651,7 +651,7 @@ private extension ParkView {
             var coin = ctx
             coin.opacity = min(1,(0.9-age)*4)
             coin.fill(Path(roundedRect:CGRect(x:x-34,y:y-14,width:68,height:28),cornerRadius:14),with:.color(.pine))
-            coin.draw(Text("+" + dollars(game.closed?.results[0].plan.price ?? game.plan.price)).font(face(15,.heavy)).foregroundColor(.lemon),at:CGPoint(x:x,y:y))
+            coin.draw(Text("+" + dollars(game.closed?.results[0].sale.price ?? game.plan.price)).font(face(15,.heavy)).foregroundColor(.lemon),at:CGPoint(x:x,y:y))
         }
     }
 

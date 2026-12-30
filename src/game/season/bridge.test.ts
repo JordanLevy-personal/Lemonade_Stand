@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { dispatch, exportRun } from '../../../mac/bridge'
 import { accounts } from './insights'
+import { commitMorning, callNoon, exportSheet, planMorning } from './book'
 import { quote } from './market'
 import { sealSeason } from './online'
 import type { RoomView } from './online'
@@ -53,6 +54,53 @@ it('shows a closed day and the final report from the viewer’s side', () => {
   expect(report.daysPlayed).toHaveLength(7)
   expect(report.seed).toBe(4242)
   expect(report.daysPlayed[0].stands).toHaveLength(2)
+})
+
+const act = (kind: string, data?: unknown) => JSON.parse(dispatch(JSON.stringify({ kind, data })))
+
+it('stops at noon for one call, then closes on the ledger the web plays', () => {
+  const config = { seed: 2, days: 7 as const, variant: 'classic' as const, rivals: ['bargain' as const, 'premium' as const], rules: 4 as const }
+  const { game: counter } = act('start', config)
+  expect(counter.board.levers.flyer.price).toBe(3)
+  expect(counter.board.gear.map((g: { key: string }) => g.key)).toEqual(['fridge','chest','jars','pitcher','tasting'])
+  const plan = { ...counter.plan, price: 2.6, cups: 6, flyer: 'mint' }
+  act('draft', { plan })
+  const { game: half, save } = act('open')
+  expect(half.receipt).toBe(false)
+  expect(half.noon.waiting).toBeGreaterThan(0)
+  expect(half.closed.street.noon).toBe(half.closed.street.duration)
+  expect(half.stands[0].cash).toBe(half.noon.cash)
+  expect(() => act('draft', { plan })).toThrow(/noon/)
+  expect(() => act('open')).toThrow(/noon/)
+  // Closing the app here comes back to the same call.
+  expect(act('load', save).game).toEqual(half)
+  const call = { kind: 'price', price: 1.8 } as const
+  const { game: closed } = act('noon', call)
+  expect(closed.receipt).toBe(true)
+  expect(closed.noon).toBeUndefined()
+  const me = closed.closed.results[0]
+  expect(me.sold).toBeGreaterThan(me.noon.sold)
+  expect([me.posted, me.sale.price, me.till.at(-1)]).toEqual(['$2.60 → $1.80', 1.8, me.revenue])
+  expect(closed.closed.after.noon.title).toBe('You cut the price to $1.80')
+  // The street picks up exactly where the morning left it.
+  expect(closed.closed.street.noon).toBe(half.closed.street.noon)
+  expect(closed.closed.street.walks.slice(0, half.closed.visits.length)).toEqual(half.closed.street.walks)
+  const start = planMorning(createSeason(config))
+  const web = callNoon(commitMorning({ session: { ...start, draft: { plan } }, records: [] }), call)
+  expect(JSON.parse(exportRun())).toEqual(JSON.parse(JSON.stringify(exportSheet(web.session!))))
+  expect(() => act('noon', call)).toThrow(/closed/)
+  act('continue')
+  expect(() => act('noon', call)).toThrow(/no noon call/)
+})
+
+it('leaves a market without the new rules on its original day', () => {
+  const { game } = act('start', { seed: 2, days: 7, variant: 'classic', rivals: ['bargain'] })
+  expect(game.board.levers).toBeUndefined()
+  expect(game.board.gear.map((g: { key: string }) => g.key)).toEqual(['cooler','pitcher','tasting'])
+  const { game: closed } = act('open')
+  expect(closed.receipt).toBe(true)
+  expect(closed.closed.street.noon).toBeUndefined()
+  expect(closed.closed.after).toBeUndefined()
 })
 
 // The iPhone tests read these views, so both sides test one contract.

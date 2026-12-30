@@ -68,7 +68,7 @@ struct PhoneCounter: View {
     private var market: some View {
         VStack(spacing:wide ? 10 : 12) {
             forecast
-            if g.plan.edition == 3 {
+            if g.plan.modern {
                 VStack(alignment:.leading,spacing:5) {
                     if let tomorrow = g.market.tomorrow {
                         MarketOutlook(report:tomorrow,loss:g.board.spoilage)
@@ -77,6 +77,9 @@ struct PhoneCounter: View {
                     }
                     if !g.board.news.isEmpty {
                         Label(g.board.news,systemImage:"megaphone.fill").fixedSize(horizontal:false,vertical:true)
+                    }
+                    if let guests = g.board.levers?.guests, !guests.isEmpty {
+                        Label(guests,systemImage:"doc.text.fill").foregroundStyle(Color.lemon).fixedSize(horizontal:false,vertical:true)
                     }
                     if !g.board.intel.isEmpty {
                         Label(g.board.intel,systemImage:"binoculars.fill").fixedSize(horizontal:false,vertical:true)
@@ -121,7 +124,7 @@ struct PhoneCounter: View {
                         .buttonStyle(Press(compact:true))
                 }
             }
-            if g.plan.edition != 3 && !g.board.intel.isEmpty { Text(g.board.intel).lineLimit(3) }
+            if !g.plan.modern && !g.board.intel.isEmpty { Text(g.board.intel).lineLimit(3) }
             if let item = g.board.gear.first(where: { $0.key == g.plan.equipment }) {
                 Text(item.name + " · " + dollars(item.price) + " in order")
             }
@@ -262,7 +265,7 @@ struct PhoneCounter: View {
     }
 
     private var flavorTip: String {
-        if g.plan.edition == 3 && g.market.day > 1 {
+        if g.plan.modern && g.market.day > 1 {
             return g.bill.active.contains("special") ? "House special protects yesterday’s lead flavor." :
                 "After two days of the same drink, budgets fall. Rest it for a day to reset."
         }
@@ -355,7 +358,7 @@ struct PhoneCounter: View {
                 store.edit { $0.price = max(0,($0.price * 100 + Double(n)).rounded() / 100) }
             }
             if !wide { Text(unitCost).font(face(14,.semibold)) }
-            if g.plan.edition == 3 {
+            if g.plan.modern {
                 DisclosureGroup(g.board.reputation) {
                     Text("At 50 reputation, aim above 75% satisfaction to grow. More ratings carry more weight. Higher scores take better ratings to keep.")
                         .font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
@@ -378,6 +381,7 @@ struct PhoneCounter: View {
             }
             if !g.board.risk.isEmpty { Text(g.board.risk).font(face(14,.medium)) }
             ColdStorage(store:store,g:g)
+            Flyers(store:store,g:g)
         }.phonePaper(wide:wide)
     }
 
@@ -427,7 +431,7 @@ struct PhoneCounter: View {
         if g.plan.cups == 0 { return "No sales today. Gear, scouting and power still cost cash." }
         if g.plan.price < g.bill.unitCost { return "This price is below today’s cost per cup." }
         if g.market.day == g.config.days { return "Final day. Unsold stock has no cash value." }
-        if g.plan.cups > g.market.visitors { return "More cups than visitors. Leftovers may spoil." }
+        if g.plan.cups > g.market.visitors && (g.board.levers?.guests ?? "").isEmpty { return "More cups than visitors. Leftovers may spoil." }
         return nil
     }
 

@@ -85,6 +85,17 @@ struct PhoneReceipt: View {
                     Text("Profit includes the change in pantry value. All waste is already deducted.").font(face(13,.medium))
                 }
             }
+            if let call = day.after?.noon {
+                VStack(alignment:.leading,spacing:4) {
+                    HStack(alignment:.firstTextBaseline) {
+                        Text(call.title).fixedSize(horizontal:false,vertical:true)
+                        Spacer(minLength:8)
+                        if let gain = call.gain { Text(delta(gain)).foregroundStyle(earningsColor(gain)) }
+                    }.font(face(18,.heavy))
+                    Text(call.detail).font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+                }.padding(12).background(Color.lemon.opacity(0.3),in:RoundedRectangle(cornerRadius:12))
+                    .accessibilityElement(children:.combine)
+            }
             if !day.news.isEmpty || me.overnight != nil {
                 section("Tomorrow") {
                     if !day.news.isEmpty { Label(day.news,systemImage:"megaphone.fill") }
@@ -93,6 +104,9 @@ struct PhoneReceipt: View {
                         row("Lost","\(amount(night.lost.lemons)) lemons · \(amount(night.lost.ice)) ice")
                         if night.power > 0 {
                             row("Saved by fridge","\(amount(night.saved.lemons)) lemons · \(amount(night.saved.ice)) ice")
+                        }
+                        if let ants = day.after?.ants, !ants.isEmpty {
+                            Label(ants,systemImage:"ant.fill").font(face(15,.heavy)).foregroundStyle(Color.berry)
                         }
                         let stock = g.stands[0].inventory
                         Text("On hand · \(amount(stock.lemons)) lemons · \(amount(stock.sugar)) sugar · \(amount(stock.ice)) ice").font(face(14,.medium))
@@ -103,12 +117,15 @@ struct PhoneReceipt: View {
                 row("Started with",dollars(me.opening))
                 row("Sales",dollars(me.revenue))
                 row("Supplies",dollars(-g.bill.spend))
+                if let late = me.noon?.spend, late > 0 { row("Extra supplies at noon",dollars(-late)) }
                 let power = me.overnight?.power ?? 0
-                if g.board.cost > power { row("Equipment & scouting",dollars(power - g.board.cost)) }
+                let printed = g.plan.flyer == nil ? 0 : g.board.levers?.flyer?.price ?? 0
+                if g.board.cost > power + printed + 0.001 { row("Equipment & scouting",dollars(power + printed - g.board.cost)) }
+                if printed > 0 { row("Flyers for tomorrow",dollars(-printed)) }
                 if power > 0 { row("Refrigeration",dollars(-power)) }
                 row("Upgrade",g.pick == nil ? "None" : dollars(-g.fee))
                 row(g.completed ? "Final cash" : "Closing cash",dollars(g.stands[0].cash)).font(face(18,.heavy))
-                if g.saved > 0 { row("Saved on supplies",dollars(g.saved)) }
+                if g.saved > 0 && g.board.levers == nil { row("Saved on supplies",dollars(g.saved)) }
             }
             if !day.feedback.isEmpty {
                 section("What worked") {
@@ -116,15 +133,18 @@ struct PhoneReceipt: View {
                 }
             }
             section("Customers") {
-                row("Sold","\(me.sold) of \(me.plan.cups)")
+                row("Sold","\(me.sold) of \(me.quote.available)")
                 if let sales = me.sales, me.plan.second != nil {
-                    ForEach(me.plan.menu,id:\.flavor) { batch in
+                    ForEach(me.sale.menu,id:\.flavor) { batch in
                         row(batch.flavor.capitalized,"\(sales[batch.flavor,default:0]) of \(batch.cups)")
                     }
                 }
                 row("Too pricey for the mix",String(me.tooPricey))
                 row("Chose another stand",String(me.lostToRival))
                 row("Missed after sellout",String(me.soldOut))
+                if let flyers = day.after?.flyers, !flyers.isEmpty {
+                    Label(flyers,systemImage:"doc.text.fill").font(face(15,.heavy)).fixedSize(horizontal:false,vertical:true)
+                }
                 row("Satisfaction",me.sold > 0 ? "\(Int(round(me.satisfaction * 100)))%" : "None served")
                 row("Returning buyers",String(me.returning))
                 row("Flavor fans served",String(day.visits.filter { $0.preferred == ($0.served ?? me.plan.flavor) && $0.winner == 0 }.count))
@@ -182,9 +202,9 @@ struct PhoneReceipt: View {
                 Text(dollars(g.stands[i].cash))
             }.font(face(17,.heavy))
             HStack(alignment:.firstTextBaseline) {
-                Text(r.plan.cups == 0 ? "Closed" : r.plan.drinkNames + " at " + dollars(r.plan.price))
+                Text(r.plan.cups == 0 ? "Closed" : r.plan.drinkNames + " at " + r.posted)
                 Spacer(minLength:12)
-                if r.plan.cups > 0 { Text("\(r.sold) of \(r.plan.cups) sold") }
+                if r.plan.cups > 0 { Text("\(r.sold) of \(r.quote.available) sold") }
             }.font(face(14,.semibold))
             if let pick = r.pick {
                 Text("Picked " + (store.catalog.perks[pick]?.name ?? pick)).font(face(14,.semibold))

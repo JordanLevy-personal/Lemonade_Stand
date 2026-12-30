@@ -173,7 +173,7 @@ struct PhoneRoot: View {
                 PhoneWelcome(store: store)
             } else if let g = store.game {
                 if let day = g.closed {
-                    if store.playing {
+                    if store.playing || g.noon != nil {
                         PhoneService(store: store, g: g, day: day, covered: sheet != nil) { sheet = .menu }
                     } else if g.completed && !finalReceipt {
                         PhoneFinale(store: store, receipt: { finalReceipt = true }, show: { sheet = $0 })

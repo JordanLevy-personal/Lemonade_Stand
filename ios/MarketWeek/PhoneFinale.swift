@@ -1,5 +1,4 @@
 import SwiftUI
-import Charts
 
 struct PhoneFinale: View {
     @ObservedObject var store: Store
@@ -47,7 +46,9 @@ struct ReportPage<Actions: View, Extras: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var arrived = false
     @State private var selected: Int?
-    @State private var metric = RaceMetric.cash
+    // A player's own choice of graphs, kept between runs.
+    @AppStorage("reportPanels") private var chosen = ReportPanel.everything
+    private var panels: [ReportPanel] { ReportPanel.chosen(chosen) }
     private var wide: Bool { sizeClass == .compact }
     private var day: RunReport.Day { report.daysPlayed[(selected ?? report.days) - 1] }
 
@@ -137,40 +138,41 @@ struct ReportPage<Actions: View, Extras: View>: View {
                     .font(face(14))
             }.lineLimit(1).minimumScaleFactor(0.75)
             HStack(spacing:5) {
-                ForEach(RaceMetric.allCases,id:\.self) { kind in
-                    let label = kind == .profit && report.finish.me.balance == nil ? "Cash Δ" : kind.rawValue
-                    Button {
-                        metric = kind
-                    } label: {
-                        Text(label).frame(maxWidth:.infinity)
-                    }.buttonStyle(Press(active:metric == kind,compact:true))
-                        .accessibilityLabel(kind == .reputation ? "Reputation" : label)
-                        .accessibilityAddTraits(metric == kind ? .isSelected : [])
+                ForEach(ReportPanel.allCases,id:\.self) { panel in
+                    let shown = panels.contains(panel)
+                    Button { chosen = ReportPanel.toggled(panel,in:chosen) } label: {
+                        Text(panel.rawValue).frame(maxWidth:.infinity)
+                    }.buttonStyle(Press(active:shown,compact:true))
+                        .accessibilityHint(shown ? "Hides this graph" : "Shows this graph")
+                        .accessibilityAddTraits(shown ? .isSelected : [])
                 }
-            }
-            RaceChart(report:report,metric:metric,selection:$selected)
-                .frame(height:wide ? 139 : 165)
+            }.lineLimit(1).minimumScaleFactor(0.75)
             HStack {
                 Button { selected = day.market.day - 1 } label: { Image(systemName:"chevron.left") }
                     .disabled(day.market.day == 1).accessibilityLabel("Previous day")
                 Spacer()
-                Text("Day \(day.market.day) · \(day.market.headline)").font(face(17,.heavy))
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                VStack(spacing:0) {
+                    Text("Day \(day.market.day) · \(day.market.headline)").font(face(17,.heavy))
+                    Text(weatherName(day.market.weather)).font(face(13))
+                }.lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()
                 Button { selected = day.market.day + 1 } label: { Image(systemName:"chevron.right") }
                     .disabled(day.market.day == report.days).accessibilityLabel("Next day")
             }.buttonStyle(Press())
+            readout
+            ReportCharts(report:report,panels:panels,selection:$selected)
             ForEach(day.stands.indices,id:\.self) { i in
                 let result = day.stands[i]
-                HStack(spacing:8) {
-                    Image(systemName:RaceChart.shapes[i]).foregroundStyle(RaceChart.inks[i])
-                        .font(face(12)).frame(width:14)
-                    Text(result.stand.name).font(face(16,.heavy))
-                    Text(result.plan.cups == 0 ? "Closed" : "\(result.sold)/\(result.plan.cups) \(result.plan.drinkNames) · \(dollars(result.plan.price))")
-                        .font(face(14,.medium))
-                    Spacer(minLength:1)
-                    Text(metric.label(metric.value(result))).font(face(17,.heavy))
-                        .foregroundStyle(metric == .profit ? earningsColor(metric.value(result)) : Color.darkPine)
+                VStack(spacing:1) {
+                    HStack(spacing:8) {
+                        ReportCharts.key(i)
+                        Text(result.stand.name).font(face(16,.heavy))
+                        Spacer(minLength:1)
+                        Text(delta(result.profit)).foregroundStyle(earningsColor(result.profit))
+                        Text(dollars(result.stand.cash)).font(face(17,.heavy)).frame(minWidth:74,alignment:.trailing)
+                    }
+                    Text(result.plan.cups == 0 ? "Closed" : "\(result.sold)/\(result.quote.available) \(result.plan.drinkNames) · \(result.posted)")
+                        .font(face(14,.medium)).frame(maxWidth:.infinity,alignment:.leading).padding(.leading,30)
                 }.lineLimit(1).minimumScaleFactor(0.7).accessibilityElement(children:.combine)
             }
             Divider()
@@ -178,6 +180,27 @@ struct ReportPage<Actions: View, Extras: View>: View {
             HStack { extras() }.buttonStyle(Press(compact:true))
                 .lineLimit(1).minimumScaleFactor(0.75)
         }.padding(.horizontal,16).padding(.top,14).padding(.bottom,20)
+    }
+
+    private var readout: some View {
+        let me = day.me
+        let price = me.averagePrice
+        let cost = me.plan.cups == 0 ? nil : me.quote.unitCost
+        let margin = price.flatMap { p in cost.map { p - $0 } }
+        return LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:4),count:3),spacing:6) {
+            fact("Cash",dollars(me.stand.cash))
+            fact("Price",price.map(dollars) ?? "Closed")
+            fact("Cost",cost.map(dollars) ?? "—")
+            fact("Margin",margin.map(delta) ?? "—")
+            fact("Profit",delta(me.profit),earningsColor(me.profit))
+            fact("Rep","\(Int(me.stand.reputation))")
+        }.padding(.vertical,8).background(Color.mintWash,in:RoundedRectangle(cornerRadius:12))
+    }
+    private func fact(_ title: String, _ value: String, _ color: Color = .darkPine) -> some View {
+        VStack(spacing:0) {
+            Text(title).font(face(13))
+            Text(value).font(face(17,.heavy)).foregroundStyle(color)
+        }.lineLimit(1).minimumScaleFactor(0.75).accessibilityElement(children:.combine)
     }
 
     private func row(_ title: String, _ value: String) -> some View {
@@ -225,63 +248,6 @@ struct ReportPage<Actions: View, Extras: View>: View {
                     let supply = ["freezer", "press", "value", "tour"].contains(pick)
                     row("Day \(d.market.day) · \(catalog.perks[pick]?.name ?? pick)",
                         supply ? "\(uses) cups discounted" : "\(uses) qualifying sales")
-                }
-            }
-        }
-    }
-}
-
-struct RaceChart: View {
-    let report: RunReport
-    let metric: RaceMetric
-    @Binding var selection: Int?
-    static let inks = [Color(rgb:0x007864),Color(rgb:0xcb3b58),Color(rgb:0x5556bb),Color(rgb:0xb45508)]
-    static let shapes = ["circle.fill","square.fill","diamond.fill","triangle.fill"]
-    private let symbols: [BasicChartSymbolShape] = [.circle,.square,.diamond,.triangle]
-
-    var body: some View {
-        Chart {
-            ForEach(report.finish.stands.indices,id:\.self) { seat in
-                ForEach(report.daysPlayed,id:\.market.day) { day in
-                    let r = day.stands[seat]
-                    LineMark(x:.value("Day",day.market.day),y:.value(metric.rawValue,metric.value(r)),
-                             series:.value("Stand",r.stand.name))
-                        .foregroundStyle(Self.inks[seat])
-                        .lineStyle(StrokeStyle(lineWidth:seat == 0 ? 3.5 : 2.5,lineCap:.round,lineJoin:.round))
-                        .symbol(symbols[seat]).symbolSize(day.market.day == (selection ?? report.days) ? 82 : report.days > 14 ? 9 : 32)
-                        .accessibilityLabel("Day \(day.market.day), \(r.stand.name)")
-                        .accessibilityValue(metric.label(metric.value(r)))
-                }
-            }
-            RuleMark(x:.value("Selected day",selection ?? report.days))
-                .lineStyle(StrokeStyle(lineWidth:1,dash:[3,3])).foregroundStyle(Color.pine.opacity(0.45))
-        }
-        .chartYScale(domain:.automatic(includesZero:metric != .reputation))
-        .chartXScale(domain:1...report.days, range:.plotDimension(startPadding:8,endPadding:8))
-        .chartXAxis {
-            AxisMarks(preset:.aligned,values:report.days == 7 ? [1,2,3,4,5,6,7] : report.days == 14 ? [1,3,5,7,9,11,14] : [1,5,10,15,20,25,30]) { tick in
-                if let day = tick.as(Int.self) {
-                    AxisValueLabel(centered:false,anchor:.top,collisionResolution:.disabled) {
-                        Text("\(day)").foregroundStyle(Color.darkPine).font(face(12))
-                    }
-                }
-            }
-        }
-        .chartYAxis {
-            AxisMarks(position:.leading,values:.automatic(desiredCount:4)) { tick in
-                AxisGridLine().foregroundStyle(Color.pine.opacity(0.18))
-                if let n = tick.as(Double.self) {
-                    AxisValueLabel {
-                        Text((n < 0 ? "−" : "") + (metric == .cash || metric == .profit ? "$" : "") + abs(n).formatted(.number.precision(.fractionLength(0...2))))
-                            .font(face(11)).foregroundStyle(Color.pine)
-                    }
-                }
-            }
-        }
-        .chartGesture { proxy in
-            DragGesture(minimumDistance:0).onChanged { drag in
-                if let x: Double = proxy.value(atX:drag.location.x) {
-                    selection = max(1,min(report.days,Int(x.rounded())))
                 }
             }
         }

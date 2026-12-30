@@ -2,13 +2,15 @@ import XCTest
 @testable import MarketWeek
 
 final class MarketWeekTests: XCTestCase {
+    // Markets started before noon calls keep their rules, so most of these
+    // tests play one with `rules:nil`. LeversTests plays the current rules.
     @MainActor
     func testSplitBatchClockAndLedgerAcrossAFullMarket() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:folder) }
         let defaults = UserDefaults(suiteName:UUID().uuidString)!
         let store = Store(folder:folder,defaults:defaults)
-        store.setup = Setup(seed:2,variant:"draft",days:7,rivals:["bargain","premium","seasonal"])
+        store.setup = Setup(seed:2,variant:"draft",days:7,rivals:["bargain","premium","seasonal"],rules:nil)
         store.start()
         store.choose(nil)
         store.edit {
@@ -68,7 +70,7 @@ final class MarketWeekTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:folder) }
         let store = Store(folder:folder,defaults:UserDefaults(suiteName:UUID().uuidString)!)
-        store.setup = Setup(seed:2,variant:"draft",days:7,rivals:["bargain"])
+        store.setup = Setup(seed:2,variant:"draft",days:7,rivals:["bargain"],rules:nil)
         store.start()
         store.choose(nil)
         store.edit { $0.lead(with:"strawberry"); $0.resize(to:99) }
@@ -84,7 +86,7 @@ final class MarketWeekTests: XCTestCase {
         let defaults = UserDefaults(suiteName:UUID().uuidString)!
         let store = Store(folder:folder,defaults:defaults)
         for (seed,weather) in [(1,"cloudy"),(2,"hot"),(7,"sunny"),(3,"raining")] {
-            store.setup = Setup(seed:seed,variant:"draft",days:7,rivals:["premium"])
+            store.setup = Setup(seed:seed,variant:"draft",days:7,rivals:["premium"],rules:nil)
             store.start()
             let g = try XCTUnwrap(store.game)
             XCTAssertEqual(g.market.weather,weather)
@@ -136,7 +138,7 @@ final class MarketWeekTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let defaults = UserDefaults(suiteName:UUID().uuidString)!
         let store = Store(folder:folder,defaults:defaults)
-        store.setup = Setup(seed:2,variant:"draft",days:7,rivals:["premium"])
+        store.setup = Setup(seed:2,variant:"draft",days:7,rivals:["premium"],rules:nil)
         store.start()
         store.choose(nil)
         store.edit { $0.equip("cooler"); $0.cups = 3 }
@@ -172,6 +174,7 @@ final class MarketWeekTests: XCTestCase {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
         let store = Store(folder: folder, defaults: defaults)
         store.setup.seed = 2
+        store.setup.rules = nil
         store.start()
         XCTAssertEqual(store.game?.market.visitors, 50)
         XCTAssertFalse(try XCTUnwrap(store.game).canOpen)
@@ -213,7 +216,7 @@ final class MarketWeekTests: XCTestCase {
             ("draft", 7, ["premium"]), ("invest", 14, []), ("classic", 30, ["bargain","premium","seasonal"])
         ]
         for (variant, length, rivals) in setups {
-            store.setup = Setup(seed: 2, variant: variant, days: length, rivals: rivals)
+            store.setup = Setup(seed: 2, variant: variant, days: length, rivals: rivals,rules:nil)
             store.start()
             for i in 1...length {
                 let morning = try XCTUnwrap(store.game)
@@ -257,7 +260,7 @@ final class MarketWeekTests: XCTestCase {
                     XCTAssertEqual(report.finish.stands.count, rivals.count + 1)
                     XCTAssertEqual(report.profit, report.me.cash - 20, accuracy: 0.001)
                     XCTAssertEqual(report.me.reputation, try XCTUnwrap(close.reputation.last))
-                    XCTAssertEqual(RaceMetric.cups.value(report.finish.me), Double(close.results[0].sold))
+                    XCTAssertEqual(report.finish.me.sold, close.results[0].sold)
                 }
                 store.next()
             }
@@ -284,7 +287,7 @@ final class MarketWeekTests: XCTestCase {
         let history = folder.appendingPathComponent("MarketWeek-History")
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
         let store = Store(folder: folder, defaults: defaults)
-        store.setup = Setup(seed: 2, variant: "classic", days: 7, rivals: ["premium"])
+        store.setup = Setup(seed: 2, variant: "classic", days: 7, rivals: ["premium"],rules:nil)
         store.start()
         store.start()
         XCTAssertFalse(FileManager.default.fileExists(atPath: history.path))
@@ -320,7 +323,7 @@ final class MarketWeekTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = Store(folder: folder, defaults: UserDefaults(suiteName: UUID().uuidString)!)
-        store.setup = Setup(seed: 2, variant: "classic", days: 7, rivals: [])
+        store.setup = Setup(seed: 2, variant: "classic", days: 7, rivals: [],rules:nil)
         store.start()
         store.open()
         store.returnHome()
@@ -337,7 +340,7 @@ final class MarketWeekTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = Store(folder:folder, defaults:UserDefaults(suiteName:UUID().uuidString)!)
-        store.setup = Setup(seed:2, variant:"classic", days:7, rivals:[])
+        store.setup = Setup(seed:2, variant:"classic", days:7, rivals:[],rules:nil)
         store.start()
         store.edit { $0.price = 10 }
         store.open()
@@ -359,8 +362,9 @@ final class MarketWeekTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = Store(folder:folder, defaults:UserDefaults(suiteName:UUID().uuidString)!)
-        store.setup = Setup(seed:2, variant:"classic", days:7, rivals:["premium"])
+        store.setup = Setup(seed:2, variant:"classic", days:7, rivals:["premium"],rules:nil)
         for length in [7, 1, 7] {
+            store.setup.rules = nil
             store.start()
             for _ in 0..<length {
                 store.edit { $0.cups = 1 }
@@ -390,7 +394,7 @@ final class MarketWeekTests: XCTestCase {
             defaults.removePersistentDomain(forName:key)
         }
         let store = Store(folder:folder,defaults:defaults)
-        store.setup = Setup(seed:7,variant:"draft",days:30,rivals:["bargain","premium","seasonal"])
+        store.setup = Setup(seed:7,variant:"draft",days:30,rivals:["bargain","premium","seasonal"],rules:nil)
         store.start()
         var songs = Set<Track>()
         var previous: Track?
@@ -428,7 +432,7 @@ final class MarketWeekTests: XCTestCase {
         XCTAssertEqual(purchases,["cooler","pitcher","tasting"])
         let report = try store.finalReport()
         for seat in 0..<4 {
-            let profit = report.daysPlayed.reduce(0.0) { $0 + RaceMetric.profit.value($1.stands[seat]) }
+            let profit = report.daysPlayed.reduce(0.0) { $0 + $1.stands[seat].profit }
             XCTAssertEqual(profit,report.finish.stands[seat].stand.cash - 20,accuracy:0.005)
         }
     }

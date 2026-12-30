@@ -4,7 +4,11 @@ import Foundation
 // advances a day or re-simulates a historical market using newer rules.
 struct RunReport: Decodable {
     struct Result: Decodable {
+        struct Cost: Decodable { let unitCost: Double; let available: Int }
+        struct Noon: Decodable { let price: Double }
         let balance: Balance?
+        let quote: Cost
+        let noon: Noon?
         let starting, stand: Stand
         let plan: Plan
         let pick: String?
@@ -17,6 +21,12 @@ struct RunReport: Decodable {
             return plan.flavor == flavor ? sold : 0
         }
         var cashChange: Double { stand.cash - starting.cash }
+        var profit: Double { balance?.profit ?? (cashChange * 100).rounded() / 100 }
+        // What a cup really went for, across both halves of the day.
+        var averagePrice: Double? { plan.cups == 0 ? nil : sold > 0 ? revenue / Double(sold) : plan.price }
+        var posted: String {
+            dollars(plan.price) + (noon.map { $0.price == plan.price ? "" : " → " + dollars($0.price) } ?? "")
+        }
     }
     struct Day: Decodable {
         let market: Market
@@ -26,8 +36,9 @@ struct RunReport: Decodable {
     let version, seed, days: Int
     let variant: String
     let rivals: [String]
+    let rules: Int?
     let daysPlayed: [Day]
-    var setup: Setup { Setup(seed:seed, variant:variant, days:days, rivals:rivals) }
+    var setup: Setup { Setup(seed:seed, variant:variant, days:days, rivals:rivals, rules:rules) }
     var finish: Day { daysPlayed[daysPlayed.count - 1] }
     var standings: [Stand] {
         finish.stands.map(\.stand).sorted {
@@ -87,24 +98,5 @@ struct RunReport: Decodable {
                   day.market.day == index + 1 && day.stands.count == stands
               }) else { throw GameError("This ledger is incomplete.") }
         return report
-    }
-}
-
-enum RaceMetric: String, CaseIterable {
-    case cash = "Cash", profit = "Profit", cups = "Cups", reputation = "Rep"
-    func value(_ row: RunReport.Result) -> Double {
-        switch self {
-        case .cash: row.stand.cash
-        case .profit: row.balance?.profit ?? (row.cashChange * 100).rounded() / 100
-        case .cups: Double(row.sold)
-        case .reputation: row.stand.reputation
-        }
-    }
-    func label(_ n: Double) -> String {
-        switch self {
-        case .cash: dollars(n)
-        case .profit: delta(n)
-        case .cups, .reputation: String(Int(n))
-        }
     }
 }

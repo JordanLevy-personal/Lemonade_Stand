@@ -20,9 +20,12 @@ struct Investments: View {
                             .font(face(14,.medium))
                         ForEach(g.board.gear,id:\.key) { item in
                             let selected = g.plan.equipment == item.key
-                            let refund = g.plan.equipment == "cooler" && g.plan.chill == true ? g.board.power : 0
+                            // Dropping an appliance also drops tonight's power.
+                            let tonight = g.plan.cold ?? (g.plan.chill == true ? "cooler" : nil)
+                            let refund = g.plan.equipment == nil || g.plan.equipment != tonight ? 0 :
+                                g.board.levers?.cold.first { $0.key == tonight }?.power ?? g.board.power
                             let budget = g.available + (g.board.gear.first { $0.key == g.plan.equipment }?.price ?? 0) + refund
-                            let lastNight = item.key == "cooler" && g.market.tomorrow == nil
+                            let lastNight = ["cooler","fridge","chest","jars"].contains(item.key) && g.market.tomorrow == nil
                             VStack(alignment:.leading,spacing:4) {
                                 HStack {
                                     Text(item.name).font(face(17,.heavy))
@@ -84,9 +87,74 @@ struct ColdStorage: View {
             Text(g.board.protection)
                 .font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
         }
-        if g.plan.edition == 3, (g.plan.extra?.ice ?? 0) > 0, g.plan.chill != true {
-            Text("Extra ice will melt. Switch on refrigeration or clear extras.")
+        if let units = g.board.levers?.cold, !units.isEmpty {
+            let running = units.first { $0.key == g.plan.cold }?.power ?? 0
+            Text("Tonight").font(face(17,.heavy))
+            ViewThatFits(in:.horizontal) {
+                HStack(spacing:6) { choices(units,running) }
+                VStack(spacing:6) { choices(units,running) }
+            }
+            ForEach(units,id:\.key) { unit in
+                (Text(unit.name + " ").fontWeight(.heavy) + Text(unit.detail)).font(face(14,.medium))
+                    .fixedSize(horizontal:false,vertical:true)
+            }
+        }
+        if g.plan.modern, (g.plan.extra?.ice ?? 0) > 0, !g.plan.keepsIce {
+            Text(g.board.levers == nil ? "Extra ice will melt. Switch on refrigeration or clear extras." : "Extra ice will melt. Only a freezer keeps it.")
                 .font(face(14,.heavy)).foregroundStyle(Color.berry)
         }
+        if let ants = g.board.levers?.sugar, !ants.isEmpty {
+            Text(ants).font(face(14,ants.contains("chance") ? .heavy : .medium))
+                .foregroundStyle(ants.contains("chance") ? Color.berry : .darkPine).fixedSize(horizontal:false,vertical:true)
+        }
+    }
+
+    @ViewBuilder private func choices(_ units: [Board.Levers.Storage], _ running: Double) -> some View {
+        option("Off",nil,true)
+        ForEach(units,id:\.key) { unit in
+            option(unit.name + " " + dollars(unit.power),unit.key,g.available + running >= unit.power)
+        }
+    }
+    private func option(_ title: String, _ key: String?, _ affordable: Bool) -> some View {
+        let on = g.plan.cold == key
+        return Button { store.edit { $0.cold = key } } label: {
+            Text(title).fixedSize().frame(maxWidth:.infinity)
+        }.buttonStyle(Press(active:on,compact:true)).disabled(!on && !affordable)
+            .accessibilityLabel("Overnight storage, " + title).accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Paid today, for tomorrow's crowd.
+struct Flyers: View {
+    @ObservedObject var store: Store
+    let g: Game
+    var body: some View {
+        if let flyer = g.board.levers?.flyer {
+            Divider()
+            Text("Flyers for tomorrow · " + dollars(flyer.price)).font(face(17,.heavy))
+            HStack(spacing:6) {
+                option("None",nil,true)
+                ForEach(["classic","strawberry","mint"],id:\.self) { option($0.capitalized,$0,g.plan.flyer != nil || g.available >= flyer.price) }
+            }
+            Text("Brings extra people who prefer the drink you print. They try you first. If you’ve sold out, they leave an unhappy rating.")
+                .font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+            LazyVGrid(columns:[GridItem(.flexible(),alignment:.leading),GridItem(.flexible(),alignment:.leading)],spacing:4) {
+                ForEach(flyer.ranges,id:\.weather) { range in
+                    HStack(spacing:4) {
+                        Image(systemName:weatherSymbol(range.weather)).foregroundStyle(Color.pine).frame(width:20)
+                        Text("\(weatherName(range.weather)) \(range.odds)%")
+                        Spacer(minLength:2)
+                        Text("\(range.low) to \(range.high)").font(face(14,.heavy))
+                    }.lineLimit(1).minimumScaleFactor(0.75).accessibilityElement(children:.combine)
+                }
+            }.font(face(14,.medium))
+        }
+    }
+    private func option(_ title: String, _ key: String?, _ affordable: Bool) -> some View {
+        let on = g.plan.flyer == key
+        return Button { store.edit { $0.flyer = key } } label: {
+            Text(title).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth:.infinity)
+        }.buttonStyle(Press(active:on,compact:true)).disabled(!on && !affordable)
+            .accessibilityLabel(key == nil ? "No flyers" : "Print " + title + " flyers").accessibilityAddTraits(on ? .isSelected : [])
     }
 }
