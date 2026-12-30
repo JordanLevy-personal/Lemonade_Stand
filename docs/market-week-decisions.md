@@ -170,13 +170,24 @@ These scripts compare rules. They cannot say whether a decision was enjoyable.
 
 Web and iPhone solo games started from build 12 use edition 5. Markets begun under edition 4 finish under its rules.
 
-- **The price can change whenever the stand is open.** The street waits while you choose. The new price reaches everybody who has not come into view yet, so the same people walk by whatever you do. Each one judges the price that was showing when they arrived.
-- **Noon is only for making more cups.** You can set a new price in the same step.
+- **The price can change whenever the stand is open.** The sign changes at once and the street carries on. Everybody pays what the sign says when they reach the stand. The same people walk by whatever you do.
+- **Noon is only for making more cups.** The price works there as it does all day.
 - **The fridge keeps 40 lemons and the freezer keeps 60 ice.** Each costs $7 and 50¢ a night. You can own both and run either or both. Lemons no longer go in the freezer.
+
+### What build 14 changed
+
+Jordan played build 13 on December 30 and found four things wrong with these rules in practice. The fixes apply to markets already under way.
+
+- **The iPhone let you run only one appliance.** The rules have allowed both since build 12. The phone's screen checked for edition 5 exactly, so edition 6 markets got the old one-or-the-other picker. Both appliances now have a switch in every market. A new one comes switched on if you can pay for the night, and a switch stays how you left it.
+- **The street paused for a price, a bus and a shower.** Nothing pauses it now except the player, the menu, leaving the app, and noon.
+- **People already in view paid the old price.** The sign said one thing and the till another. Now everybody judges and pays the sign they read at the stand. After a raise, somebody already on their way buys only if the stand would still have been their pick, so a low sign cannot bait them. After a cut, somebody walking past because of the price may stop. Prices posted before build 14 replay as they were played.
+- **Each morning went back to yesterday's opening price.** It now starts from the last price on the sign.
+
+The live screen lost its counts of people to come, cups left and cups sold, the sales total and the progress bar. The clock, the price signs, "Sold out" and each stand's cash are what remains. Noon says why people passed by, how many cups you have left and what more would cost.
 
 ### Does the price need a waiting time?
 
-No. These are 200 matched 14-day markets, starting at 5001, against all three rivals. Each script reads the street a set number of times a day and moves the price toward what sales so far suggest. The control answers noon with extra cups and never touches its price. It ended with $171.07 on average and won 33%.
+No. These are 200 matched 14-day markets, starting at 5001, against all three rivals. Each script reads the street a set number of times a day and moves the price toward what sales so far suggest. It does so between two customers, so nobody is on their way. The control answers noon with extra cups and never touches its price. It ended with $171.07 on average and won 33%.
 
 | Price checks a day | Changes made | Cash against the control | Wins |
 | --- | ---: | ---: | ---: |
@@ -224,6 +235,58 @@ The receipt runs from sales to cash to profit. Stock from earlier days that was 
 
 Each receipt replays the day with a plain 2/2/2 and with the mix closest to the crowd's average taste, at the same prices, and counts who would have paid. Over 66 days of real play the player's mixes sold 1,203 cups. The closest mix would have sold about 1,217 and 2/2/2 about 840. The recipe matters a great deal and is solved almost at once. `ideas/market-week-events.md` in the workspace proposes how to make it a daily choice again.
 
+## Edition 6: events
+
+Web and iPhone solo games started from build 13 use edition 6. Its rules are in `docs/superpowers/specs/2026-12-29-market-events-design.md`. Markets begun under editions 4 and 5 finish under their own rules, and `golden.test.ts` replays both.
+
+About one day in three brings a different crowd. Four events are news from the evening before, and two are surprises. The news says who is coming. What they want, how many there will be and what they can spend is for the player to work out. The receipt explains it afterwards.
+
+### Does reading the news pay?
+
+These scripts play the same 300 fresh 14-day markets, starting at 60001, against all three rivals. Each checks its price three times a day and knows the usual recipe for the weather. Reading an event means following its real effect on the mix, the batch and the price. Half reading goes half as far in the right direction, which is closer to what a person would guess.
+
+| Script | Cash against ignoring events | First | First or second |
+| --- | ---: | ---: | ---: |
+| Ignore every event | $0 | 36% | 61% |
+| Half read them | +$13.52 ± 1.28 | 56% | 77% |
+| Read them | +$20.14 ± 1.77 | 64% | 84% |
+| Overdo it, twice the change | +$7.92 ± 2.14 | 54% | 70% |
+| Go the wrong way | −$14.90 ± 1.17 | 21% | 37% |
+| Change only the mix | +$9.60 ± 1.28 | 49% | 72% |
+| Change only the batch | +$5.62 ± 0.98 | 47% | 68% |
+| Change only the price | −$0.45 ± 0.66 | 36% | 60% |
+| Ignore them, own a tasting kit | +$9.99 ± 2.62 | 54% | 79% |
+
+The same player in edition 5, with no events, won 47% of these markets. Over 7 days half reading was worth $5.94 ± 0.76 and over 30 days $28.77 ± 3.35 (80 markets). Alone, with nobody to beat, reading them was worth $5.37 ± 1.23.
+
+### Is there one answer for all of them?
+
+No. Treating every piece of news as the same event does no better than ignoring it.
+
+| Treat all news as | Cash against ignoring events | First |
+| --- | ---: | ---: |
+| A town fair | +$0.79 ± 1.56 | 39% |
+| Road works | −$0.38 ± 1.17 | 34% |
+| A carnival | −$9.75 ± 2.39 | 30% |
+| A fun run | −$21.49 ± 2.76 | 16% |
+
+### Each event on its own day
+
+Every event day was played again from the same morning, once for each way of reading it. This is dollars a day against ignoring it, over about 215 days each.
+
+| Event | Half read | Read | Twice as far | Wrong way |
+| --- | ---: | ---: | ---: | ---: |
+| School carnival | +$4.23 | +$5.94 ± 1.01 | −$0.90 | −$7.44 |
+| Park fun run | +$6.27 | +$8.41 ± 1.13 | +$1.52 | −$4.35 |
+| Old town fair | +$1.90 | +$3.05 ± 0.58 | +$0.57 | −$2.64 |
+| Road works | +$1.62 | +$3.11 ± 0.42 | +$2.40 | −$1.80 |
+| Tour bus | +$1.64 | +$2.60 ± 0.35 | +$3.16 | −$1.45 |
+| Sudden shower | +$0.59 | +$0.60 ± 0.33 | −$1.94 | −$1.59 |
+
+A search over the mix, the batch and the opening price found a different best answer for each: sweeter and 40 to 60% more cups at the same price for the carnival, sharper and colder and 30¢ dearer for the fun run, 80% more cups for the fair and half the cups for road works. At a fair, cutting the price because people have less to spend is a mistake. The crowd is what matters.
+
+**The shower was retuned.** The approved numbers were 40¢ less to spend, starting between one and three. In whole markets the best reaction then earned nothing clear ($0.18 ± 0.29), because few people were left. It now starts between half past twelve and two and takes 50¢. For a player who never otherwise looks up, cutting 50 to 80¢ earns about $1.60, and the best cut in hindsight ranges from none to 80¢.
+
 ## Reproduce the main comparisons
 
 Run these from the game directory with the pinned Node version and installed dependencies. Each line of output has the policy, length, seed range and a row per completed market in seed order. Compare the same row indexes between strategies. Use the included edition 2 controls to reproduce the earlier game without changing checkouts.
@@ -238,6 +301,9 @@ npm run --silent compare:decisions -- 30001 300 14 read4,hold4,price4,more4,flye
 # Edition 5. `more5` keeps its opening price and `stock5` owns no appliance.
 npm run --silent compare:decisions -- 5001 200 14 more5,looks1,looks2,looks3,looks5,looks10,looks20 > output/decisions-prices.ndjson
 npm run --silent compare:decisions -- 5001 200 14 stock5,fridge5,freezer5,both5,heavy5,heavyFridge5,heavyFreezer5,heavyBoth5 > output/decisions-cold.ndjson
+# Edition 6. `study6` also replays each event day with every reading of it.
+npm run --silent compare:decisions -- 60001 300 14 ignore6,half6,read6,over6,against6,mixOnly6,cupsOnly6,priceOnly6,kit6 > output/decisions-events.ndjson
+npm run --silent compare:decisions -- 60001 300 14 study6,allFair6,allWorks6,allCarnival6,allRun6 > output/decisions-readings.ndjson
 ```
 
 For a quick check use `npm run compare:decisions -- 31001 10 14 oldClassic,newClassic,fridge,forecast`. The `rep` field is measured on day ten, or on day seven for the shorter run. The `finalRep` field is the closing score. The `wins` summary is a count. Other numeric summaries are means.
@@ -259,4 +325,4 @@ Rooms use the edition 3 rules above with a person at every stand. These choices 
 - The production site route and standalone browser file were exercised in Chromium and WebKit. The 14-day and 30-day UI runs finished with $109.27 and $269.81 respectively. Both runs use the same strategy with different calendars for draft offers.
 - Replaying those browser orders through iOS produced equal exported ledgers across all 44 days and 2,826 visitors. Each walking buyer's drink matched the sale. Reopening during service restores the committed receipt. Pausing and rotating in either direction preserve the live position.
 - The simulator checks cover solo and four-stand play, all three lengths, purchasing, storage, receipt recovery, audio selection and history. The shared Mac verification also exercises sound, interruptions and the crowd paths.
-- Web and iPhone solo markets use edition 5. Rooms, Mac and Android use edition 3. Earlier saved orders retain their original prices, shop, demand and storage rules. The local ledger records the forecast, rival announcement, plan, per-flavor orders and sales, overnight stock and actual choices. Raw exports intentionally retain individual tastes for analysis. The normal game only displays exact readings from measured days. Existing saves remain local. Solo play uploads nothing. Rooms are stored on the room server until they expire.
+- Web and iPhone solo markets use edition 6. Rooms, Mac and Android use edition 3. Earlier saved orders retain their original prices, shop, demand and storage rules. The local ledger records the forecast, any event and when a surprise began, rival announcement, plan, per-flavor orders and sales, overnight stock and actual choices. Raw exports intentionally retain individual tastes for analysis. The normal game only displays exact readings from measured days. Existing saves remain local. Solo play uploads nothing. Rooms are stored on the room server until they expire.

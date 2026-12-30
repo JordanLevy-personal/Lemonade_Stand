@@ -11,7 +11,8 @@ import {
 } from '../engine'
 import { nextFloat } from '../rng'
 import type { Inventory, Recipe, Weather } from '../types'
-import { flavors } from './types'
+import { arriving, flavors, flexible } from './types'
+import { crowdOf, events, noonLimit, passengers, turnout } from './events'
 import { antRisk, roomFor, storeOvernight } from './storage'
 import type { Batch, DayResult, Flavor, Forecast, Market, NoonCall, Perk, Plan, Quote, Resolution, Stand, Visit } from './types'
 
@@ -216,12 +217,13 @@ export function neighborhood(seed: number) {
   return { lemons: shift(), sugar: shift(), ice: 0 }
 }
 
-function visitorsFor(seed: number, market: Market, stands: number, current: boolean, count = market.visitors): Visit[] {
-  const { day, weather, demand, visitors } = market
+function visitorsFor(seed: number, market: Market, stands: number, current: boolean, count = turnout(market)): Visit[] {
+  const { day, weather, demand } = market
+  const news = crowdOf(market)
   const profile = balance.weatherProfiles[weather]
   const bias = current ? neighborhood(seed) : emptyInventory()
   const draw = randomStream(seed, day, 2)
-  const size = Math.max(visitors, ...weatherTypes.map(w => customerCountForWeather(w, stands)))
+  const size = Math.max(turnout(market), ...weatherTypes.map(w => customerCountForWeather(w, stands)))
   const pool = Array.from({ length: size }, (_, i) => i)
   const visits: Visit[] = []
   for (let i = 0; i < count; i++) {
@@ -233,9 +235,9 @@ function visitorsFor(seed: number, market: Market, stands: number, current: bool
     const habit = randomStream(seed, id, 3)
     const taste = emptyInventory()
     for (const key of ingredients) {
-      taste[key] = profile.idealRecipe[key] + bias[key] + (Math.floor(habit() * 5) - 2) * balance.customerTastePreferenceWeight
+      taste[key] = profile.idealRecipe[key] + bias[key] + news.taste[key] + (Math.floor(habit() * 5) - 2) * balance.customerTastePreferenceWeight
     }
-    const budget = profile.baseWillingnessToPay + 0.25 + profile.willingnessVariance * (0.7 * habit() + 0.3 * draw())
+    const budget = profile.baseWillingnessToPay + 0.25 + profile.willingnessVariance * (0.7 * habit() + 0.3 * draw()) + news.budget
     const roll = draw() * 100
     const preferred = roll < demand.classic ? 'classic' : roll < 100 - demand.mint ? 'strawberry' : 'mint'
     visits.push({
@@ -247,7 +249,7 @@ function visitorsFor(seed: number, market: Market, stands: number, current: bool
 }
 
 export function tastePanel(seed: number, market: Market, stands: number) {
-  return visitorsFor(seed, market, stands, true, Math.min(8, market.visitors)).map(v => v.taste)
+  return visitorsFor(seed, market, stands, true, Math.min(8, turnout(market))).map(v => v.taste)
 }
 
 // Between 15% and 45% of what one stand usually sees in this weather.
@@ -275,6 +277,31 @@ function invite(seed: number, market: Market, stands: Stand[], usual: Visit[]) {
   return line
 }
 
+// A surprise changes the line from one place on. Everybody ahead of it comes
+// by exactly as they would have, so nothing about the morning gives it away.
+function surprise(seed: number, market: Market, stands: number, usual: Visit[], line: Visit[]) {
+  const { event, day } = market
+  if (event !== 'bus' && event !== 'shower') return { line }
+  const draw = randomStream(seed, day, 0x2b7e1516)
+  const pay = (budget: number) => money(Math.max(0.05, budget + events[event].budget))
+  // The bus is due around two. Rain starts between half past twelve and two.
+  const share = event === 'bus' ? 0.6 : 0.45 + 0.15 * draw()
+  const at = Math.max(Math.floor(line.length * morningShare) + 1, Math.floor(line.length * share))
+  const turn = { at, expected: line.length }
+  const later = line.slice(at)
+  if (event === 'shower') {
+    // Every second person goes home.
+    return { turn, line: [...line.slice(0, at), ...later.filter((_, i) => i % 2 === 0).map(v => ({ ...v, budget: pay(v.budget) }))] }
+  }
+  // Visitors like the neighbors, with a holiday budget. Nobody rides twice.
+  const bus = Array.from({ length: passengers(stands) }, (_, i): Visit => {
+    const { preferred, budget, taste } = usual[Math.floor(draw() * usual.length)]
+    return { id: 'neighbor-' + (5000 + 20 * day + i), preferred, budget: pay(budget), taste, bus: true,
+      winner: null, satisfaction: 0, outOfStock: [] }
+  })
+  return { turn, line: [...line.slice(0, at), ...bus, ...later] }
+}
+
 function tasteError(recipe: Recipe, taste: Recipe) {
   return units(ingredients.reduce((sum, key) => sum + Math.abs(recipe[key] - taste[key]), 0)) / 3
 }
@@ -290,6 +317,23 @@ export const pairs: { a: Perk; b: Perk; condition: string }[] = [
 function matchedPairs(active: Perk[], applied: Perk[]) {
   const qualifies = (p: Perk) => (p === 'reserve' || p === 'loyalty' ? applied : active).includes(p)
   return pairs.filter(({a,b}) => qualifies(a) && qualifies(b))
+}
+
+// The price on the cart right now.
+const signOf = ({ plan, noon, prices }: DayResult) => (prices?.at(-1) ?? noon)?.price ?? plan.price
+
+// The same cart with another price on it.
+function signed(result: DayResult, price: number): DayResult {
+  const { plan, stand, quote: bill } = result
+  return { ...result, prices: [{ at: 0, sold: 0, price }], quote: { ...bill,
+    batches: bill.batches?.map(batch => ({ ...batch, active: activePerks(stand, { ...plan, price, flavor: batch.flavor }) })) } }
+}
+
+// Where somebody who wants nothing walks past.
+export function passing({ id }: Visit, results: DayResult[]) {
+  const n = Number(id.substring(9))
+  const trading = results.flatMap((r, seat) => r.plan.cups ? [seat] : [])
+  return trading.length ? trading[n % trading.length] : n % results.length
 }
 
 function offer(result: DayResult, visitor: Visit, seat: number, roll: number, current: boolean, suppressDemand: boolean, batch?: Batch) {
@@ -313,7 +357,7 @@ function offer(result: DayResult, visitor: Visit, seat: number, roll: number, cu
   const penalty = suppressDemand && batch ? fatigue({ ...stand, perks: [] }, flavor) : batch?.fatigue ?? 0
   const limit = money((base + (match ? premium[flavor] : 0)) * quality + (increase + combo) * Math.min(1, quality) - penalty)
   if (limit <= 0) return null
-  const price = (result.prices?.at(-1) ?? result.noon)?.price ?? plan.price
+  const price = signOf(result)
   if (price > limit) return null
 
   const fit = Math.max(0, 1 - error / 5)
@@ -343,33 +387,57 @@ function prepare(stand: Stand, market: Market, plan: Plan): DayResult {
     plan, quote: bill, sold: 0, revenue: 0, satisfaction: 0, returning: 0,
     soldOut: 0, tooPricey: 0, lostToRival: 0, effects,
     ...(modern(plan) ? { sales: {} } : {}),
-    ...(plan.edition === 5 && plan.cups ? { prices: [] } : {}),
+    ...(flexible(plan.edition) && plan.cups ? { prices: [] } : {}),
     stand: { ...stand, inventory, regulars: { ...stand.regulars } },
   }
 }
 
-function serve(visitor: Visit, results: DayResult[], draw: () => number, current: boolean, baseline: number | null) {
-  const options = results.map((result, seat) => {
-    // Always draw once per seat, including closed or unaffordable offers.
-    const roll = draw()
+// Somebody who came into view before a price changed: what each cart said
+// then, and the stand they were walking to. A replay of a different order works
+// that out from the prices they saw.
+interface Approach { seen: DayResult[]; heading?: number }
+
+function serve(visitor: Visit, results: DayResult[], draw: () => number, current: boolean, baseline: number | null, approach?: Approach) {
+  // Always draw once per seat, including closed or unaffordable offers.
+  const rolls = results.map(() => draw())
+  // A stand gets one draw. Choose the best affordable in-stock drink at that
+  // stand. If all acceptable drinks are gone, keep its stockout rank.
+  const consider = (result: DayResult, seat: number) => {
     if (!result.plan.cups) return null
-    // A stand gets one draw. Choose the best affordable in-stock drink at
-    // that stand. If all acceptable drinks are gone, keep its stockout rank.
     const [lead, second] = result.quote.batches ?? []
-    let option = offer(result, visitor, seat, roll, current, baseline === seat, lead)
+    let option = offer(result, visitor, seat, rolls[seat], current, baseline === seat, lead)
     if (second) {
-      const other = offer(result, visitor, seat, roll, current, baseline === seat, second)
+      const other = offer(result, visitor, seat, rolls[seat], current, baseline === seat, second)
       if (other && (!option || (option.inStock === other.inStock ? other.rank < option.rank : other.inStock))) option = other
     }
-    if (!option) result.tooPricey++
     return option
-  }).filter(option => option !== null).sort((a, b) => a.rank - b.rank)
+  }
   const host = visitor.flyer
-  if (host !== undefined) options.sort((a, b) => Number(b.seat === host) - Number(a.seat === host))
+  type Option = NonNullable<ReturnType<typeof offer>>
+  const order = (a: Option, b: Option) => Number(b.seat === host) - Number(a.seat === host) || a.rank - b.rank
+  const offers = (approach?.seen ?? results).map(consider)
+  const options = offers.filter(option => option !== null).sort(order)
+  let heading: number | undefined
+  if (approach) {
+    // They have picked a stand, and read its sign when they get there. Going
+    // up never wins anybody who would sooner have gone elsewhere.
+    heading = approach.heading ?? (options.find(option => option.inStock) ?? options[0])?.seat ?? passing(visitor, results)
+    const now = consider(results[heading], heading)
+    const raised = signOf(results[heading]) > signOf(approach.seen[heading])
+    const place = options.findIndex(option => option.seat === heading)
+    const [, ...rest] = place < 0 ? [] : options.splice(place)
+    const outbid = raised && now?.inStock && [...options, ...rest].some(option => option.inStock && order(option, now) < 0)
+    offers[heading] = outbid ? null : now
+    if (now && !outbid) options.push(now, ...rest)
+    else for (const { seat } of rest) results[seat].lostToRival++
+  }
+  offers.forEach((option, seat) => {
+    if (!option && results[seat].plan.cups) results[seat].tooPricey++
+  })
 
   for (const option of options) {
     const result = results[option.seat]
-    if (visitor.winner !== null) {
+    if (visitor.winner !== null || (option.inStock && option.seat !== (heading ?? option.seat))) {
       result.lostToRival++
     } else if (!option.inStock) {
       result.soldOut++
@@ -438,7 +506,7 @@ function post(result: DayResult, price: number, credit: boolean) {
   for (const batch of bill.batches ?? []) batch.active = activePerks(stand, { ...plan, price, flavor: batch.flavor })
 }
 
-function answerNoon(result: DayResult, market: Market, waiting: number, call: NoonCall = { kind: 'hold' }, credit: boolean) {
+function answerNoon(result: DayResult, market: Market, limit: number, call: NoonCall = { kind: 'hold' }, credit: boolean) {
   const { quote: bill, stand } = result
   const noon = result.noon = { sold: result.sold, sales: { ...result.sales }, left: bill.available - result.sold,
     price: onSale(result).price, purchases: emptyInventory(), spend: 0 }
@@ -450,7 +518,7 @@ function answerNoon(result: DayResult, market: Market, waiting: number, call: No
   if (call.kind === 'more') {
     const batch = batches.find(b => b.flavor === call.flavor)
     if (!batch) throw Error('Choose a pitcher on your cart.')
-    if (call.cups < 1 || call.cups > waiting) throw Error('Make no more cups than there are people to come.')
+    if (call.cups < 1 || call.cups > limit) throw Error('Make no more cups than there are people to come.')
     const order = restock(result, market, call.flavor, call.cups)
     if (!credit && order.spend > money(stand.cash - bill.spend + takingsAt(result, result.sold))) throw Error('Not enough cash to make that many.')
     Object.assign(noon, { purchases: order.purchases, spend: order.spend })
@@ -487,7 +555,7 @@ export function onSale(result: DayResult): Plan {
     ...(plan.second && batches?.[1] ? { second: { ...plan.second, cups: batches[1].cups } } : {}) }
 }
 
-// What the person at this place in line was asked to pay.
+// What the sign said when the person at this place in line got there.
 export function askedOf({ results, noon }: Resolution, seat: number, index: number) {
   const { plan, noon: half, prices } = results[seat]
   if (prices) return prices.findLast(p => p.at <= index)?.price ?? plan.price
@@ -534,7 +602,7 @@ function close(result: DayResult, seat: number, night: Night) {
 }
 
 // Serve the line up to noon, or all of it. A visitor uses the same draws
-// whatever was decided, so nobody who already came by depends on a later
+// whatever was decided, so nobody who was already served depends on a later
 // price or on the noon call.
 function trade(seed: number, market: Market, stands: Stand[], plans: Plan[], half: boolean, mode: Replay = 'normal', asked?: number) {
   if (stands.length !== plans.length || !stands.length || stands.length > 4) {
@@ -545,26 +613,33 @@ function trade(seed: number, market: Market, stands: Stand[], plans: Plan[], hal
   const credit = mode === 'normal' ? undefined : asked
   const current = plans[0].edition !== undefined
   const usual = visitorsFor(seed, market, stands.length, current)
-  const line = levered(plans[0]) ? invite(seed, market, stands, usual) : usual
-  const noon = levered(plans[0]) ? Math.floor(line.length * morningShare) : undefined
+  const expected = levered(plans[0]) ? invite(seed, market, stands, usual) : usual
+  const noon = levered(plans[0]) ? Math.floor(expected.length * morningShare) : undefined
+  const { line, turn } = surprise(seed, market, stands.length, usual, expected)
   const draw = randomStream(seed, market.day, 4)
   const guest = randomStream(seed, market.day, 0x3f1ae600)
+  const changes = plans.flatMap(plan => plan.prices ?? [])
   for (const [i, visitor] of line.entries()) {
     for (const [seat, result] of results.entries()) {
-      const next = result.prices && result.plan.prices?.find(p => p.at === i)
-      if (!next) continue
+      const next = result.prices && result.plan.prices?.findLast(c => c.at === i)
+      // A price you put back before anybody was served never changed.
+      if (!next || next.price === signOf(result)) continue
       post(result, next.price, credit === seat)
       result.prices!.push({ at: i, sold: result.sold, price: next.price })
     }
     if (i === noon) {
       if (half) break
       for (const [seat, result] of results.entries()) {
-        if (result.plan.cups) answerNoon(result, market, line.length - i, plans[seat].noon, credit === seat)
+        if (result.plan.cups) answerNoon(result, market, noonLimit(market, expected.length - i), plans[seat].noon, credit === seat)
       }
     }
-    serve(visitor, results, visitor.flyer === undefined ? draw : guest, current, unboosted)
+    const change = changes.find(c => c.at <= i && i < arriving(c))
+    serve(visitor, results, visitor.flyer === undefined && !visitor.bus ? draw : guest, current, unboosted, change && {
+      seen: results.map(r => r.plan.prices ? signed(r, r.plan.prices.findLast(c => arriving(c) <= i)?.price ?? r.plan.price) : r),
+      heading: mode === 'normal' ? change.underway![i - change.at].seat : undefined,
+    })
   }
-  return { results, line, noon }
+  return { results, line, noon, turn, expected: expected.length }
 }
 
 // A replay asks what one seat would have done differently. It waives that
@@ -572,20 +647,20 @@ function trade(seed: number, market: Market, stands: Stand[], plans: Plan[], hal
 export type Replay = 'normal' | 'whatIf' | 'withoutPlayerBoosts'
 
 export function resolveDay(seed: number, market: Market, stands: Stand[], plans: Plan[], mode: Replay = 'normal', lastDay = false, seat = 0): Resolution {
-  const { results, line, noon } = trade(seed, market, stands, plans, false, mode, seat)
+  const { results, line, noon, turn } = trade(seed, market, stands, plans, false, mode, seat)
   const next = !lastDay && modern(plans[0]) ? marketFor(seed, market.day + 1, stands.length) : undefined
   results.forEach((result, i) => close(result, i, { seed, day: market.day, weather: market.weather, next, stands: stands.length }))
-  return { results, visits: line, ...(noon === undefined ? {} : { noon }) }
+  return { results, visits: line, ...(noon === undefined ? {} : { noon }), ...(turn ? { turn } : {}) }
 }
 
 // The day so far, with the money already in the till.
 export function resolveMorning(seed: number, market: Market, stands: Stand[], plans: Plan[]): Resolution {
-  const { results, line, noon = line.length } = trade(seed, market, stands, plans, true)
+  const { results, line, expected, noon = expected } = trade(seed, market, stands, plans, true)
   for (const result of results) {
     const { stand, sold, quote: bill } = result
     result.revenue = takingsAt(result, sold)
     result.satisfaction = rating(result.satisfaction, sold)
     stand.cash = money(stand.cash - bill.spend + result.revenue)
   }
-  return { results, visits: line.slice(0, noon), noon, waiting: line.length - noon }
+  return { results, visits: line.slice(0, noon), noon, waiting: expected - noon }
 }

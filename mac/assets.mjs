@@ -3,6 +3,7 @@ import sharp from 'sharp'
 import { seller, owners } from '../src/season/cast.mjs'
 import { pitcher } from '../src/season/drinks.mjs'
 import { hat, looks } from '../src/season/wardrobe.mjs'
+import { flags, prop, props } from '../src/season/props.mjs'
 import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises'
 
 // Both native targets bundle exactly the same rules, scenes and audio.
@@ -33,6 +34,11 @@ export async function buildAssets(res) {
     await sharp(Buffer.from(hat(kind))).png().toFile(res+'/hat'+kind+'.png')
   }
   await writeFile(res+'/wardrobe.json', JSON.stringify(outfits))
+  for (const name of Object.keys(props)) {
+    await sharp(Buffer.from(prop(name))).png().toFile(res+'/prop-'+name+'.png')
+  }
+  await writeFile(res+'/flags.json', JSON.stringify(Object.fromEntries(Object.entries(flags).map(([event, colors]) =>
+    [event, colors.map(color => parseInt(color.slice(1),16))]))))
   for(const dir of ['Effects','Music']) {
     for(const f of await readdir('mac/'+dir)){
       if (/\.(wav|m4a)$/.test(f)) await copyFile('mac/'+dir+'/'+f,res+'/'+f)

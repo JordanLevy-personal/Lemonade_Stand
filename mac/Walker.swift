@@ -3,7 +3,7 @@ import SwiftUI
 // Artwork faces right. The origin stays on the pavement between the feet.
 // Stride is a full left/right cycle in radians, independent of frame rate.
 func drawWalker(_ ctx: inout GraphicsContext, id: Int, stride: Double, walking: Double,
-                mood: String, drink: String?, sip: Double, flyer: Bool = false) {
+                mood: String, drink: String?, sip: Double, flyer: Bool = false, bib: Double? = nil) {
     let n = Int(id.magnitude % UInt(wardrobe.count))
     let look = wardrobe[n]
     let movement = min(1, max(0, walking))
@@ -32,6 +32,9 @@ func drawWalker(_ ctx: inout GraphicsContext, id: Int, stride: Double, walking: 
     pen.leg(look, hip: hip, phase: stride + .pi, movement: movement, near: false)
     pen.leg(look, hip: hip, phase: stride, movement: movement, near: true)
     body.shirt(look, kind: n)
+    // High on the chest, where an arm holding a cup leaves it in view. `bib` is
+    // the way they face, because a mirrored walker still needs a readable number.
+    if let bib { body.at(7, -22, 0.06).number(facing: bib) }
     head.face(look, kind: n, mood: mood, sipping: taste > 0.7)
 
     if let drink {
@@ -380,6 +383,14 @@ private struct WalkerPen {
         }
     }
 
+    // Pinned on for a race.
+    func number(facing: Double) {
+        paint(Path(roundedRect: CGRect(x: -10, y: -8.5, width: 20, height: 17), cornerRadius: 2), cream, 1.7)
+        var digits = Path()
+        digits.start(-6, -3.5); digits.go(-2.5, -3.5); digits.go(-2.5, 4)
+        digits.start(1.5, -3.5); digits.go(6, -3.5); digits.go(2.5, 4)
+        line(digits.applying(CGAffineTransform(scaleX: facing, y: 1)), dye(0xe5452f), 2.2)
+    }
     func sheet() {
         shape(lemon) { p in
             p.start(-7, -20); p.go(11, -20); p.go(11, 5); p.go(-7, 5)

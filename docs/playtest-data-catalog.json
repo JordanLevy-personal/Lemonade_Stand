@@ -1,6 +1,6 @@
 {
-  "version": 7,
-  "updatedAt": "2026-12-29",
+  "version": 9,
+  "updatedAt": "2026-12-30",
   "purpose": "Canonical catalog of raw playtest telemetry logged for solo and multiplayer balancing and post-run analysis.",
   "reviewPolicy": {
     "requiredForFeatureTypes": [
@@ -487,14 +487,21 @@
           "type": "integer (optional)",
           "source": "Build that started the market",
           "implemented": true,
-          "rationale": "4 marks markets with noon calls, flyers, ants, fridge, freezer and jars. 5 marks markets where prices can change all day and the fridge and freezer can run together. Absent in earlier markets, rooms, and the Mac and Android apps, which play edition 3. Never pool them when judging prices or habits."
+          "rationale": "4 marks markets with noon calls, flyers, ants, fridge, freezer and jars. 5 marks markets where prices can change all day and the fridge and freezer can run together. 6 adds six events. Absent in earlier markets, rooms, and the Mac and Android apps, which play edition 3. Never pool them when judging prices or habits."
         },
         {
           "name": "daysPlayed[].market",
           "type": "object",
           "source": "Public morning market",
           "implemented": true,
-          "rationale": "Records day, weather, prices, visitors, headline, favorite and forecast demand by flavor."
+          "rationale": "Records day, weather, prices, visitors, headline, favorite and forecast demand by flavor. Since edition 6 `visitors` is the usual number for the weather, and `headline` is the name of the event or empty."
+        },
+        {
+          "name": "daysPlayed[].market.event",
+          "type": "enum (optional)",
+          "source": "Seeded calendar, about one day in three since edition 6",
+          "implemented": true,
+          "rationale": "carnival, run, fair and works are announced the evening before. bus is announced at noon, shower not at all. Compare recipe, cups and price with the same player’s ordinary days to see whether people act on the news, and which way. Absent on ordinary days."
         },
         {
           "name": "daysPlayed[].market.tomorrow",
@@ -509,6 +516,13 @@
           "source": "Rival commitment announced on the preceding evening",
           "implemented": true,
           "rationale": "Identify the seat, type of response and message in force when the player made this order. Scouting reveals the real rival plan already recorded below."
+        },
+        {
+          "name": "daysPlayed[].turn",
+          "type": "object (optional)",
+          "source": "Street when a bus or a shower began",
+          "implemented": true,
+          "rationale": "`at` is how many people had come by and `expected` how many would have come on an ordinary day. The difference between `expected` and the length of visitors is the size of the surprise. A price in plan.prices whose `at` is no smaller was posted after it began. Absent without a surprise."
         },
         {
           "name": "daysPlayed[].stands[].starting",
@@ -550,7 +564,7 @@
           "type": "object[] (optional)",
           "source": "Player while the stand is open",
           "implemented": true,
-          "rationale": "Every price posted after opening: the price, the first place in line it reaches and the time on the street. Absent when the opening price stayed up all day. Shows how often players change it, how soon and in which direction. Solo rivals keep one price a day."
+          "rationale": "Every price anybody could have seen after opening: the price, the time on the street and `at`, the first person who had not been served. Since build 14, `underway` lists the people already in view from `at` on, with the stand each was walking to. They judge the new sign when they get there. A change without `underway` had nobody on their way, or was posted before build 14, when a new price only reached people who came into view later. Do not pool the two when judging how fast a price works. Absent when the opening price stayed up all day. Shows how often players change it, how soon and in which direction. Solo rivals keep one price a day."
         },
         {
           "name": "daysPlayed[].stands[].plan.flyer, plan.cold",
@@ -690,7 +704,7 @@
           "type": "object[]",
           "source": "Seeded customer visits in order",
           "implemented": true,
-          "rationale": "Each visit records the simulated neighbor id, preferred flavor, budget, taste, winner seat or null, satisfaction and outOfStock seats. No real customer or account identifiers. Edition 3 records served for purchases so a substitute can be distinguished from a preferred drink. Edition 4 records flyer, the seat whose flyer brought this visitor."
+          "rationale": "Each visit records the simulated neighbor id, preferred flavor, budget, taste, winner seat or null, satisfaction and outOfStock seats. No real customer or account identifiers. Edition 3 records served for purchases so a substitute can be distinguished from a preferred drink. Edition 4 records flyer, the seat whose flyer brought this visitor. Edition 6 marks passengers from a tour bus with bus."
         }
       ]
     },

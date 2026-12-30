@@ -5,6 +5,7 @@ import { levered, modern, quote, supplySavings } from './market'
 import { prices, scoutFee, variants } from './season'
 import type { Season } from './season'
 import { coolingFor, gearPrice, roomFor, roomIn, storeOvernight, warmRoom } from './storage'
+import { flexible } from './types'
 
 const keys = ['lemons', 'sugar', 'ice'] as const
 
@@ -84,7 +85,7 @@ function choicesFor(run: Season): Finding[] {
       detail: did + ' on ' + days(made.length) + '. It beat ' + instead + ' on ' + made.filter(v => v!.gain! > 0).length + '.' })
   }
   judge('Price changes', results.map(r => r.prices), 'You changed your price', 'keeping the first one')
-  if (run.config.rules === 5) judge('Extra cups at noon', results.map(r => r.noon), 'You made more', 'selling what you had')
+  if (flexible(run.config.rules)) judge('Extra cups at noon', results.map(r => r.noon), 'You made more', 'selling what you had')
   else judge('Noon calls', results.map(r => r.noon), 'You changed something', 'holding')
   if (mine.some(r => levered(r.plan))) {
     const poured = history.map(d => mixes(run, d)).filter(m => m !== null)
@@ -93,6 +94,13 @@ function choicesFor(run: Season): Finding[] {
     if (poured.length) found.push({ title: 'Recipe', value: cents(total(m => m.yours.value - m.plain.value)),
       detail: 'Your mixes won over ' + share(m => m.yours.won) + ' of people at your prices. A plain 2 / 2 / 2 every day would have won ' +
         share(m => m.plain.won) + ', and the crowd’s own favorite each day ' + share(m => m.favorite.won) + '.' })
+    // An event changed the crowd's taste on these days. Did your mix follow?
+    const moved = poured.flatMap(m => m.usual ? [{ ...m, usual: m.usual }] : [])
+    const won = (f: (m: typeof moved[number]) => { won: number }) =>
+      Math.round(100 * moved.reduce((n,m) => n + f(m).won, 0) / moved.reduce((n,m) => n + m.crowd, 0)) + '%'
+    if (moved.length) found.push({ title: 'Reading the news', value: cents(moved.reduce((n,m) => n + m.yours.value - m.usual.value, 0)),
+      detail: 'On ' + days(moved.length) + ' the crowd’s taste changed. Your mix won over ' + won(m => m.yours) +
+        ' of people at your prices. An ordinary day’s mix would have won ' + won(m => m.usual) + '.' })
   }
   const printed = mine.filter(r => r.plan.flyer).length
   if (printed) {
@@ -125,7 +133,7 @@ function choicesFor(run: Season): Finding[] {
   }
   // Before edition 5 only one could run at a time, and either kept lemons.
   const saved = coldSavings(run)
-  if (run.config.rules === 5) units.forEach(unit => cold(equipment[unit].name, [unit], unit === 'fridge' ? saved.lemons : saved.ice))
+  if (flexible(run.config.rules)) units.forEach(unit => cold(equipment[unit].name, [unit], unit === 'fridge' ? saved.lemons : saved.ice))
   else if (units.length) cold(units.map(unit => equipment[unit].name).join(' and '), units, saved.lemons + saved.ice)
   return found
 }

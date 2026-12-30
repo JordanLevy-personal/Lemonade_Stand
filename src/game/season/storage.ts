@@ -1,5 +1,6 @@
 import { emptyInventory } from '../engine'
 import type { Inventory, Weather } from '../types'
+import { flexible } from './types'
 import type { Cooling, Equipment, Overnight, Plan } from './types'
 
 export interface Room { lemons: number; ice: number; power: number }
@@ -22,11 +23,11 @@ export const warmRoom: Room = { lemons: 0, ice: 0, power: 0 }
 const tenth = (n: number) => Math.round(n * 10) / 10
 
 export function gearPrice(item: keyof typeof prices, edition: Plan['edition']) {
-  return edition === 5 && apart[item as Equipment]?.price || prices[item]
+  return flexible(edition) && apart[item as Equipment]?.price || prices[item]
 }
 
 export function roomIn(unit: Cooling, edition: Plan['edition']): Room {
-  return edition === 5 && apart[unit] || cooling[unit]
+  return flexible(edition) && apart[unit] || cooling[unit]
 }
 
 // What is switched on tonight.
@@ -40,7 +41,7 @@ export function switchCold({ cold, edition }: Plan, unit: 'fridge' | 'chest'): P
   const other = unit === 'fridge' ? 'chest' : 'fridge'
   if (cold === 'both') return other
   if (cold === unit) return undefined
-  return cold === other && edition === 5 ? 'both' : unit
+  return cold === other && flexible(edition) ? 'both' : unit
 }
 
 export function roomFor(plan: Plan): Room {

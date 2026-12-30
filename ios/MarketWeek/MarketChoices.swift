@@ -3,6 +3,8 @@ import SwiftUI
 struct MarketOutlook: View {
     let report: Market.Forecast
     let loss: [String:Int]
+    // With events about, nobody can promise how many people will come.
+    let usual: Bool
     @State private var expanded = false
 
     var body: some View {
@@ -16,7 +18,7 @@ struct MarketOutlook: View {
         }.buttonStyle(.plain).accessibilityValue(expanded ? "Expanded" : "Collapsed")
         if expanded {
             VStack(alignment:.leading,spacing:6) {
-                Text("\(report.visitors) visitors if \(weatherName(likely).lowercased()). Heat spoils more lemons overnight.")
+                Text("\(usual ? "Usually " : "")\(report.visitors) visitors if \(weatherName(likely).lowercased()). Heat spoils more lemons overnight.")
                     .fixedSize(horizontal:false,vertical:true)
                 ForEach(report.odds.keys.sorted { report.odds[$0,default:0] > report.odds[$1,default:0] ||
                     (report.odds[$0] == report.odds[$1] && $0 < $1) }, id:\.self) { key in

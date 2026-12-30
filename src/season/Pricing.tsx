@@ -1,16 +1,20 @@
+import type { Day } from '../game/season/season'
+import { priceCeiling } from '../game/season/market'
+import { postedNow } from '../game/season/book'
 import { Stepper } from './Counter'
 import { money } from './ui'
 
-// The price on your cart while the stand is open. The street waits while you
-// choose, and only people who haven't come into view will see the new one.
-export function Pricing({ price, edit, left, coming, ceiling }: {
-  price: number; edit: (price: number) => void; left: number; coming: number; ceiling: number | null
-}) {
+// The price on your cart. The day carries on while you change it, and whoever
+// gets to your stand next pays what the sign says.
+export function Pricing({ day, charge, disabled }: { day: Day; charge: (price: number) => void; disabled: boolean }) {
+  const price = postedNow(day)
+  const ceiling = priceCeiling(day.results[0])
   return <div className="pricing">
     <div className="line"><b>Your price</b>
-      <Stepper label="Your price" step={0.05} value={price} disabled={!left || !coming}
-        edit={n => edit(ceiling === null ? n : Math.min(ceiling, n))}/></div>
-    <p>{left ? left + (left === 1 ? ' cup' : ' cups') + ' left' : 'Sold out'} · {coming === 1 ? '1 person' : coming + ' people'} to come
-      {ceiling !== null && ' · ' + money(ceiling) + ' at most with Happy hour'}</p>
+      <Stepper label="Your price" step={0.05} value={price} disabled={disabled} late edit={n => {
+        const next = Math.min(ceiling ?? n, n)
+        if (next !== price) charge(next)
+      }}/></div>
+    {ceiling !== null && <p>{money(ceiling)} at most with Happy hour</p>}
   </div>
 }

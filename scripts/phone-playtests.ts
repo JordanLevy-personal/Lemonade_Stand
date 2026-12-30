@@ -37,8 +37,11 @@ function summarize(source: string, ledger: Ledger) {
   const { seed, variant, rivals, rules, days, daysPlayed } = ledger
   return {
     source, seed, variant, rivals, rules: rules ?? 3, length: days, complete: daysPlayed.length === days,
-    days: daysPlayed.map(({ market, announcement, stands, visitors }) => ({
-      market, announcement, noSale: visitors.filter(v => v.winner === null).length,
+    days: daysPlayed.map(({ market, announcement, turn, stands, visitors }) => ({
+      // `market.event` changed the crowd. `turn` says how many had come by when
+      // a surprise began, so a price that reached a later one was an answer.
+      market, announcement, turn, came: visitors.length, passengers: visitors.filter(v => v.bus).length,
+      noSale: visitors.filter(v => v.winner === null).length,
       stands: stands.map((s, seat) => ({
         balance: s.balance, combos: s.combos,
         name: s.stand.name, offers: s.offers, pick: s.pick, effects: s.effects,
@@ -51,6 +54,7 @@ function summarize(source: string, ledger: Ledger) {
         noon: s.noon, prices: s.prices, letDown: s.letDown,
         guests: visitors.filter(v => v.flyer === seat).length,
         guestsServed: visitors.filter(v => v.flyer === seat && v.winner === seat).length,
+        passengersServed: visitors.filter(v => v.bus && v.winner === seat).length,
         spend: s.quote.spend, sold: s.sold, revenue: s.revenue,
         missedAfterSellout: s.soldOut, tooPricey: s.tooPricey, lostToRival: s.lostToRival,
         satisfaction: s.sold ? s.satisfaction : null, returning: s.returning,

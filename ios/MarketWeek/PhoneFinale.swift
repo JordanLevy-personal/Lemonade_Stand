@@ -157,7 +157,7 @@ struct ReportPage<Actions: View, Extras: View>: View {
                     .disabled(day.market.day == 1).accessibilityLabel("Previous day")
                 Spacer()
                 VStack(spacing:0) {
-                    Text("Day \(day.market.day) · \(day.market.headline)").font(face(17,.heavy))
+                    Text("Day \(day.market.day)" + (day.market.headline.isEmpty ? "" : " · " + day.market.headline)).font(face(17,.heavy))
                     Text(weatherName(day.market.weather)).font(face(13))
                 }.lineLimit(1).minimumScaleFactor(0.8)
                 Spacer()

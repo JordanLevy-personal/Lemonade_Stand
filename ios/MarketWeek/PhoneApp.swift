@@ -120,7 +120,7 @@ private struct PhoneHome: View {
                 PhoneRoot(store: online) {
                     online.quit()
                     self.online = nil
-                    if let game = store.game { store.audio.suggest(game.soundtrack) }
+                    store.tune()
                 }
             } else {
                 PhoneRoot(store: store) { online = OnlineStore(sharing: store) }

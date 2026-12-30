@@ -24,13 +24,15 @@ struct Investments: View {
                             let refund = g.plan.equipment == "cooler" && g.plan.chill == true ? g.board.power :
                                 g.board.levers?.cold.first { $0.key == g.plan.equipment && g.plan.running.contains($0.key) }?.power ?? 0
                             let budget = g.available + (g.board.gear.first { $0.key == g.plan.equipment }?.price ?? 0) + refund
+                            // A fridge or freezer comes switched on, if you can pay for tonight.
+                            let on = item.power.map { budget >= item.price + $0 } == true
                             let lastNight = ["cooler","fridge","chest","jars"].contains(item.key) && g.market.tomorrow == nil
                             VStack(alignment:.leading,spacing:4) {
                                 HStack {
                                     Text(item.name).font(face(17,.heavy))
                                     Spacer()
                                     Button(item.owned ? "Owned" : selected ? "Remove" : lastNight ? "Last day" : "Buy " + dollars(item.price)) {
-                                        store.edit { $0.equip(selected ? nil : item.key) }
+                                        store.edit { $0.equip(selected ? nil : item.key,on:on) }
                                     }.buttonStyle(Press(active:selected))
                                         .disabled(item.owned || (!selected && (budget < item.price || lastNight)))
                                         .accessibilityLabel((selected ? "Remove " : item.owned ? "Owned " : "Buy ") + item.name)
@@ -88,28 +90,15 @@ struct ColdStorage: View {
         }
         if let units = g.board.levers?.cold, !units.isEmpty {
             Text("Tonight").font(face(17,.heavy))
-            // They keep different things, so each has its own switch. In
-            // markets from builds 10 and 11 only one of them could run.
-            if g.plan.edition == 5 {
-                ForEach(units,id:\.key) { unit in
-                    let on = g.plan.running.contains(unit.key)
-                    Toggle(isOn:Binding(get:{ on },set:{ value in store.edit { $0.plug(unit.key,value) } })) {
-                        VStack(alignment:.leading,spacing:2) {
-                            Text(unit.name + " on · " + dollars(unit.power)).font(face(16,.heavy))
-                            Text(unit.detail).font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
-                        }
-                    }.tint(.pine).disabled(!on && g.available < unit.power)
-                }
-            } else {
-                let running = units.first { $0.key == g.plan.cold }?.power ?? 0
-                ViewThatFits(in:.horizontal) {
-                    HStack(spacing:6) { choices(units,running) }
-                    VStack(spacing:6) { choices(units,running) }
-                }
-                ForEach(units,id:\.key) { unit in
-                    (Text(unit.name + " ").fontWeight(.heavy) + Text(unit.detail)).font(face(14,.medium))
-                        .fixedSize(horizontal:false,vertical:true)
-                }
+            // They keep different things, so each has its own switch.
+            ForEach(units,id:\.key) { unit in
+                let on = g.plan.running.contains(unit.key)
+                Toggle(isOn:Binding(get:{ on },set:{ value in store.edit { $0.plug(unit.key,value) } })) {
+                    VStack(alignment:.leading,spacing:2) {
+                        Text(unit.name + " on · " + dollars(unit.power)).font(face(16,.heavy))
+                        Text(unit.detail).font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+                    }
+                }.tint(.pine).disabled(!on && g.available < unit.power)
             }
         }
         if g.plan.modern, (g.plan.extra?.ice ?? 0) > 0, !g.plan.keepsIce {
@@ -119,20 +108,6 @@ struct ColdStorage: View {
         if let ants = g.board.levers?.sugar, ants.contains("chance") {
             Text(ants).font(face(14,.heavy)).foregroundStyle(Color.berry).fixedSize(horizontal:false,vertical:true)
         }
-    }
-
-    @ViewBuilder private func choices(_ units: [Board.Levers.Storage], _ running: Double) -> some View {
-        option("Off",nil,true)
-        ForEach(units,id:\.key) { unit in
-            option(unit.name + " " + dollars(unit.power),unit.key,g.available + running >= unit.power)
-        }
-    }
-    private func option(_ title: String, _ key: String?, _ affordable: Bool) -> some View {
-        let on = g.plan.cold == key
-        return Button { store.edit { $0.cold = key } } label: {
-            Text(title).fixedSize().frame(maxWidth:.infinity)
-        }.buttonStyle(Press(active:on,compact:true)).disabled(!on && !affordable)
-            .accessibilityLabel("Overnight storage, " + title).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

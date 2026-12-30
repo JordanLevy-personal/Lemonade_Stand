@@ -79,7 +79,7 @@ private func drawPeople(_ ctx: inout GraphicsContext, size: CGSize, people: [Ped
         local.fill(Path(ellipseIn:CGRect(x:-35,y:-5,width:70,height:9)),with:.color(Color(rgb:0x773719).opacity(0.19)))
         let phase = x * p.direction * .pi * 2 / (72 * scale)
         drawWalker(&local, id:p.id, stride:phase, walking:reduced ? 0 : p.walking,
-                   mood:p.mood, drink:p.cup, sip:p.sip, flyer:p.flyer)
+                   mood:p.mood, drink:p.cup, sip:p.sip, flyer:p.flyer, bib:p.wear == "bib" ? p.direction : nil)
         if let words = p.words, x > 12, x < size.width - 12 {
             let tagX = min(max(x + p.direction * 10, 75), size.width - 75)
             var tagY = y - 132 * scale
@@ -101,9 +101,9 @@ private func drawBoat(_ ctx: inout GraphicsContext, width w: Double, time: Doubl
     ctx.fill(Path(roundedRect:CGRect(x:boat-20,y:waterY-3,width:32,height:5),cornerRadius:3),with:.color(.berry))
 }
 
-private func drawRain(_ ctx: inout GraphicsContext, size: CGSize, time: Double) {
+private func drawRain(_ ctx: inout GraphicsContext, size: CGSize, time: Double, opacity: Double = 1) {
     let w = size.width, h = size.height
-    ctx.fill(Path(CGRect(origin:.zero,size:size)),with:.color(Color(rgb:0x223c6a).opacity(0.19)))
+    ctx.fill(Path(CGRect(origin:.zero,size:size)),with:.color(Color(rgb:0x223c6a).opacity(0.19*opacity)))
     var rain = Path()
     for i in 0..<160 {
         let y = (Double(i*137) + time * 300).truncatingRemainder(dividingBy:h+20)
@@ -111,7 +111,7 @@ private func drawRain(_ ctx: inout GraphicsContext, size: CGSize, time: Double) 
         rain.move(to:CGPoint(x:x,y:y))
         rain.addLine(to:CGPoint(x:x+2,y:y-11))
     }
-    ctx.stroke(rain,with:.color(.white.opacity(0.47)),lineWidth:1.4)
+    ctx.stroke(rain,with:.color(.white.opacity(0.47*opacity)),lineWidth:1.4)
 }
 
 private func drawLake(_ ctx: inout GraphicsContext, size: CGSize, time: Double, light: Daylight, service: Bool) {
@@ -179,7 +179,11 @@ struct ParkView: View {
     }
 
     private func daylight(_ t: Double) -> Daylight {
-        Daylight(game:game,progress:street?.progress(at:t) ?? (game?.receipt == true ? 1 : game == nil ? 0.62 : 0))
+        Daylight(game:game,progress:street?.progress(at:t) ?? (game?.receipt == true ? 1 : game == nil ? 0.62 : 0),rain:shower(t))
+    }
+    // It keeps raining on the receipt once a shower has set in.
+    private func shower(_ t: Double) -> Double {
+        street?.rain(at:t) ?? (game?.receipt == true && game?.closed?.shower != nil ? 1 : 0)
     }
 
     private func drinks(_ game: Game, _ seat: Int, _ t: Double) -> [String] {
@@ -330,8 +334,52 @@ private struct Figure {
         local.scaleBy(x:scale*person.direction, y:scale)
         local.fill(Path(ellipseIn:CGRect(x:-35,y:-5,width:70,height:9)),with:.color(Color(rgb:0x773719).opacity(0.19)))
         drawWalker(&local, id:person.id, stride:foot.x * person.direction * .pi * 2 / (72 * scale),
-                   walking:reduced ? 0 : person.walking, mood:person.mood, drink:person.cup, sip:person.sip, flyer:person.flyer)
+                   walking:reduced ? 0 : person.walking, mood:person.mood, drink:person.cup, sip:person.sip, flyer:person.flyer,
+                   bib:person.wear == "bib" ? person.direction : nil)
     }
+}
+
+// Event art, in the units it was drawn in. Everything stands on the ground at
+// the middle of its bottom edge.
+private let props = Dictionary(uniqueKeysWithValues:["wheel","legs","fair","carnival","run","works","bus"].map { ($0,resource("prop-"+$0)) })
+/// The small picture beside the news. A shower has none.
+func eventArt(_ event: String) -> Image? { props[event] }
+
+private func drawProp(_ ctx: GraphicsContext, _ name: String, _ width: Double, _ height: Double) {
+    ctx.draw(props[name]!,in:CGRect(x:-width/2,y:-height,width:width,height:height))
+}
+
+// What an event brought to the park. The wheel turns apart from its legs, so
+// the cabins look right at any angle.
+private func drawScenery(_ ctx: inout GraphicsContext, event: String, x: Double, ground: Double, scale: Double, time: Double) {
+    var local = ctx
+    local.translateBy(x:x,y:ground)
+    local.scaleBy(x:scale,y:scale)
+    switch event {
+    case "fair":
+        local.scaleBy(x:0.86,y:0.86)
+        drawProp(local,"legs",180,220)
+        local.translateBy(x:0,y:-130)
+        local.rotate(by:.radians((time / 48).truncatingRemainder(dividingBy:1) * 2 * .pi))
+        local.translateBy(x:0,y:90)
+        drawProp(local,"wheel",180,180)
+    case "carnival": drawProp(local,"carnival",230,176)
+    case "run": drawProp(local,"run",250,150)
+    case "works": drawProp(local,"works",270,150)
+    default: break
+    }
+}
+
+// The tour bus pulls in behind the carts, lets everybody off and drives on.
+private func drawBus(_ ctx: inout GraphicsContext, age: Double, width: Double, ground: Double, scale: Double, reduced: Bool) {
+    guard age >= 0, age <= 9 else { return }
+    let arriving = 1 - pow(1 - min(1,age/1.3),3), leaving = max(0,(age-6.5)/2.5)
+    let across = max(0.9,0.55 + 150*scale/width)
+    var local = ctx
+    local.translateBy(x:width * (reduced ? 0.5 : 0.5 - across*(1-arriving) + across*leaving*leaving),y:ground)
+    local.scaleBy(x:scale,y:scale)
+    local.fill(Path(ellipseIn:CGRect(x:-150,y:-9,width:300,height:16)),with:.color(.brown.opacity(0.26)))
+    drawProp(local,"bus",300,142)
 }
 
 // The tree from park.svg, kept as separate artwork so a narrow frame never
@@ -550,13 +598,14 @@ private extension ParkView {
     func renderPhone(_ ctx: inout GraphicsContext, _ size: CGSize, _ t: Double) {
         guard size.width > 1, size.height > 1 else { return }
         let motion = reduced ? 0 : t
-        let weather = game?.market.weather ?? "sunny"
         if let game {
+            let rain = game.market.weather == "raining" ? 1 : shower(t)
             let stage = Stage(size,count:game.stands.count,live:street != nil,landscape:landscape,leading:edges.leading,
                               longestName:game.stands.map(\.name.count).max() ?? 0)
             let light = daylight(t)
             drawShore(&ctx,size:size,edge:stage.edge,time:motion,light:light)
             trees(&ctx,stage)
+            if let event = game.market.event { scenery(&ctx,stage,event,motion) }
             if stage.terraced {
                 let pavement = stage.back + stage.gap + stage.spread
                 let lower = stage.front - max(8,stage.cartHeight*0.08)
@@ -567,13 +616,13 @@ private extension ParkView {
                 drawBoards(&ctx,width:stage.w,from:stage.edge,to:stage.h)
             }
             light.finish(&ctx,size:size,edge:stage.edge,time:motion)
-            if let street { service(&ctx,stage,game,street,t) }
+            if let street { service(&ctx,stage,game,street,t,rain:rain) }
             else {
                 for i in game.stands.indices {
                     phoneCart(&ctx,x:stage.x(i),ground:stage.front,height:stage.cartHeight,seat:i,name:game.stands[i].portrait,time:motion,drinks:drinks(game,i,t))
                 }
                 strollers(&ctx,size,t,height:min(110,stage.h*0.42))
-                if weather == "raining" { drawRain(&ctx,size:size,time:motion) }
+                if rain > 0 { drawRain(&ctx,size:size,time:motion,opacity:rain) }
                 for i in game.stands.indices { _ = sign(&ctx,stage,game,i,nil,t) }
             }
         } else {
@@ -599,6 +648,13 @@ private extension ParkView {
         }
     }
 
+    // Between two carts of the row in front of it, where there is one.
+    func scenery(_ ctx: inout GraphicsContext, _ stage: Stage, _ event: String, _ time: Double) {
+        let x = stage.terraced ? (stage.count == 4 ? 0.61 : 0.25) : [0,0.24,0.5,0.36,0.5][stage.count]
+        drawScenery(&ctx,event:event,x:stage.offset + x*(stage.w-stage.offset),ground:stage.edge+2,
+                    scale:min(1,(stage.edge-8)/200,stage.w*0.5/270),time:time)
+    }
+
     func sign(_ ctx: inout GraphicsContext, _ stage: Stage, _ game: Game, _ seat: Int, _ street: Promenade?, _ t: Double) -> CGRect {
         let plan = game.closed?.results[seat].sale ?? (seat == 0 ? game.plan : nil)
         let price = plan.map { $0.cups > 0 ? dollars($0.price) : "Closed" } ?? "Setting up"
@@ -606,7 +662,10 @@ private extension ParkView {
         return phoneSign(&ctx,stage:stage,seat:seat,name:game.stands[seat].name,status:depleted ? "Sold out" : price,depleted:depleted)
     }
 
-    func service(_ ctx: inout GraphicsContext, _ stage: Stage, _ game: Game, _ street: Promenade, _ t: Double) {
+    func service(_ ctx: inout GraphicsContext, _ stage: Stage, _ game: Game, _ street: Promenade, _ t: Double, rain: Double) {
+        if let turn = street.turn, turn.kind == "bus" {
+            drawBus(&ctx,age:t-turn.time,width:stage.w,ground:stage.edge+6,scale:stage.people/128*(stage.terraced ? 1.1 : 1.5),reduced:reduced)
+        }
         var figures = [(rear: Bool, figure: Figure)]()
         let visible = reduced ? street.walks.last { $0.handoff <= t }.map { [$0] } ?? [] : street.walks
         for walk in visible {
@@ -628,7 +687,7 @@ private extension ParkView {
             let depth = max(0,min(1,(p.depth-0.78)/0.19))
             let y = stage.ground(seat) + 12 + depth * stage.spread
             figures.append((stage.rear(seat),Figure(person:p,foot:CGPoint(x:x,y:y),
-                scale:stage.people/128*(0.92+depth*0.13))))
+                scale:stage.people/128*(0.92+depth*0.13)*(p.wear == "kid" ? 0.76 : 1))))
         }
         for rear in [true,false] {
             for i in game.stands.indices where stage.rear(i) == rear {
@@ -639,9 +698,7 @@ private extension ParkView {
                 item.figure.draw(&ctx,reduced:reduced)
             }
         }
-        if game.market.weather == "raining" {
-            drawRain(&ctx,size:CGSize(width:stage.w,height:stage.h),time:reduced ? 0 : t)
-        }
+        if rain > 0 { drawRain(&ctx,size:CGSize(width:stage.w,height:stage.h),time:reduced ? 0 : t,opacity:rain) }
         // Signs and speech stay above the rain and every walker.
         var signs = game.stands.indices.map { sign(&ctx,stage,game,$0,street,t) }
         if stage.wide && !reduced {

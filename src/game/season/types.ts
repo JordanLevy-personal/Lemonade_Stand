@@ -10,6 +10,8 @@ export type Strategy = 'bargain' | 'premium' | 'seasonal'
 export type Cooling = 'cooler' | 'fridge' | 'chest'
 export type Equipment = Cooling | 'jars' | 'pitcher' | 'tasting'
 export const sellers = ['Lou', 'Pip', 'Bea', 'Sol'] as const
+export const eventKinds = ['carnival', 'run', 'fair', 'works', 'bus', 'shower'] as const
+export type EventKind = (typeof eventKinds)[number]
 export type Seller = (typeof sellers)[number]
 export interface Forecast {
   likely: Weather
@@ -26,8 +28,12 @@ export interface Market {
   day: number
   weather: Weather
   prices: Inventory
+  // The usual number for this weather, whatever else is going on.
   visitors: number
+  // Since edition 6 only a day with news has one.
   headline: string
+  // A bus or a shower is a surprise. Nothing may show it before it starts.
+  event?: EventKind
   favorite: Flavor
   // Public estimate of how many out of 100 prefer each drink.
   demand: Record<Flavor, number>
@@ -57,16 +63,27 @@ export interface Stand {
 // One decision after 40% of the crowd has passed. Edition 5 sets its prices
 // separately, so its call is only about cups.
 export type NoonCall = { kind: 'hold' } | { kind: 'price'; price: number } | { kind: 'more'; flavor: Flavor; cups: number }
-// A price posted after opening. It reaches the `at`th person in line and
-// everybody after. The time is where the street was, so a day replays the way
-// it was played.
-export interface PriceChange { at: number; price: number; time: number }
+// A price posted after opening. The `at`th person in line is the first to pay
+// it, because everybody ahead had been served. The time is where the street
+// was, so a day replays the way it was played.
+export interface PriceChange {
+  at: number
+  price: number
+  time: number
+  // Whoever was in view by then, from `at` on: the stand they were walking to
+  // and which way. They keep walking and read the sign when they get there.
+  // Markets saved before build 14 have nobody here, and those people paid the
+  // price from before.
+  underway?: { seat: number; direction: number }[]
+}
+// The first person who came into view after the price went up.
+export const arriving = ({ at, underway = [] }: PriceChange) => at + underway.length
 export interface Plan extends Omit<DailyPlan, 'purchases'> {
   flavor: Flavor
   cups: number
   extra?: Inventory
-  // A run on rules 4 or 5 plays that edition from its first day to its last.
-  edition?: 2 | 3 | 4 | 5
+  // A run since rules 4 plays that edition from its first day to its last.
+  edition?: 2 | 3 | 4 | 5 | 6
   // Press and freezer were shop purchases only on edition 2 orders.
   equipment?: 'press' | 'freezer' | Equipment
   scout?: number
@@ -81,6 +98,9 @@ export interface Plan extends Omit<DailyPlan, 'purchases'> {
   // The second pitcher reserves a portion of the total, not extra cups.
   second?: { flavor: Flavor; cups: number }
 }
+// Since edition 5 the price can change all day, and the fridge and freezer do
+// separate jobs.
+export const flexible = (edition: Plan['edition']) => (edition ?? 0) >= 5
 export interface Batch {
   flavor: Flavor
   cups: number
@@ -151,6 +171,8 @@ export interface Visit {
   outOfStock: number[]
   // The stand whose flyer brought them.
   flyer?: number
+  // They came on the tour bus.
+  bus?: true
 }
 export interface Resolution {
   visits: Visit[]
@@ -159,4 +181,6 @@ export interface Resolution {
   // are still on their way.
   noon?: number
   waiting?: number
+  // Where in line a surprise started, and how long the line would have been.
+  turn?: { at: number; expected: number }
 }

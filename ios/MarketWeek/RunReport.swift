@@ -46,12 +46,11 @@ struct RunReport: Decodable {
         // What it cost at the prices paid for the ingredients. Ledgers saved
         // before build 12 only know what a fresh cup cost that morning.
         var cost: Double { balance?.cup ?? quote.unitCost }
-        // Every price of the day, or the first and last when there were many.
+        // Every price of the day, or the range when there were many.
         var posted: String {
             var all = [plan.price]
             for price in prices?.map(\.price) ?? noon.map({ [$0.price] }) ?? [] where price != all.last { all.append(price) }
-            return all.count > 3 ? "\(dollars(all[0])) → \(dollars(all[all.count - 1])) · \(all.count - 1) changes" :
-                all.map(dollars).joined(separator:" → ")
+            return all.count > 3 ? "\(dollars(all.min()!)) to \(dollars(all.max()!))" : all.map(dollars).joined(separator:" → ")
         }
     }
     struct Day: Decodable {

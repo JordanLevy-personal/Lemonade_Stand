@@ -1,3 +1,4 @@
+import { dayName } from '../game/season/events'
 import { useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent, ReactNode, Ref } from 'react'
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, usePlotArea, XAxis, YAxis } from 'recharts'
@@ -193,7 +194,7 @@ export function RunReport({ run }: { run:Season }) {
       <button key={p} aria-pressed={shown.includes(p)} onClick={() => toggle(p)}>{p}</button>)}</div>
     <div className="line">
       <button aria-label="Previous report day" disabled={!index} onClick={() => step(-1)}>‹</button>
-      <b aria-live="polite">Day {index+1} · {day.market.headline} · {weather[day.market.weather]}</b>
+      <b aria-live="polite">Day {index+1} · {[dayName(day.market),weather[day.market.weather]].filter(Boolean).join(' · ')}</b>
       <button aria-label="Next report day" disabled={index===history.length-1} onClick={() => step(1)}>›</button>
     </div>
     <div className="stand-picker" role="group" aria-label="Stand to inspect">{day.results.map((r,i) =>

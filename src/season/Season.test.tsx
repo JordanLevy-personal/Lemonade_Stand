@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, expect, it, vi } from 'vitest'
 import { commitMorning, pack, planMorning, storageKey, unpack } from '../game/season/book'
 import { createSeason, playDay, starterPlan } from '../game/season/season'
+import { onSale } from '../game/season/market'
 import { promenade } from '../game/season/street'
 import Season from './Season'
 
@@ -17,11 +18,12 @@ afterEach(() => {
 function click(name: RegExp) {
   fireEvent.click(screen.getByRole('button', {name}))
 }
-// Skip through a whole trading day without changing anything at noon.
+// Skip through a whole trading day without changing anything. Market numbers
+// are random here, so there may be a bus or a shower on the way.
 function trade() {
   click(/Open stand/)
   click(/Skip to noon/)
-  click(/^Hold at/)
+  click(/^Carry on$/)
   click(/See receipt/)
 }
 
@@ -47,7 +49,7 @@ it('lets the player revise a paid choice, fit an order, resume after service and
   expect(read().run.stands[0].cash).toBe(20)
   expect(read().draft.plan.cups).toBe(10)
   click(/Open stand/)
-  expect(screen.getByText(/Open for business/)).toBeTruthy()
+  expect(screen.getByRole('button', {name:/^Pause$/})).toBeTruthy()
   const morning = read()
   expect(morning.run.history).toHaveLength(0)
   cleanup()
@@ -58,7 +60,7 @@ it('lets the player revise a paid choice, fit an order, resume after service and
   click(/Skip to noon/)
   expect(screen.getByRole('region', {name:'Noon call'})).toBeTruthy()
   expect(screen.getByLabelText('Market time 12:00 PM')).toBeTruthy()
-  click(/^Hold at/)
+  click(/^Carry on$/)
   // The afternoon stays open too, until the last person has gone.
   expect(read().run.history).toHaveLength(0)
   cleanup()
@@ -140,7 +142,12 @@ it('keeps split edits reversible and hands out the drink actually sold on the se
   expect(container.querySelectorAll('.flavor-margin')).toHaveLength(2)
   fireEvent.click(gear.getByText(/^Fridge/))
   expect(saved().draft.plan.second).toBeUndefined()
-  fireEvent.click(screen.getByRole('checkbox',{name:/^Fridge on · \$0.50/}))
+  // A new fridge comes plugged in. You can still save the power.
+  const plug = () => fireEvent.click(screen.getByRole('checkbox',{name:/^Fridge on · \$0.50/}))
+  expect(saved().draft.plan.cold).toBe('fridge')
+  plug()
+  expect(saved().draft.plan.cold).toBeUndefined()
+  plug()
   expect(saved().draft.plan.cold).toBe('fridge')
   fireEvent.click(gear.getByText(/Second pitcher/))
   expect(saved().draft.plan.cold).toBeUndefined()
@@ -163,7 +170,7 @@ it('keeps split edits reversible and hands out the drink actually sold on the se
   click(/^Resume$/)
   advance(street.duration*1000)
   expect(screen.getByLabelText('Market time 12:00 PM')).toBeTruthy()
-  click(/^Hold at/)
+  click(/^Carry on$/)
   expect(screen.getByLabelText('Market time 12:00 PM')).toBeTruthy()
   advance(promenade(saved().open!).duration*1000)
   expect(screen.getByLabelText('Market time 6:00 PM')).toBeTruthy()
@@ -234,28 +241,50 @@ it('changes the price while open and at noon, prints flyers and explains it all 
   const saved = () => unpack(localStorage.getItem(storageKey)!).session!
   const app = window as Window & { advanceTime?:(ms:number) => void }
   const clock = () => container.querySelector('.clock')!.textContent
-  act(() => app.advanceTime!(9000))
-  // The street waits while you choose, and forgets a price you don't charge.
-  click(/^Increase Your price$/)
-  const time = clock()
-  act(() => app.advanceTime!(9000))
-  expect(clock()).toBe(time)
-  click(/^Keep \$3.00$/)
-  expect(saved().draft.plan.prices).toBeUndefined()
+  const advance = (seconds:number) => act(() => app.advanceTime!(seconds * 1000))
+  const prices = () => saved().draft.plan.prices?.map(p => p.price)
+  const sign = () => container.querySelector('.chalk b')!.textContent
+  // One panel: your price, then everybody's money. The clock, the crowd and
+  // the signs are in the street above it.
+  expect(container.querySelector('.service')!.textContent).toMatch(/^Your price−\+You\$[\d.]+Bea\$[\d.]+$/)
+  advance(9)
+  // The sign changes with the first tap, and the day carries on.
   click(/^Decrease Your price$/)
-  click(/^Charge \$2.95$/)
-  expect(clock()).toBe(time)
-  expect(saved().draft.plan.prices).toMatchObject([{ price:2.95, time:9 }])
+  expect([sign(),prices()]).toEqual(['You · $2.95',[2.95]])
+  const time = clock()
+  advance(5)
+  expect(clock()).not.toBe(time)
+  // Nobody is charged half a price while you type one.
+  const field = screen.getByLabelText('Your price')
+  fireEvent.focus(field)
+  for (const value of ['','2','2.9']) fireEvent.change(field,{target:{value}})
+  expect([sign(),prices()]).toEqual(['You · $2.95',[2.95]])
+  fireEvent.blur(field)
+  expect([sign(),prices()]).toEqual(['You · $2.90',[2.95,2.9]])
+  // Leaving the field empty keeps the price.
+  fireEvent.focus(field)
+  fireEvent.change(field,{target:{value:''}})
+  fireEvent.blur(field)
+  expect([sign(),prices()]).toEqual(['You · $2.90',[2.95,2.9]])
+  // Pausing is up to you, and the sign works then too.
+  advance(5)
+  click(/^Pause$/)
+  const stopped = clock()
+  click(/^Decrease Your price$/)
+  advance(5)
+  expect([sign(),clock()]).toEqual(['You · $2.85',stopped])
+  click(/^Resume$/)
   click(/Skip to noon/)
   const noon = within(screen.getByRole('region',{name:'Noon call'}))
-  expect(noon.getByRole('rowheader',{name:'Bea'})).toBeTruthy()
-  expect(container.textContent).toContain('still to come')
-  fireEvent.click(screen.getByRole('button',{name:'Decrease Afternoon price'}))
-  click(/^Charge \$2.90$/)
-  expect(saved().draft.plan.prices!.map(p => p.price)).toEqual([2.95,2.9])
+  expect(noon.getByText('This morning')).toBeTruthy()
+  click(/^Decrease Your price$/)
+  expect([sign(),prices()]).toEqual(['You · $2.80',[2.95,2.9,2.85,2.8]])
+  click(/^Carry on$/)
+  expect(sign()).toBe('You · $2.80')
   click(/See receipt/)
-  expect(saved().run.history[0].results[0].prices).toHaveLength(2)
-  expect(screen.getByText('You changed the price 2 times')).toBeTruthy()
+  expect(saved().run.history[0].results[0].prices).toHaveLength(4)
+  expect(onSale(saved().run.history[0].results[0]).price).toBe(2.8)
+  expect(screen.getByText('You changed the price')).toBeTruthy()
   expect(screen.getByText(/all day you’d have sold/)).toBeTruthy()
   expect(screen.getByText(/Flyers for tomorrow/)).toBeTruthy()
   expect(screen.getByText('Your recipe')).toBeTruthy()
@@ -268,6 +297,29 @@ it('changes the price while open and at noon, prints flyers and explains it all 
   expect(sum(lines.slice(at('Cash today'),at('Profit')))).toBeCloseTo(lines[at('Profit')].amount, 5)
   click(/Next day/)
   expect(screen.getByText(/Your Mint flyers bring/)).toBeTruthy()
+  // The sign still says what it said when you closed.
+  expect(screen.getByLabelText('Price per cup')).toHaveValue('2.80')
+})
+
+it('runs the fridge and the freezer on the same night, and leaves them on', () => {
+  let run = createSeason({ seed:2, days:7, variant:'draft', rivals:[], rules:6 })
+  run = playDay(run,{ plan:{ ...starterPlan(run), cups:6, equipment:'chest', cold:'chest' }, pick:null })
+  localStorage.setItem(storageKey, pack({ records:[], session:planMorning(run) }))
+  const { container } = render(<Season offline/>)
+  const saved = () => unpack(localStorage.getItem(storageKey)!).session!
+  const unit = (name:string) => screen.getByRole('checkbox',{name:new RegExp('^' + name + ' on')})
+  expect(unit('Freezer')).toBeChecked()
+  fireEvent.change(screen.getByLabelText('Cups to stock'),{target:{value:'4'}})
+  const shop = within(container.querySelectorAll('details.shopping')[1] as HTMLElement)
+  fireEvent.click(shop.getByText(/^Fridge/))
+  expect(unit('Freezer')).toBeChecked()
+  expect(unit('Fridge')).toBeChecked()
+  expect(saved().draft.plan.cold).toBe('both')
+  trade()
+  expect(saved().run.history[1].results[0].overnight!.power).toBe(1)
+  click(/Next day/)
+  expect(unit('Freezer')).toBeChecked()
+  expect(unit('Fridge')).toBeChecked()
 })
 
 it('makes more at noon for the quoted price', () => {
@@ -307,18 +359,17 @@ it('carries on a morning saved under the last rules, with one choice at noon', (
   render(<Season offline/>)
   expect(screen.queryByLabelText('Your price')).toBeNull()
   click(/Skip to noon/)
+  expect(screen.queryByLabelText('Your price')).toBeNull()
   click(/^Increase Extra cups$/)
-  click(/^Decrease Afternoon price$/)
-  // Choosing a price puts the extra cups back.
-  expect(screen.queryByRole('button',{name:/^Make/})).toBeNull()
-  click(/^Charge \$2.45$/)
-  expect(unpack(localStorage.getItem(storageKey)!).session!.run.history[0].results[0].plan.noon).toEqual({ kind:'price', price:2.45 })
+  click(/^Make 1 for/)
+  expect(unpack(localStorage.getItem(storageKey)!).session!.run.history[0].results[0].plan.noon).toEqual({ kind:'more', flavor:'classic', cups:1 })
   click(/See receipt/)
-  expect(screen.getByText('You cut the price to $2.45')).toBeTruthy()
+  expect(screen.getByText(/^You made 1 more/)).toBeTruthy()
 })
 
-it('keeps the moment when the page is hidden', () => {
+it('waits while you are in another tab, then carries on by itself', () => {
   const { container } = render(<Season offline/>)
+  fireEvent.change(screen.getByLabelText('Market number'),{target:{value:'2'}})
   click(/Start run/)
   click(/^Pass$/)
   click(/Open stand/)
@@ -327,8 +378,18 @@ it('keeps the moment when the page is hidden', () => {
   const time = container.querySelector('.clock')!.textContent
   expect(time).not.toBe('8:00 AM')
   const hidden = vi.spyOn(document,'hidden','get').mockReturnValue(true)
-  try { fireEvent(document,new Event('visibilitychange')) } finally { hidden.mockRestore() }
+  try {
+    fireEvent(document,new Event('visibilitychange'))
+    act(() => app.advanceTime!(12_000))
+    expect(container.querySelector('.clock')!.textContent).toBe(time)
+  } finally { hidden.mockRestore() }
+  // A page that was closed while hidden comes back to the same moment.
+  const saved = localStorage.getItem(storageKey)!
+  fireEvent(document,new Event('visibilitychange'))
+  act(() => app.advanceTime!(12_000))
+  expect(container.querySelector('.clock')!.textContent).not.toBe(time)
   cleanup()
+  localStorage.setItem(storageKey, saved)
   render(<Season offline/>)
   expect(document.querySelector('.clock')!.textContent).toBe(time)
 })

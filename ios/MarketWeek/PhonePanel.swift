@@ -147,6 +147,7 @@ struct PhonePanel: View {
                     Spacer()
                     Text("Pantry " + dollars(row.balance.pantry))
                 }
+                if let event = row.event { Text(event).font(face(13)) }
                 if let pick = row.pick, let perk = store.catalog.perks[pick] {
                     Label(perk.name, systemImage: "star.fill").font(face(13))
                 }

@@ -340,7 +340,7 @@ describe('the book', () => {
       const view = book.session!.open && noonView(book.session!.open)
       if (view) {
         const { costs, flavor } = view.more[0]
-        book = callNoon(book, costs.length > 2 && view.stands[0].left < 4 ? { kind:'more', flavor, cups:3 } : { kind:'price', price:2 })
+        book = callNoon(book, costs.length > 2 && view.more[0].left < 4 ? { kind:'more', flavor, cups:3 } : { kind:'price', price:2 })
       }
       const { run: after } = book.session!
       const day = after.history.at(-1)!
@@ -357,14 +357,14 @@ describe('the book', () => {
 })
 
 describe('what the player is told', () => {
-  it('shows counts at noon and never a budget or a taste', () => {
+  it('shows what helps you make more at noon, and never a budget, a taste or a head count', () => {
     const half = openMorning(createSeason(config), { plan:base, pick:null })
     const view = noonView(half)
     const me = half.results[0]
-    expect(view).toMatchObject({ waiting:60, cash:me.stand.cash, price:2.5, ceiling:null })
-    expect(view.stands.map(s => s.name)).toEqual(['You','Pip','Bea','Sol'])
-    expect(view.stands[0]).toMatchObject({ sold:me.sold, left:9 - me.sold })
-    expect(JSON.stringify(view)).not.toMatch(/budget|taste|satisfaction/)
+    expect(Object.keys(view)).toEqual(['news','cash','passed','more'])
+    expect(view.cash).toBe(me.stand.cash)
+    expect(view.more).toMatchObject([{ flavor:'classic', left:9 - me.sold }])
+    expect(JSON.stringify(view)).not.toMatch(/budget|taste|satisfaction|to come|waiting/)
     // The quoted price is the price charged.
     const n = view.more[0].costs.length
     const day = playDay(createSeason(config), { plan:{ ...base, noon:{ kind:'more', flavor:'classic', cups:n } }, pick:null }).history[0]

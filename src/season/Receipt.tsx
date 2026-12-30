@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import { accounts, aftermath, counted, equipment, feedback } from '../game/season/insights'
 import { exportSheet } from '../game/season/book'
+import { events, newsFor } from '../game/season/events'
 import type { RecordSheet, Session } from '../game/season/book'
 import { perkInfo, supplySavings } from '../game/season/market'
-import { announcement, prices, standings, variants } from '../game/season/season'
+import { announcement, prices, standings, today, variants } from '../game/season/season'
 import type { Day, Season } from '../game/season/season'
 import { change, drinks, fruit, icons, money, pct, postedPrice, weather } from './ui'
+import { EventMark } from './Scenery'
 import { Scores } from './Setup'
 import { RunReport } from './RunReport'
 
@@ -18,7 +20,8 @@ function advice(day: Day, end: boolean) {
   if (plan.price < quote.unitCost) return 'Each sale brought in less than a fresh cup cost. Try raising your price or trimming the mix.'
   if (soldOut > 0 && sold < cups) return 'One flavor ran out while the other sat. Try shifting the split.'
   if (soldOut > 0) return 'People were waiting after you sold out. Try a larger batch or a higher price.'
-  if (tooPricey > day.visits.length / 3) return 'Too many customers passed on the price. Try a closer weather mix or charge less.'
+  if (tooPricey > day.visits.length / 3) return 'Too many customers passed on the price. Try ' +
+    (newsFor(day.market) ? 'a mix this crowd likes' : 'a closer weather mix') + ' or charge less.'
   if (lostToRival > sold) return 'Rivals won over the crowd. Compare their flavors and prices below.'
   if (sold < cups) return 'You have supplies left for tomorrow. A smaller batch would leave you more cash.'
   return 'You sold the entire batch and kept up with demand.'
@@ -47,7 +50,8 @@ export function Ledger({ session }: {session: Session}) {
     <table><thead><tr><th>Day</th><th>Drink</th><th>Price</th><th>Sold</th><th>Profit</th><th>Cash Δ</th></tr></thead>
       <tbody>{history.map((day,i) => {
         const r = day.results[0]
-        return <tr key={day.market.day}><td>{day.market.day} · {weather[day.market.weather]}</td>
+        const { event } = day.market
+        return <tr key={day.market.day}><td>{day.market.day} · {weather[day.market.weather]}{event && <small>{events[event].name}</small>}</td>
           <td>{drinks(r.plan)}</td><td>{postedPrice(r)}</td>
           <td>{r.sold}/{r.quote.available}</td><td className={balances[i].profit < 0 ? 'loss' : 'gain'}>{change(balances[i].profit)}</td>
           <td className={balances[i].change < 0 ? 'loss' : 'gain'}>{change(balances[i].change)}</td></tr>
@@ -70,11 +74,13 @@ export function Receipt({ session, records, advance, action }: {
   const levers = !!run.config.rules
   // Since edition 4 the perk line above the scores counts supplies too.
   const saved = levers ? 0 : supplySavings(day.starting[0], day.market, me.plan, me.quote)
-  const { noon, prices:priced, mix, profit, flyers, ants } = aftermath(run, day)
+  const { noon, prices:priced, mix, profit, flyers, ants, event } = aftermath(run, day)
   const pantry = Math.round((balance.pantry - balance.brought) * 100) / 100
   const printed = me.plan.flyer ? prices.flyer : 0
   const late = me.noon?.spend ?? 0
-  const news = announcement(run)
+  const rival = announcement(run)
+  const tomorrow = end ? undefined : today(run)
+  const news = tomorrow && newsFor(tomorrow)
   const night = me.overnight
   const power = balance.power ?? 0
   const fee = day.picks[0] ? variants[run.config.variant].price : 0
@@ -83,6 +89,7 @@ export function Receipt({ session, records, advance, action }: {
       <span>{me.sold} of {me.quote.available} sold · {change(net)} cash</span></div>
     <div className="ticket receipt">
       {end && <RunReport run={run}/>}
+      {event && <div className="verdict event"><EventMark event={event.kind}/><div><b>{event.title}</b><p>{event.detail}</p></div></div>}
       {[priced,noon].map(v => v && <div className="verdict" key={v.title}><div className="line"><b>{v.title}</b>
         {v.gain !== null && <b className={v.gain < 0 ? 'loss' : 'gain'}>{change(v.gain)}</b>}</div><p>{v.detail}</p></div>)}
       <div className="split">
@@ -109,7 +116,7 @@ export function Receipt({ session, records, advance, action }: {
           {flyers && <p className="flyer-result">{flyers}</p>}
           {mix && <div className="mix-result"><h3>Your recipe</h3>
             <p>How many of the {mix.crowd} people would have paid your price for each mix.</p>
-            {([['Yours',mix.yours],['Plain 2 / 2 / 2',mix.plain],['Closest to the crowd',mix.favorite]] as const).map(([name,n]) =>
+            {([['Yours',mix.yours],[mix.yardstick,mix.plain],['Closest to the crowd',mix.favorite]] as const).map(([name,n]) =>
               <div className="line" key={name}><span>{name}</span><progress aria-label={name} max={mix.crowd} value={n}/><b>{n}</b></div>)}
             <p>{mix.note}</p></div>}
         </div>
@@ -123,7 +130,8 @@ export function Receipt({ session, records, advance, action }: {
             <circle cx="-5" r="3"/><circle r="2"/><circle cx="5" r="2.5"/></g>)}</svg><b>{ants}</b></div>}
         <b>Kept {me.stand.inventory.lemons} lemons · {me.stand.inventory.sugar} sugar · {me.stand.inventory.ice} ice</b>
       </div>}
-      {news && <p className="rival-news"><b>Tomorrow</b> · {news.message}</p>}
+      {news && <div className="rival-news bulletin"><EventMark event={news.kind}/><div><b>Tomorrow · {news.title}</b><p>{news.detail}</p></div></div>}
+      {rival && <p className="rival-news"><b>Tomorrow</b> · {rival.message}</p>}
       {me.quote.batches?.map(b => <div key={b.flavor} className="line">
         <b className={'flavor-margin ' + b.flavor}>{fruit[b.flavor]} · {me.sales?.[b.flavor] ?? 0}/{b.cups} sold</b>
         <span>{day.visits.filter(v => v.winner === 0 && v.served === b.flavor && v.preferred === b.flavor).length} got their favorite</span>

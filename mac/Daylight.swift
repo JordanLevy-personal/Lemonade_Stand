@@ -6,29 +6,42 @@ struct Daylight {
     let progress, shade, stars: Double
     let top, base: Color
     let weather: String
-    init(game: Game?, progress: Double) {
+    // How far a sudden shower has turned the day's own sky into a rainy one.
+    let rain: Double
+    // Flags for a day worth dressing up for.
+    let flags: [Color]
+    init(game: Game?, progress: Double, rain: Double = 0) {
         self.progress = progress
+        self.rain = rain
         weather = game?.market.weather ?? "sunny"
-        guard let keys = game?.light, let i = keys.firstIndex(where:{ $0.at >= progress }) else {
+        flags = game?.market.event.flatMap { bunting[$0] } ?? []
+        guard let game, let day = Daylight.sample(game.light,progress) else {
             top = Color(rgb:0x6dd3f7)
             base = Color(rgb:0xddfff7)
             shade = 0
             stars = 0
             return
         }
+        let storm = game.closed?.shower.flatMap { Daylight.sample($0.light,progress) } ?? day
+        func color(_ a: [Double], _ b: [Double]) -> Color {
+            let c = zip(a,b).map { $0 + ($1 - $0) * rain }
+            return Color(red:c[0],green:c[1],blue:c[2])
+        }
+        top = color(day.top,storm.top)
+        base = color(day.base,storm.base)
+        shade = day.shade
+        stars = day.stars
+    }
+
+    private static func sample(_ keys: [LightFrame], _ progress: Double) -> (top: [Double], base: [Double], shade: Double, stars: Double)? {
+        guard let i = keys.firstIndex(where:{ $0.at >= progress }) else { return nil }
         let a = keys[max(0,i-1)], b = keys[i]
         let t = i == 0 ? 0 : (progress - a.at) / (b.at - a.at)
         func mix(_ x: Double, _ y: Double) -> Double { x + (y-x) * t }
-        func color(_ x: Int, _ y: Int) -> Color {
-            func channel(_ shift: Int) -> Double {
-                mix(Double(x >> shift & 255),Double(y >> shift & 255))/255
-            }
-            return Color(red:channel(16),green:channel(8),blue:channel(0))
+        func channels(_ x: Int, _ y: Int) -> [Double] {
+            [16,8,0].map { mix(Double(x >> $0 & 255),Double(y >> $0 & 255))/255 }
         }
-        top = color(a.top,b.top)
-        base = color(a.base,b.base)
-        shade = mix(a.shade,b.shade)
-        stars = mix(a.stars,b.stars)
+        return (channels(a.top,b.top),channels(a.base,b.base),mix(a.shade,b.shade),mix(a.stars,b.stars))
     }
 
     private func disc(_ x: Double, _ y: Double, _ r: Double) -> Path {
@@ -39,15 +52,14 @@ struct Daylight {
         let w = size.width, h = max(1,horizon)
         ctx.fill(Path(CGRect(origin:.zero,size:size)),with:.linearGradient(Gradient(colors:[top,base]),
             startPoint:.zero,endPoint:CGPoint(x:0,y:h)))
-        let storm = weather == "raining"
-        let cloudy = weather == "cloudy" || storm
-        if !cloudy {
+        let storm = weather == "raining" ? 1 : rain
+        if weather != "cloudy" && storm < 1 {
             let hot = weather == "hot"
             let r = min(w*0.067,h*0.23,hot ? 46 : 38)
             let x = w * (0.22 + 0.56 * progress)
             let y = h * (0.62 - 0.385 * sin(progress * .pi) + max(0,progress - 0.75)*1.9)
             var sun = ctx
-            sun.opacity = 1-stars
+            sun.opacity = (1-stars) * (1-storm)
             sun.fill(disc(x,y,r*1.65),with:.color(.white.opacity(0.2)))
             sun.fill(disc(x,y,r*1.24),with:.color(.white.opacity(0.36)))
             sun.fill(disc(x,y,r),with:.color(Color(rgb:hot ? 0xff902a : 0xffdf66)))
@@ -75,7 +87,7 @@ struct Daylight {
             let moon = disc(w*0.32,h*0.29,radius).subtracting(disc(w*0.32+radius*0.6,h*0.29-radius*0.33,radius))
             night.fill(moon,with:.color(.cream))
         }
-        if cloudy {
+        for (color,cover) in [(0xcad9e6,weather == "cloudy" ? 1-storm : 0),(0x60769c,storm)] where cover > 0 {
             let gap = min(116,w / 4)
             let height = min(gap*0.29,h*0.28)
             for i in 0..<(Int(w/gap)+3) {
@@ -85,18 +97,18 @@ struct Daylight {
                 cloud.addRoundedRect(in:CGRect(x:x,y:y-height,width:gap*1.2,height:height),cornerSize:CGSize(width:height/2,height:height/2))
                 cloud.addPath(disc(x+gap*0.34,y-height,height*0.85))
                 cloud.addPath(disc(x+gap*0.71,y-height*1.15,height))
-                ctx.fill(cloud,with:.color(Color(rgb:storm ? 0x60769c : 0xcad9e6).opacity(0.94)))
+                ctx.fill(cloud,with:.color(Color(rgb:color).opacity(0.94*cover)))
             }
         }
     }
 
-    // Tint the distant shore, then paint the lights, before any customers,
-    // carts, price signs or bubbles are drawn.
+    // Tint the distant shore, then hang the flags and lights, before any
+    // customers, carts, price signs or bubbles are drawn.
     func finish(_ ctx: inout GraphicsContext, size: CGSize, edge: Double, time: Double) {
         let rect = Path(CGRect(origin:.zero,size:size))
         let w = size.width
-        if weather == "hot" {
-            ctx.fill(rect,with:.color(Color(rgb:0xffb325).opacity(0.18*(1-stars))))
+        if weather == "hot" && rain < 1 {
+            ctx.fill(rect,with:.color(Color(rgb:0xffb325).opacity(0.18*(1-stars)*(1-rain))))
             var waves = Path()
             for i in 0..<3 {
                 for j in 0..<3 {
@@ -108,29 +120,42 @@ struct Daylight {
                         control1:CGPoint(x:x-10,y:y-12*scale),control2:CGPoint(x:x+9,y:y-18*scale))
                 }
             }
-            ctx.stroke(waves,with:.color(.cream.opacity(0.8*(1-stars))),style:StrokeStyle(lineWidth:2.5,lineCap:.round))
+            ctx.stroke(waves,with:.color(.cream.opacity(0.8*(1-stars)*(1-rain))),style:StrokeStyle(lineWidth:2.5,lineCap:.round))
         }
-        guard shade > 0 else { return }
-        ctx.fill(rect,with:.color(Color(rgb:0x241e52).opacity(shade)))
-        if stars > 0 {
-            var lights = ctx
-            lights.opacity = min(1,2*stars)
-            let y = min(62,edge*0.22), sag = min(30,edge*0.13)
-            for span in 0...1 {
-                let start = Double(span)*w/2
-                var cord = Path()
-                cord.move(to:CGPoint(x:start,y:y))
-                cord.addQuadCurve(to:CGPoint(x:start+w/2,y:y),control:CGPoint(x:start+w/4,y:y+2*sag))
-                lights.stroke(cord,with:.color(Color(rgb:0x3d2e4b)),lineWidth:1.5)
-                let count = max(5,Int(w/67))
-                for i in 0..<count {
-                    let t = (Double(i)+0.5)/Double(count)
-                    let x = start + t*w/2, cy = y + 4*sag*t*(1-t) + 3
-                    lights.fill(disc(x,cy,9),with:.color(.lemon.opacity(0.24)))
-                    lights.fill(disc(x,cy,4),with:.color(.lemon))
-                    lights.fill(disc(x,cy,2.2),with:.color(.cream))
+        if shade > 0 { ctx.fill(rect,with:.color(Color(rgb:0x241e52).opacity(shade))) }
+        var cords = ctx, lights = ctx
+        cords.opacity = flags.isEmpty ? min(1,2*stars) : 1
+        lights.opacity = min(1,2*stars)
+        guard cords.opacity > 0 else { return }
+        let y = min(62,edge*0.22), sag = min(30,edge*0.13)
+        let count = max(5,Int(w/67))
+        for span in 0...1 {
+            let start = Double(span)*w/2
+            func hung(_ t: Double) -> CGPoint { CGPoint(x:start + t*w/2,y:y + 4*sag*t*(1-t)) }
+            var cord = Path()
+            cord.move(to:hung(0))
+            cord.addQuadCurve(to:hung(1),control:CGPoint(x:start+w/4,y:y+2*sag))
+            cords.stroke(cord,with:.color(Color(rgb:0x3d2e4b)),lineWidth:1.5)
+            for i in 0..<count {
+                if !flags.isEmpty {
+                    let at = hung((Double(i)+0.12)/Double(count))
+                    var flag = Path()
+                    flag.addLines([CGPoint(x:at.x-7.5,y:at.y),CGPoint(x:at.x+7.5,y:at.y),CGPoint(x:at.x,y:at.y+16)])
+                    flag.closeSubpath()
+                    cords.fill(flag,with:.color(flags[(span*count+i)%flags.count]))
+                    cords.stroke(flag,with:.color(Color(rgb:0x3d2e4b).opacity(0.35)),lineWidth:1)
                 }
+                guard stars > 0 else { continue }
+                let bulb = hung((Double(i)+0.5)/Double(count)), cy = bulb.y + 3
+                lights.fill(disc(bulb.x,cy,9),with:.color(.lemon.opacity(0.24)))
+                lights.fill(disc(bulb.x,cy,4),with:.color(.lemon))
+                lights.fill(disc(bulb.x,cy,2.2),with:.color(.cream))
             }
         }
     }
 }
+
+private let bunting: [String:[Color]] = {
+    let url = Bundle.main.url(forResource:"flags",withExtension:"json")!
+    return try! JSONDecoder().decode([String:[Int]].self,from:Data(contentsOf:url)).mapValues { $0.map(Color.init(rgb:)) }
+}()

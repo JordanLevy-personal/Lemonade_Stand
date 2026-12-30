@@ -1,22 +1,26 @@
 // JavaScriptCore entry point. No browser globals or separate game simulation.
-import { answerNoon, closeDay, commitMorning, exportSheet, pack, planMorning, reprice, unpack } from '../src/game/season/book'
-import type { Book, Draft, NoonAnswer } from '../src/game/season/book'
+import { callNoon, closeDay, commitMorning, exportSheet, pack, planMorning, reprice, unpack } from '../src/game/season/book'
+import type { Book, Draft } from '../src/game/season/book'
 import { announcement, fitPlan, prepareOrder, createSeason, offersFor, standings, today, validPlan, variants } from '../src/game/season/season'
 import type { Config, Day } from '../src/game/season/season'
 import { askedOf, flavorInfo, onSale, perkInfo, priceCeiling, quote, supplySavings, takingsAt } from '../src/game/season/market'
+import { events, newsFor, publicMarket } from '../src/game/season/events'
 import { morning, accounts, aftermath, feedback, noonView, reputationTrail } from '../src/game/season/insights'
 import { seatSession, waitingOn } from '../src/game/season/online'
 import type { RoomView } from '../src/game/season/online'
 import { emptyInventory } from '../src/game/engine'
 import { lightFrames, promenade } from '../src/game/season/street'
 import { soundtrack } from '../src/game/season/soundtrack'
+import { flexible } from '../src/game/season/types'
+import type { Flavor } from '../src/game/season/types'
 import { postedPrice, tip, weather } from '../src/season/ui'
 
 type Action =
   | { kind: 'load'; data: string } | { kind: 'start'; data: Config }
   | { kind: 'room'; data: { view: RoomView; saved?: { day: number; draft: Draft } } }
-  | { kind: 'draft'; data: Draft } | { kind: 'noon'; data: NoonAnswer }
-  // Where the street is, in seconds. A new price reaches whoever comes next.
+  // Extra cups to make at noon, if any.
+  | { kind: 'draft'; data: Draft } | { kind: 'noon'; data: { flavor: Flavor; cups: number } | null }
+  // Where the street is, in seconds. Everybody not served by then pays a new price.
   | { kind: 'price'; data: { price: number; clock: number } } | { kind: 'clock'; data: number }
   | { kind: 'open' | 'continue' | 'fit' | 'close' }
 
@@ -34,7 +38,7 @@ function update(action: Action): Book {
     return { ...book, session: planMorning(run) }
   }
   if (s.receipt) throw Error('Already closed for the day.')
-  if (action.kind === 'noon') return answerNoon(book, action.data)
+  if (action.kind === 'noon') return callNoon(book, action.data ? { kind: 'more', ...action.data } : { kind: 'hold' })
   if (action.kind === 'price') return reprice(book, action.data.price, action.data.clock)
   if (action.kind === 'clock') return s.open ? { ...book, session: { ...s, clock: action.data } } : book
   if (action.kind === 'close') return closeDay(book)
@@ -55,8 +59,10 @@ function update(action: Action): Book {
 // the cups on each cart, `till` the takings after every sale and `paid` what
 // each buyer was charged.
 function traded(day: Day) {
+  const street = promenade(day)
   return {
-    street: promenade(day),
+    street,
+    ...(street.turn?.kind === 'shower' ? { shower:{ light:lightFrames('raining'), soundtrack:soundtrack([day.market]) } } : {}),
     reputation: reputationTrail(day),
     visits: day.visits.map((v,i) => ({
       id: Number(v.id.substring(9)), winner:v.winner, preferred:v.preferred, served:v.served, satisfaction:v.satisfaction,
@@ -77,7 +83,12 @@ function snapshot(candidate: Book) {
   const { run, draft, receipt, open, clock } = s
   const { config, stands, history } = run
   const last = history.at(-1)
-  const market = receipt ? last!.market : today(run)
+  // A surprise is only in the street, at the moment it starts. After that it
+  // is no secret, so the sky and the music here may follow.
+  const turn = open && promenade(open).turn
+  const market = publicMarket(receipt ? last!.market : today(run), !!turn && clock !== undefined && clock >= turn.time)
+  const news = newsFor(market)
+  const next = receipt && history.length < config.days ? newsFor(today(run)) : undefined
   const me = receipt ? last!.starting[0] : stands[0]
   const fee = variants[config.variant].price
   const morningRun = receipt ? {config, stands:last!.starting, history:history.slice(0,-1),
@@ -90,7 +101,7 @@ function snapshot(candidate: Book) {
   const sorted = standings(run)
   return { ...base, game: {
     board: morning(morningRun, draft.plan, draft.pick ?? null),
-    config, receipt, market, light: lightFrames(market.weather), weathertype: weather[market.weather], hint: tip[market.weather],
+    config, receipt, market, ...(news ? { bulletin:news } : {}), light: lightFrames(market.weather), weathertype: weather[market.weather], hint: tip[market.weather],
     soundtrack: soundtrack([...run.history.slice(0,market.day-1).map(day => day.market), market]),
     plan: { ...plan, extra: plan.extra ?? emptyInventory() }, pick: draft.pick ?? null,
     decided: !offers.length || draft.pick !== undefined, offers, fee, bill,
@@ -103,17 +114,19 @@ function snapshot(candidate: Book) {
       quote(ready,market,{...plan, second:undefined, flavor:id as keyof typeof flavorInfo, cups:1}).flavorCost])),
     ledger: history.map(day => {
       const r = day.results[0]
-      return { balance:balances[day.market.day-1], day:day.market.day, weather:weather[day.market.weather],
+      const { event } = day.market
+      return { balance:balances[day.market.day-1], day:day.market.day, weather:weather[day.market.weather], ...(event ? { event:events[event].name } : {}),
         flavor:r.plan.second ? r.plan.flavor + ' + ' + r.plan.second.flavor : r.plan.flavor,
         price:r.plan.price, posted:postedPrice(r), sold:r.sold, cups:r.quote.available, cash:r.stand.cash,
         change:r.stand.cash-day.starting[0].cash, pick:day.picks[0] }
     }),
     closed: receipt ? {
       ...traded(last!), feedback: feedback(run,last!), news: announcement(run)?.message ?? '', after: aftermath(run,last!),
+      ...(next ? { bulletin:next } : {}),
     } : open ? { ...traded(open), feedback: [], news: '' } : null,
     // A live stand takes a new price at any time and stays open to the end.
     // Mornings saved before build 12 have no clock and were left at noon.
-    ...(open ? { open: { clock, live: plan.edition === 5, ceiling: priceCeiling(open.results[0]) } } : {}),
+    ...(open ? { open: { clock, live: flexible(plan.edition), ceiling: priceCeiling(open.results[0]) } } : {}),
     ...(open?.waiting === undefined ? {} : { noon: noonView(open) }),
   }}
 }

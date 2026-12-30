@@ -68,10 +68,15 @@ struct PhoneCounter: View {
     private var market: some View {
         VStack(spacing:wide ? 10 : 12) {
             forecast
+            if let news = g.bulletin {
+                PhoneNews(news:news).foregroundStyle(.white)
+                    .background(Color.darkPine,in:RoundedRectangle(cornerRadius:16))
+                    .padding(.horizontal,wide ? 7 : 12)
+            }
             if g.plan.modern {
                 VStack(alignment:.leading,spacing:5) {
                     if let tomorrow = g.market.tomorrow {
-                        MarketOutlook(report:tomorrow,loss:g.board.spoilage)
+                        MarketOutlook(report:tomorrow,loss:g.board.spoilage,usual:(g.config.rules ?? 0) >= 6)
                     } else if g.stands.count > 1 && store.online == nil {
                         Text("Last day. Rivals may try a small premium batch or a volume sale.")
                     }
@@ -114,9 +119,9 @@ struct PhoneCounter: View {
                 Text(dollars(g.stands[0].cash)).font(face(24,.heavy)).accessibilityLabel("Cash " + dollars(g.stands[0].cash))
             }.foregroundStyle(Color.lemon)
             Text(g.board.reputation).font(face(14,.heavy)).foregroundStyle(Color.mintWash)
-            Text(g.market.headline).font(face(17,.heavy))
+            if g.bulletin == nil && !g.market.headline.isEmpty { Text(g.market.headline).font(face(17,.heavy)) }
             HStack {
-                Label("\(g.weathertype) · \(g.market.visitors) visitors",systemImage:weatherSymbol(g.market.weather))
+                Label("\(g.weathertype) · " + (g.bulletin == nil ? "\(g.market.visitors) visitors" : "usually \(g.market.visitors)"),systemImage:weatherSymbol(g.market.weather))
                     .symbolRenderingMode(.multicolor)
                 Spacer()
                 if g.config.variant != "classic" || g.stands.count > 1 {
@@ -285,9 +290,10 @@ struct PhoneCounter: View {
                     }.buttonStyle(Press())
                 }
             }
-            Text(g.hint).fixedSize(horizontal:false,vertical:true)
+            // The usual advice is for the usual crowd.
+            if g.bulletin == nil { Text(g.hint).fixedSize(horizontal:false,vertical:true) }
             if !g.board.taste.isEmpty || !g.board.recipes.isEmpty {
-                Text("Lemons / sugar / ice · " + g.weathertype.lowercased() + " days")
+                Text("Lemons / sugar / ice" + (g.bulletin == nil ? " · " + g.weathertype.lowercased() + " days" : ""))
                 if !g.board.taste.isEmpty { Text(g.board.taste).font(face(14,.heavy)) }
                 if let last = g.board.recipes.first { Text(last.label).font(face(14,.medium)) }
             } else {
@@ -345,7 +351,7 @@ struct PhoneCounter: View {
                 }
             }.buttonStyle(.plain)
             VStack(alignment:.leading,spacing:2) {
-                Text("\(g.stands.count) stand\(g.stands.count == 1 ? "" : "s") sharing \(g.market.visitors) visitors").font(face(14,.semibold))
+                Text("\(g.stands.count) stand\(g.stands.count == 1 ? "" : "s") sharing " + (g.bulletin == nil ? "\(g.market.visitors) visitors" : "the crowd, usually \(g.market.visitors)")).font(face(14,.semibold))
                 Text(g.board.limit).font(face(14,.heavy))
                 if !g.board.limitReason.isEmpty {
                     Text(g.board.limitReason).font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
@@ -431,7 +437,7 @@ struct PhoneCounter: View {
         if g.plan.cups == 0 { return "No sales today. Gear, scouting and power still cost cash." }
         if g.plan.price < g.bill.unitCost { return "This price is below today’s cost per cup." }
         if g.market.day == g.config.days { return "Final day. Unsold stock has no cash value." }
-        if g.plan.cups > g.market.visitors && (g.board.levers?.guests ?? "").isEmpty { return "More cups than visitors. Leftovers may spoil." }
+        if g.bulletin == nil && g.plan.cups > g.market.visitors && (g.board.levers?.guests ?? "").isEmpty { return "More cups than visitors. Leftovers may spoil." }
         return nil
     }
 

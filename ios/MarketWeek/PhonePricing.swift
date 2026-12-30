@@ -29,31 +29,45 @@ struct PhoneStepper: View {
     }
 }
 
-/// The price on your cart while the stand is open. The street waits while you
-/// choose, and only people who haven't come into view will see the new one.
-struct PhonePricing: View {
-    let price: Double
-    let ceiling: Double?
-    let left, coming: Int
-    let choose: (Double) -> Void
+/// One thing you can change while the stand is open, with its buttons beside
+/// the name and anything you need to know below.
+struct PhoneControl<Buttons: View, Extra: View>: View {
+    let name: String
+    @ViewBuilder let buttons: Buttons
+    @ViewBuilder let extra: Extra
     @Environment(\.phoneLandscape) private var wide
 
     var body: some View {
-        let open = left > 0 && coming > 0
-        VStack(alignment:.leading,spacing:wide ? 1 : 4) {
+        VStack(alignment:.leading,spacing:wide ? 2 : 5) {
             HStack(spacing:4) {
-                Text(wide ? "Price" : "Your price").font(face(wide ? 15 : 17,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
+                Text(name).font(face(wide ? 15 : 17,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
                 Spacer(minLength:0)
-                PhoneStepper(label:"your price",value:dollars(price),down:open && price > 0.001,
-                             up:open && price < (ceiling ?? .infinity) - 0.001,width:wide ? 56 : 64) {
-                    choose(stepped(price,$0,ceiling:ceiling))
-                }
+                buttons
             }
-            Group {
-                Text((left > 0 ? "\(left) cup\(left == 1 ? "" : "s") left" : "Sold out") + " · " + people(coming) + " to come")
-                if let ceiling { Text(dollars(ceiling) + " at most with Happy hour") }
-            }.font(face(13,.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            extra.font(face(wide ? 12 : 13,.semibold))
         }.foregroundStyle(Color.darkPine).padding(.horizontal,wide ? 8 : 12).padding(.vertical,wide ? 4 : 8)
             .background(Color.seaWash,in:RoundedRectangle(cornerRadius:12))
+    }
+}
+
+/// The price on your cart. The day carries on while you change it, and whoever
+/// gets to your stand next pays what the sign says.
+struct PhonePricing: View {
+    let price: Double
+    let ceiling: Double?
+    /// Whether anybody could still buy at a new price.
+    let open: Bool
+    let charge: (Double) -> Void
+    @Environment(\.phoneLandscape) private var wide
+
+    var body: some View {
+        PhoneControl(name:wide ? "Price" : "Your price") {
+            PhoneStepper(label:"your price",value:dollars(price),down:open && price > 0.001,
+                         up:open && price < (ceiling ?? .infinity) - 0.001,width:wide ? 56 : 64) {
+                charge(stepped(price,$0,ceiling:ceiling))
+            }
+        } extra: {
+            if let ceiling { Text(dollars(ceiling) + " at most with Happy hour").lineLimit(1).minimumScaleFactor(0.75) }
+        }
     }
 }
