@@ -1,8 +1,8 @@
 import { defaultBalanceConfig } from '../balance'
 import { customerCountForWeather, emptyInventory } from '../engine'
-import { fatigue, flavorInfo, quote, randomStream, tastePanel } from './market'
+import { fatigue, flavorInfo, levered, quote, randomStream, tastePanel } from './market'
 import type { Season } from './season'
-import { prices, storage, storeOvernight } from './storage'
+import { ants, gearPrice, roomIn, storeOvernight } from './storage'
 import { flavors } from './types'
 import type { Announcement, DayResult, Flavor, Market, Perk, Plan, Stand, Strategy } from './types'
 
@@ -120,7 +120,7 @@ export function rivalPlan(strategy: Strategy, stand: Stand, market: Market, prev
 // Rivals make commitments from the previous receipt. Neither a draft order
 // nor paying to scout can change the plan that gets delivered.
 export function rivalIntent(seed: number, seat: number, strategy: Strategy, stand: Stand,
-  market: Market, prior: DayResult[] = [], announce = false): { plan: Plan; move?: Announcement } {
+  market: Market, prior: DayResult[] = [], announce = false, edition: Plan['edition'] = 3): { plan: Plan; move?: Announcement } {
   const draw = randomStream(seed, market.day, 0x21fa914c + seat)
   const usual = pickFlavor(strategy, stand, market)
   const alternatives = flavors.filter(f => f !== usual).sort((a,b) => market.demand[b] - market.demand[a])
@@ -136,7 +136,7 @@ export function rivalIntent(seed: number, seat: number, strategy: Strategy, stan
       flavor:drink, price:price + (limited ? 0.2 : bulk ? -0.15 : 0),
       volume:volume * (limited ? 0.55 : bulk ? 1.35 : 1),
     }),
-    edition: 3 as const,
+    edition,
   })
   const plan = make({})
   const you = prior[0]
@@ -206,16 +206,19 @@ export function rivalSupplies(run: Season, seat: number, start: Stand, market: M
   const plan = { ...intent }
   const stand = { ...start }
   const bill = () => quote(stand,market,plan)
+  const { edition } = intent
+  const unit = levered(intent) ? 'fridge' : 'cooler'
 
   // Give the first purchase six mornings to pay off. On month-long runs
   // Bea and Sol can branch out after their third draft.
   const expand = market.day >= 10 && left >= 10
-  const item = strategy === 'bargain' ? 'cooler' :
+  const item = strategy === 'bargain' ? unit :
     strategy === 'premium' ? (expand && start.tasting ? 'pitcher' : 'tasting') :
       (expand && start.pitcher ? 'tasting' : 'pitcher')
-  if (!start[item] && left >= 6 && start.cash >= bill().spend + prices[item] + 3) {
+  const price = gearPrice(item, edition)
+  if (!start[item] && left >= 6 && start.cash >= bill().spend + price + 3) {
     plan.equipment = item
-    stand.cash = Math.round((start.cash - prices[item])*100)/100
+    stand.cash = Math.round((start.cash - price)*100)/100
     stand[item] = true
   }
   if (start.tasting) {
@@ -234,16 +237,18 @@ export function rivalSupplies(run: Season, seat: number, start: Stand, market: M
     const extra = emptyInventory()
     for (const k of ['sugar','lemons'] as const) {
       const { min,max } = defaultBalanceConfig.marketPriceBands[k]
-      const threshold = k === 'sugar' ? 1/3 : stand.cooler ? 0.30 : 0.15
+      const threshold = k === 'sugar' ? 1/3 : stand[unit] ? 0.30 : 0.15
       if ((market.prices[k]-min)/(max-min) >= threshold) continue
       const batch = plan.cups * plan.recipe[k]
-      extra[k] = Math.max(0,Math.floor(Math.min(40,batch) - Math.max(0,stand.inventory[k]-batch)))
+      extra[k] = Math.max(0,Math.floor(Math.min(k === 'sugar' && levered(intent) ? ants.loose : 40,batch) - Math.max(0,stand.inventory[k]-batch)))
       plan.extra = extra
       if (bill().spend + 2 > stand.cash) extra[k] = 0
     }
     if (!extra.sugar && !extra.lemons) delete plan.extra
   }
-  if (stand.cooler && market.tomorrow && stand.cash >= bill().spend + storage.power) {
+  const room = roomIn(unit, edition)
+  const { power } = room
+  if (stand[unit] && market.tomorrow && stand.cash >= bill().spend + power) {
     const yesterday = run.history.at(-1)?.results[seat]
     const fraction = yesterday?.plan.cups ? yesterday.sold / yesterday.plan.cups : 1
     const unsold = emptyInventory()
@@ -251,8 +256,11 @@ export function rivalSupplies(run: Season, seat: number, start: Stand, market: M
     for (const k of ['lemons','ice'] as const) {
       unsold[k] = Math.max(0, stand.inventory[k]+bought[k]-plan.recipe[k]*Math.round(plan.cups*fraction))
     }
-    const { saved } = storeOvernight(unsold,true,market.tomorrow.likely)
-    if (saved.lemons*0.35 + saved.ice*0.095 > storage.power) plan.chill = true
+    const { saved } = storeOvernight(unsold,room,market.tomorrow.likely)
+    if (saved.lemons*0.35 + saved.ice*0.095 > power) {
+      if (unit === 'fridge') plan.cold = unit
+      else plan.chill = true
+    }
   }
   return plan
 }

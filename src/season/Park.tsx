@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatBusinessClock, sceneTimeOfDay } from '../game/daylight'
+import { dayProgress } from '../game/season/street'
 import type { Street } from '../game/season/street'
 import type { Market, Plan, Stand, Visit } from '../game/season/types'
 import { StaffedCart } from './StaffedCart'
@@ -16,9 +17,9 @@ export function Welcome() {
   </div>
 }
 
-export function Park({ market, days, stands, plans, visits, ended, street, now, openMenu, description }: {
+export function Park({ market, days, stands, plans, visits, ended, street, now, asked, openMenu, description }: {
   market: Market; days: number; stands: Stand[]; plans: Plan[]; visits?: Visit[]; ended: boolean
-  street?: Street; now: number; openMenu: () => void; description: string
+  street?: Street; now: number; asked: (seat: number, index: number) => number; openMenu: () => void; description: string
 }) {
   const me = stands[0]
   const park = useRef<HTMLDivElement>(null)
@@ -36,7 +37,7 @@ export function Park({ market, days, stands, plans, visits, ended, street, now, 
   const terraces = !!street && stands.length > 2 && size.height >= 330 && size.width < size.height * 1.6
   const aspect = Math.sqrt(size.width / size.height / 2.5 / (terraces ? 0.58 : 1))
   const scale = Math.min(1.45,Math.max(0.78,Math.min(560/size.width, (terraces ? 1.34 : 2.4)*size.height/size.width)))
-  const progress = ended ? 1 : street ? Math.min(1,now/street.duration) : 0
+  const progress = ended ? 1 : street ? dayProgress(street,now) : 0
   const clock = formatBusinessClock(progress)
   return <>
     <div className="forecast">
@@ -66,7 +67,7 @@ export function Park({ market, days, stands, plans, visits, ended, street, now, 
             <b>{stand.name}{status && ' · ' + status}</b>
             <span>{plan ? plan.cups ? soldOut && !street ? 'Sold out' : names : null : money(stand.cash)}</span>
           </span>
-          {serving && now >= serving.handoff && <strong key={serving.id} className="sale">+{money(plan.price)}</strong>}
+          {serving && now >= serving.handoff && <strong key={serving.id} className="sale">+{money(asked(i,street!.walks.indexOf(serving)))}</strong>}
         </div>
       })}
     </div>

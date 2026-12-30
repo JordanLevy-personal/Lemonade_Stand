@@ -8,8 +8,16 @@ struct Setup: Codable, Equatable {
     var variant = "draft"
     var days = 7
     var rivals = ["premium"]
+    // New phone markets take new prices all day. Mac markets, and any saved
+    // before the change, keep the rules they started with.
+    var rules = Setup.newest
+    #if os(iOS)
+    static let newest: Int? = 5
+    #else
+    static let newest: Int? = nil
+    #endif
     func matches(_ other: Setup) -> Bool {
-        seed == other.seed && days == other.days && rivals == other.rivals
+        seed == other.seed && days == other.days && rivals == other.rivals && rules == other.rules
     }
 }
 
@@ -33,7 +41,14 @@ struct Plan: Codable {
     var equipment: String?
     var scout: Int?
     var chill: Bool?
+    var cold: String?
+    var flyer: String?
     var second: Split?
+    // Forecasts, spoilage and one piece of gear a day arrived together.
+    var modern: Bool { (edition ?? 0) >= 3 }
+    var keepsIce: Bool { chill == true || running.contains("chest") }
+    // What is plugged in tonight. The fridge and freezer can both be.
+    var running: [String] { cold == "both" ? ["fridge","chest"] : cold.map { [$0] } ?? [] }
     var drinkNames: String { menu.map { $0.flavor.capitalized }.joined(separator:" + ") }
     var menu: [Split] {
         [Split(flavor:flavor,cups:cups - (second?.cups ?? 0))] + (second.map { [$0] } ?? [])
@@ -47,9 +62,15 @@ struct Plan: Codable {
         if second?.flavor == drink { second?.flavor = flavor }
         flavor = drink
     }
+    mutating func plug(_ unit: String, _ on: Bool) {
+        let units = ["fridge","chest"].filter { $0 == unit ? on : running.contains($0) }
+        cold = units.count == 2 ? "both" : units.first
+    }
     mutating func equip(_ key: String?) {
         if equipment == "pitcher" && key != equipment { second = nil }
         if equipment == "cooler" && key != equipment { chill = nil }
+        // Leaving a unit out of the order switches off only that one.
+        if let equipment, key != equipment { plug(equipment,false) }
         equipment = key
     }
 }
@@ -61,6 +82,8 @@ struct Visit: Decodable {
     let served: String?
     let outOfStock: [Int]
     let regular: Bool
+    // What a buyer was charged. The price can change while they walk up.
+    let paid: Double?
 }
 struct Bill: Decodable {
     struct Batch: Decodable {
@@ -81,9 +104,20 @@ struct Report: Decodable {
         let saved, lost: Ingredients
         let power: Double
     }
+    struct Noon: Decodable {
+        let sold: Int
+        let price, spend: Double
+    }
+    struct Stock: Decodable { let available: Int }
     let overnight: Overnight?
     let sales: [String:Int]?
-    let plan: Plan
+    let noon: Noon?
+    let quote: Stock
+    // The order as placed, then the last price and every cup on the cart.
+    let plan, sale: Plan
+    let posted: String
+    // Takings after each cup sold, each at the price that person saw.
+    let till: [Double]
     let sold, returning, lostToRival, tooPricey, soldOut: Int
     let opening, revenue, satisfaction, repBefore: Double
     let effects: [String:Int]
@@ -95,6 +129,18 @@ struct Board: Decodable {
     struct Recipe: Decodable { let day: Int; let label: String; let recipe: Ingredients }
     struct Combo: Decodable { let a, b, name, detail: String; let active: Bool }
     struct Scouting: Decodable { let open: Bool; let hint, subject: String }
+    struct Levers: Decodable {
+        struct Storage: Decodable { let key, name, detail: String; let power, value: Double }
+        struct Flyer: Decodable {
+            struct Turnout: Decodable { let weather: String; let odds, low, high: Int }
+            let price: Double
+            let ranges: [Turnout]
+        }
+        let cold: [Storage]
+        let sugar, guests: String
+        let flyer: Flyer?
+    }
+    let levers: Levers?
     let scouting: Scouting
     let gear: [Gear]
     let recipes: [Recipe]
@@ -112,8 +158,36 @@ struct Board: Decodable {
 struct Balance: Decodable {
     let profit, pantry, waste, expired, purchases: Double
     let power, spoiled: Double?
+    // Stock carried in from earlier days, and what a cup cost at the prices
+    // paid for it. Ledgers saved before build 12 have neither.
+    let brought, cup: Double?
+}
+// What anybody could count from the boardwalk at noon.
+func people(_ n: Int) -> String { n == 1 ? "1 person" : "\(n) people" }
+func counted(_ n: Int, _ one: String) -> String { "\(n) \(one)" + (n == 1 ? "" : "s") }
+
+struct NoonView: Decodable {
+    struct Drink: Decodable { let flavor: String; let sold, left: Int }
+    struct Row: Decodable { let name: String; let price: Double; let sold, left, cups: Int; let drinks: [Drink] }
+    // costs[n-1] is the price of n more cups.
+    struct Batch: Decodable { let flavor: String; let costs: [Double] }
+    let waiting: Int
+    let cash, price: Double
+    let ceiling: Double?
+    let passed: [String]
+    let stands: [Row]
+    let more: [Batch]
+}
+struct Aftermath: Decodable {
+    struct Call: Decodable { let title, detail: String; let gain: Double? }
+    // How many of the crowd would have paid your price for each mix.
+    struct Mix: Decodable { let crowd, yours, plain, favorite: Int; let note: String }
+    let prices, noon: Call?
+    let mix: Mix?
+    let profit, flyers, ants: String
 }
 struct Closed: Decodable {
+    let after: Aftermath?
     let street: ServiceTimeline
     let news: String
     let feedback: [String]
@@ -125,6 +199,8 @@ struct Stand: Decodable {
     let name: String
     let cash, reputation: Double
     let inventory: Ingredients
+    // Only a ledger lists them.
+    let perks: [String]?
     // The character somebody chose in a room. Rivals are drawn by name.
     let seller: String?
     var portrait: String { seller ?? name }
@@ -160,7 +236,7 @@ struct LightFrame: Decodable {
 struct LedgerRow: Decodable {
     let balance: Balance
     let day, sold, cups: Int
-    let weather, flavor: String
+    let weather, flavor, posted: String
     let price, cash, change: Double
     let pick: String?
 }
@@ -179,6 +255,10 @@ struct Catalog: Decodable {
     let perks, variants: [String:LabelInfo]
 }
 struct Game: Decodable {
+    // A stand with customers. `clock` is where the street was when somebody
+    // last left it. A live stand takes new prices until closing.
+    struct Open: Decodable { let clock: Double?; let live: Bool; let ceiling: Double? }
+    let open: Open?
     let light: [LightFrame]
     let soundtrack: Track
     let board: Board
@@ -193,7 +273,10 @@ struct Game: Decodable {
     let bill: Bill
     let stands: [Stand]
     let costs: [String:Double]
+    // The street so far, once the stand opens. It stops at noon, then runs to
+    // closing as if nothing else changes.
     let closed: Closed?
+    let noon: NoonView?
     let ledger: [LedgerRow]
     var completed: Bool { receipt && market.day == config.days }
     var left: Double { available - bill.spend }
@@ -226,7 +309,11 @@ final class Simulation {
             parameters.append(String(decoding: try JSONSerialization.data(withJSONObject: input), as: UTF8.self))
         }
         let value = api.invokeMethod(name, withArguments: parameters)
-        if let exception = js.exception { throw GameError(exception.toString()) }
+        if let exception = js.exception {
+            // Only the message is meant for the player.
+            let message = exception.objectForKeyedSubscript("message")
+            throw GameError(message?.isString == true ? message!.toString() : exception.toString())
+        }
         guard let result = value?.toString() else { throw GameError("Market data unavailable.") }
         return result
     }
@@ -335,11 +422,12 @@ class Store: ObservableObject {
     }
     func returnHome() {
         if let game { setup = game.config }
+        setup.rules = Setup.newest
         playing = false
         home = true
     }
     func edit(_ change: (inout Plan) -> Void) {
-        guard let g = game, !g.receipt else { return }
+        guard let g = game, !g.receipt, g.open == nil else { return }
         var plan = g.plan
         change(&plan)
         var data: [String:Any] = ["plan":plan.dictionary()]
@@ -347,7 +435,7 @@ class Store: ObservableObject {
         send("draft", data)
     }
     func choose(_ perk: String?) {
-        guard let g = game, !g.receipt else { return }
+        guard let g = game, !g.receipt, g.open == nil else { return }
         let data: [String:Any] = ["plan":g.plan.dictionary(), "pick":perk as Any? ?? NSNull()]
         if send("draft", data) { audio.effect("pop") }
     }
@@ -359,8 +447,29 @@ class Store: ObservableObject {
             audio.effect((game?.plan.cups ?? 0) > 0 ? "pour" : "select")
         }
     }
+    /// A new price reaches whoever comes next. `clock` is seconds into the street.
+    @discardableResult
+    func charge(_ price: Double, at clock: Double) -> Bool {
+        guard game?.open?.live == true, send("price",["price":price,"clock":clock]) else { return false }
+        audio.effect("pop")
+        return true
+    }
+    /// Save the moment, so coming back carries on from it.
+    func keep(_ clock: Double) {
+        if game?.open != nil { send("clock",clock) }
+    }
+    /// The answer at noon: the price for the afternoon, and any extra cups.
+    func answer(price: Double, flavor: String = "", cups: Int = 0) {
+        guard let noon = game?.noon else { return }
+        var data: [String:Any] = ["price":price]
+        if cups > 0 { data["more"] = ["flavor":flavor,"cups":cups] as [String:Any] }
+        guard send("noon",data) else { return }
+        playing = true
+        audio.effect(cups > 0 ? "pour" : noon.waiting > 0 ? "pop" : "select")
+    }
     func finish() {
-        guard playing else { return }
+        guard let g = game, g.noon == nil, playing || g.open != nil else { return }
+        if g.open != nil && !send("close") { return }
         playing = false
         audio.effect("paper")
     }

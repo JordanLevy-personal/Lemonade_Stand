@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Session } from '../game/season/book'
+import { askedOf, onSale, takingsAt } from '../game/season/market'
+import { dayProgress } from '../game/season/street'
 import { today } from '../game/season/season'
 import { Park } from './Park'
 import { Ledger } from './Receipt'
@@ -8,25 +10,28 @@ import { change, fruit, money } from './ui'
 
 // One day at the park, shared by solo runs and rooms. What the player can do
 // about it (order, pause, move on) comes from whoever runs the clock.
-export function MarketDay({ session, service, elapsed, title, description, openMenu, note, counter, transport, receipt }: {
-  session: Session; service: ReturnType<typeof useService>; elapsed: number; title: string
+export function MarketDay({ session, service, title, description, openMenu, note, counter, pricing, transport, receipt, noon }: {
+  session: Session; service: ReturnType<typeof useService>; title: string
   description: string; openMenu: () => void
-  note?: ReactNode; counter: ReactNode; transport: ReactNode; receipt: ReactNode
+  note?: ReactNode; counter: ReactNode; pricing?: ReactNode; transport: ReactNode; receipt: ReactNode; noon?: ReactNode
 }) {
   const { run, draft } = session
-  const { last, street, duration, live, visits, sold } = service
+  const { last, street, live, calling, now, visits, sold } = service
   const stands = service.stands!
   const market = session.receipt ? last!.market : today(run)
-  const plans = session.receipt ? last!.results.map(r => r.plan) : [draft.plan]
+  const open = session.receipt || live
+  const plans = open ? last!.results.map(onSale) : [draft.plan]
   return <>
     <Park market={market} days={run.config.days} stands={stands} plans={plans}
       openMenu={openMenu} description={description}
-      visits={visits} ended={session.receipt && !live} now={elapsed} street={live ? street : undefined}/>
+      visits={visits} ended={session.receipt && !live} now={now} street={live ? street : undefined}
+      asked={(seat, index) => askedOf(last!, seat, index)}/>
     {note}
-    {!session.receipt ? counter : live ? <>
-      <div className="news"><b>{title}</b><span>Closing at 6 PM</span></div>
+    {!open ? counter : calling ? noon : live ? <>
+      <div className="news"><b>{title}</b><span>{session.open?.waiting !== undefined ? 'Your call at noon' : 'Closing at 6 PM'}</span></div>
       <div className="ticket service">
-        <progress value={elapsed} max={duration} aria-label="Day progress"/>
+        <progress value={dayProgress(street!,now) * street!.duration} max={street!.duration} aria-label="Day progress"/>
+        {pricing}
         {stands.map((stand, i) => <div key={stand.name} className="line">
           <b>{stand.name}</b>
           <span className="pour-count">{last!.results[i].quote.batches?.map(b =>
@@ -37,10 +42,10 @@ export function MarketDay({ session, service, elapsed, title, description, openM
         </div>)}
       </div>
       <div className="rail">
-        <div>Sales<b>{change(sold(0) * plans[0].price)}</b></div>
+        <div>Sales<b>{change(takingsAt(last!.results[0],sold(0)))}</b></div>
         {transport}
       </div>
     </> : receipt}
-    {!live && !!last && <Ledger session={session}/>}
+    {!live && !!run.history.length && <Ledger session={session}/>}
   </>
 }

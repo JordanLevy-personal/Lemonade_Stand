@@ -14,6 +14,7 @@ struct Pedestrian {
     var cup: String? = nil
     var sip: Double = 0
     var words: String? = nil
+    var flyer = false
 }
 
 struct Walk {
@@ -24,6 +25,7 @@ struct Walk {
     let mood, words: String
     let firstMiss: Double?
     let pause: Double
+    let flyer: Bool
     var start: Double { handoff - (0.59 + direction * (target - 0.5)) / speed }
     var end: Double { handoff + pause + (0.59 - direction * (target - 0.5)) / speed }
 
@@ -45,7 +47,7 @@ struct Walk {
         var person = Pedestrian(id: visit.id, x:x, depth:depth, direction:direction,
             walking: moving ? 1 - stop : 0,
             mood: age >= 0 ? mood : (disappointed ? "sad" : (age > -0.45 ? "unsure" : "neutral")),
-            cup: age >= 0 ? drink : nil, sip: sipping)
+            cup: age >= 0 ? drink : nil, sip: sipping, flyer: flyer && age < 0)
         if age > (drink == nil ? 0.04 : 0.65) && age < pause + 1.06 { person.words = words }
         if disappointed { person.words = "Sold out?" }
         return person
@@ -61,30 +63,47 @@ struct ServiceTimeline: Decodable {
         let drink: String?
         let mood, words: String
         let firstMiss: Double?
+        let flyer: Bool?
     }
     let walks: [Timing]
     let duration: Double
+    let noon: Double?
     let startMinutes, endMinutes: Int
 }
 
 struct Promenade {
     let walks: [Walk]
     let duration: Double
+    let noon: Double?
     let startMinutes, endMinutes: Int
     init(_ close: Closed) {
         let schedule = close.street
         walks = zip(close.visits,schedule.walks).map { visit,w in
             Walk(visit:visit,seat:w.seat,handoff:w.handoff,direction:w.direction,
                  speed:w.speed,target:w.target,lane:w.lane,drink:w.drink,
-                 mood:w.mood,words:w.words,firstMiss:w.firstMiss,pause:w.pause)
+                 mood:w.mood,words:w.words,firstMiss:w.firstMiss,pause:w.pause,flyer:w.flyer == true)
         }
         duration = schedule.duration
+        noon = schedule.noon
         startMinutes = schedule.startMinutes
         endMinutes = schedule.endMinutes
     }
-    func progress(at time: Double) -> Double { min(1,max(0,time / duration)) }
+    // When the day stops at noon, the crowd carries the clock. Each person
+    // moves it on by the same amount between coming into view and leaving the
+    // counter, so a price decided later can't turn it back. Noon is 40% of the
+    // way from 8 AM to 6 PM. The shared `dayProgress` does this for the web.
+    func progress(at time: Double) -> Double {
+        let t = min(duration,max(0,time))
+        guard let noon else { return duration > 0 ? t / duration : 0 }
+        let split = walks.firstIndex { $0.handoff >= noon } ?? walks.count
+        let half = t <= noon ? walks[..<split] : walks[split...]
+        let passed = half.reduce(0.0) { $0 + max(0,min(1,(t - $1.start) / ($1.handoff + 1.7 - $1.start))) } / Double(max(1,half.count))
+        return t <= noon ? 0.4 * passed : 0.4 + 0.6 * passed
+    }
+    // How many have come into view. Everybody after them sees a new price.
+    func arrived(at time: Double) -> Int { (walks.lastIndex { $0.start <= time } ?? -1) + 1 }
     func clock(at time: Double) -> String {
-        let minutes = startMinutes + Int(progress(at:time) * Double(endMinutes - startMinutes))
+        let minutes = startMinutes + Int(progress(at:time) * Double(endMinutes - startMinutes) + 1e-6)
         let hour = minutes / 60
         return String(format:"%d:%02d %@",(hour + 11) % 12 + 1,minutes % 60,hour < 12 ? "AM" : "PM")
     }

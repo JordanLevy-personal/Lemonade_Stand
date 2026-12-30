@@ -34,7 +34,8 @@ function play(config: Config) {
     // Counter wording is presentation. It can change without changing a run.
     notes.push({ ...morning(run, order, pick), scouting: undefined, limit: undefined, limitReason: undefined })
     run = playDay(run, { plan: order, pick })
-    notes.push(feedback(run, run.history.at(-1)!))
+    // These runs were recorded when a count of one still read “1 purchases”.
+    notes.push(feedback(run, run.history.at(-1)!).map(note => note.replace(/ 1 purchase\.$/, ' 1 purchases.')))
   }
   return hash([run, notes])
 }

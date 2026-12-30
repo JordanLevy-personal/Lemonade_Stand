@@ -30,7 +30,7 @@ struct PhonePanel: View {
                                 Spacer()
                                 Button(store.online == nil ? "Back to setup" : "Step away") { store.returnHome(); dismiss() }.buttonStyle(Press())
                             }
-                            Text(store.online != nil ? "Your seat is saved. The others wait for you to come back." : store.playing ? "Leaving ends the animation. Your receipt is saved." : "Your progress is saved on this phone.")
+                            Text(store.online != nil ? "Your seat is saved. The others wait for you to come back." : game.open != nil ? "Your stand is open. You can come back to this moment." : store.playing ? "Leaving ends the animation. Your receipt is saved." : "Your progress is saved on this phone.")
                             if !store.playing && !game.ledger.isEmpty {
                                 DisclosureGroup("Daily ledger") { ledger(game).padding(.top, 8) }
                             }
@@ -97,13 +97,13 @@ struct PhonePanel: View {
                             .disabled(extra == 0).accessibilityLabel("Fewer extra " + name.lowercased())
                         Text(amount(extra)).font(face(18, .heavy)).frame(minWidth: 44)
                         Button { add(key, 1) } label: { Image(systemName: "plus").frame(width: 20) }
-                            .disabled(game.plan.edition == 3 && (game.market.tomorrow == nil || game.plan.cups == 0 ||
-                                (key == \.ice && game.plan.chill != true)))
+                            .disabled(game.plan.modern && (game.market.tomorrow == nil || game.plan.cups == 0 ||
+                                (key == \.ice && !game.plan.keepsIce)))
                             .accessibilityLabel("More extra " + name.lowercased())
                     }.buttonStyle(Press()).buttonRepeatBehavior(.enabled)
                 }
-                if key == \.ice, game.plan.edition == 3, game.market.tomorrow != nil, game.plan.chill != true {
-                    Text("Ice melts tonight. Refrigerate to keep extra ice.").font(face(14,.medium))
+                if key == \.ice, game.plan.modern, game.market.tomorrow != nil, !game.plan.keepsIce {
+                    Text(game.board.levers == nil ? "Ice melts tonight. Refrigerate to keep extra ice." : "Ice melts tonight. A freezer keeps extra ice.").font(face(14,.medium))
                 }
                 Divider()
             }
@@ -138,7 +138,7 @@ struct PhonePanel: View {
                     Text("Profit " + delta(row.balance.profit)).foregroundStyle(earningsColor(row.balance.profit))
                 }
                 HStack {
-                    Text("\(row.sold)/\(row.cups) \(row.flavor) at \(dollars(row.price))")
+                    Text("\(row.sold)/\(row.cups) \(row.flavor) at \(row.posted)")
                     Spacer()
                     Text(dollars(row.cash)).bold()
                 }

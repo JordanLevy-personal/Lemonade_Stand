@@ -104,7 +104,7 @@ export function Online({ leave }: { leave: () => void }) {
     <Music suggestion={suggestion} open={musicOpen} show={setMusicOpen}/>
     {notice && <p className="notice" role="alert">{notice}{stopped &&
       <button onClick={online.again}>Try again here</button>}</p>}
-    {room && session && run ? <MarketDay session={session} service={service} elapsed={elapsed} title="Open for business"
+    {room && session && run ? <MarketDay session={session} service={service} title="Open for business"
       note={banner} openMenu={menu} description={'Room ' + room.code}
       counter={room.order ? <Locked session={session} room={room} connected={connected} takeBack={() => {
         edit(session.draft)

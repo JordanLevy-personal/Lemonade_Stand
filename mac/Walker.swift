@@ -3,7 +3,7 @@ import SwiftUI
 // Artwork faces right. The origin stays on the pavement between the feet.
 // Stride is a full left/right cycle in radians, independent of frame rate.
 func drawWalker(_ ctx: inout GraphicsContext, id: Int, stride: Double, walking: Double,
-                mood: String, drink: String?, sip: Double) {
+                mood: String, drink: String?, sip: Double, flyer: Bool = false) {
     let n = Int(id.magnitude % UInt(wardrobe.count))
     let look = wardrobe[n]
     let movement = min(1, max(0, walking))
@@ -41,6 +41,11 @@ func drawWalker(_ ctx: inout GraphicsContext, id: Int, stride: Double, walking: 
         let wrist = CGPoint(x: 21 - 1.2 * swing, y: -10 - 2 * lift)
         let hand = wrist.towards(CGPoint(x: mouth.x + 6, y: mouth.y + 20), taste)
         body.at(hand.x, hand.y).cup(drink)
+        body.arm(look, from: CGPoint(x: -9, y: -26), to: hand, near: true)
+    } else if flyer {
+        // Held out in front, where the cup will be once they buy one.
+        let hand = CGPoint(x: 21 - 1.2 * swing, y: -10 - 2 * lift)
+        body.at(hand.x, hand.y, 0.16).sheet()
         body.arm(look, from: CGPoint(x: -9, y: -26), to: hand, near: true)
     } else {
         let hand = CGPoint(x: -3 - 21 * swing, y: 6 - 7 * abs(swing) - 3 * swing)
@@ -375,6 +380,12 @@ private struct WalkerPen {
         }
     }
 
+    func sheet() {
+        shape(lemon) { p in
+            p.start(-7, -20); p.go(11, -20); p.go(11, 5); p.go(-7, 5)
+        }
+        for y in [-14.0, -8, -2] { arc(-3, y, 2, y, y > -4 ? 3 : 7, y, ink, 1.7) }
+    }
     func cup(_ flavor: String) {
         let fill = flavor == "mint" ? dye(0x47d5a2) : flavor == "strawberry" ? dye(0xff6b8a) : lemon
         arc(-6, -20, 1, -21, 3, -3, ink, 4)
