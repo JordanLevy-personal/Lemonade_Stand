@@ -369,7 +369,10 @@ describe('what the player is told', () => {
     const cut = playDay(start, { plan:{ ...base, noon:{ kind:'price', price:1.5 } }, pick:null })
     const { noon } = aftermath(cut, cut.history[0])
     expect(noon!.title).toBe('You cut the price to $1.50')
-    expect(noon!.gain).toBeCloseTo(cut.history[0].results[0].revenue - held.history[0].results[0].revenue, 5)
+    // Extra sales, less the ingredients they used up.
+    const value = ({ history: [day] }: Season) => day.results[0].revenue - day.results[0].quote.spend +
+      (['lemons','sugar','ice'] as const).reduce((n,k) => n + day.results[0].stand.inventory[k] * day.market.prices[k], 0)
+    expect(noon!.gain).toBeCloseTo(value(cut) - value(held), 1)
     expect(aftermath(held, held.history[0]).noon).toMatchObject({ title:'You held at noon', gain:null })
   })
 

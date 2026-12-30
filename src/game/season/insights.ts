@@ -6,12 +6,12 @@ import { announcement, applyPick, batchLimit, gearFor, isPerson, prepareOrder, p
 import { ants, antRisk, cooling, spoilage, storage, storeOvernight } from './storage'
 import type { Day, Season } from './season'
 import { flavors } from './types'
-import type { Equipment, NoonCall, Perk, Plan, Stand } from './types'
+import type { DayResult, Equipment, NoonCall, Perk, Plan, Stand } from './types'
 
 const keys = ['lemons', 'sugar', 'ice'] as const
-const cents = (n: number) => Math.round(n * 100) / 100
-const dollars = (n: number) => '$' + n.toFixed(2)
-const people = (n: number) => n === 1 ? '1 person' : n + ' people'
+export const cents = (n: number) => Math.round(n * 100) / 100
+export const dollars = (n: number) => '$' + n.toFixed(2)
+export const people = (n: number) => n === 1 ? '1 person' : n + ' people'
 const mix = (plan: Plan) => keys.map(k => plan.recipe[k]).join(' / ')
 const average = (samples: Recipe[]) => keys.map(k =>
   (samples.reduce((n,taste) => n + taste[k],0) / samples.length).toFixed(1)).join(' / ')
@@ -192,15 +192,22 @@ export function accounts(run: Season, seat = 0) {
 
 // Run the day again with one thing changed. Discounts and purchases stay as
 // they were, and exactly the same people come by in the same order.
-function again(run: Season, day: Day, seat: number, mode: 'normal' | 'withoutPlayerBoosts', noon?: NoonCall) {
+export function again(run: Season, day: Day, seat: number, mode: 'normal' | 'withoutPlayerBoosts', noon?: NoonCall, change: Partial<Stand> = {}) {
   const stands: Stand[] = day.starting.map((s,i) => {
     const before = applyPick(s,day.picks[i],variants[run.config.variant].price)
     const { stand,plan } = day.results[i]
-    return { ...before, pitcher:stand.pitcher, perks:stand.perks, cash:cents(before.cash-purchaseCost(plan)) }
+    return { ...before, pitcher:stand.pitcher, perks:stand.perks, cash:cents(before.cash-purchaseCost(plan)), ...(i === seat ? change : {}) }
   })
   const plans = day.results.map((r,i) => noon && i === seat ? { ...r.plan, noon } : r.plan)
-  return { ready: stands[seat], result: resolveDay(run.config.seed, day.market, stands, plans, mode, false, seat).results[seat] }
+  return { ready: stands[seat], result: resolveDay(run.config.seed, day.market, stands, plans, mode, day.market.day === run.config.days, seat).results[seat] }
 }
+
+// What a day's trade was worth, with the stock still on hand in the morning
+// valued at today's prices. After the last close stock is worth nothing.
+export function dayValue(run: Season, day: Day, r: DayResult) {
+  return r.revenue - r.quote.spend + (day.market.day === run.config.days ? 0 : pantryValue(day, r))
+}
+const pantryValue = (day: Day, r: DayResult) => keys.reduce((sum,k) => sum + r.stand.inventory[k] * day.market.prices[k], 0)
 
 // What the panel may say at noon. Every number here is something anybody
 // could count from the boardwalk. Budgets and tastes stay with the customers.
@@ -244,13 +251,15 @@ export function aftermath(run: Season, day: Day, seat = 0) {
   if (me.noon && call?.kind === 'hold') noon = { title: 'You held at noon', detail: sales(after) + '.', gain: null }
   if (me.noon && call && call.kind !== 'hold') {
     const { result } = again(run, day, seat, 'normal', { kind: 'hold' })
+    const carried = call.kind === 'more' && day.market.day < run.config.days ? cents(pantryValue(day, me) - pantryValue(day, result)) : 0
     const held = { sold: result.sold - me.noon.sold, revenue: cents(result.revenue - me.noon.sold * me.plan.price) }
     noon = {
       title: call.kind === 'more' ? 'You made ' + call.cups + ' more for ' + dollars(me.noon.spend) :
         'You ' + (call.price < me.plan.price ? 'cut' : call.price > me.plan.price ? 'raised' : 'kept') + ' the price ' +
           (call.price === me.plan.price ? 'at ' : 'to ') + dollars(call.price),
-      detail: sales(after) + '. Holding would have sold ' + (held.sold ? held.sold + ' for ' + dollars(held.revenue) : 'none') + '.',
-      gain: cents(after.revenue - me.noon.spend - held.revenue),
+      detail: sales(after) + '. Holding would have sold ' + (held.sold ? held.sold + ' for ' + dollars(held.revenue) : 'none') + '.' +
+        (carried > 0 ? ' You kept ' + dollars(carried) + ' of the ingredients for tomorrow.' : ''),
+      gain: cents(dayValue(run, day, me) - dayValue(run, day, result)),
     }
   }
   const guests = day.visits.filter(v => v.flyer === seat)

@@ -182,8 +182,8 @@ private fun Breakdown(report: RunReport, catalog: Catalog) {
     Pair("Supplies, gear & fees", dollars(sales - report.profit))
     val power = days.sumOf { it.me.balance?.power ?: 0.0 }
     val spoilage = days.sumOf { it.me.balance?.spoiled ?: 0.0 }
-    if (power > 0) Pair("Of that, refrigeration", dollars(power))
-    if (spoilage > 0) Pair("Of that, spoiled stock", dollars(spoilage))
+    if (power > 0) Pair("Including electricity", dollars(power))
+    if (spoilage > 0) Pair("Including spoiled stock", dollars(spoilage))
     Pair("Net profit", delta(report.profit), color = earningsColor(report.profit))
     Pair("Best cash day", "Day ${report.best.market.day} · ${delta(report.best.me.cashChange)}")
     Pair("Customer satisfaction", if (report.sold == 0) "No sales" else "${(report.satisfaction * 100).roundToInt()}%")

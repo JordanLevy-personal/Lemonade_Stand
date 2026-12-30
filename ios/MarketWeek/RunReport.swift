@@ -3,6 +3,21 @@ import Foundation
 // Read the same resolved ledger the player can export. A report never
 // advances a day or re-simulates a historical market using newer rules.
 struct RunReport: Decodable {
+    // Every dollar a stand took or spent, and what each choice was worth.
+    // Worked out by the game, so web and phone always agree. Ledgers saved
+    // before build 11 don't have one.
+    struct Review: Decodable {
+        struct Books: Decodable {
+            let name: String
+            let sold, made: Int
+            let price: Double?
+            let start, sales, stock, gear, upgrades, flyers, scouting, power, cash: Double
+        }
+        struct Finding: Decodable { let title, detail: String; let value: Double? }
+        let books: [Books]
+        let why: String
+        let choices: [Finding]
+    }
     struct Result: Decodable {
         struct Cost: Decodable { let unitCost: Double; let available: Int }
         struct Noon: Decodable { let price: Double }
@@ -20,6 +35,7 @@ struct RunReport: Decodable {
             if let sales { return sales[flavor,default:0] }
             return plan.flavor == flavor ? sold : 0
         }
+        var left: Int { quote.available - sold }
         var cashChange: Double { stand.cash - starting.cash }
         var profit: Double { balance?.profit ?? (cashChange * 100).rounded() / 100 }
         // What a cup really went for, across both halves of the day.
@@ -38,6 +54,7 @@ struct RunReport: Decodable {
     let rivals: [String]
     let rules: Int?
     let daysPlayed: [Day]
+    let review: Review?
     var setup: Setup { Setup(seed:seed, variant:variant, days:days, rivals:rivals, rules:rules) }
     var finish: Day { daysPlayed[daysPlayed.count - 1] }
     var standings: [Stand] {
@@ -75,6 +92,7 @@ struct RunReport: Decodable {
         return "\(dollars(abs(me.cash - rival.cash))) \(won ? "ahead of" : "behind") \(rival.name)"
     }
     var highlight: String {
+        if let why = review?.why, !why.isEmpty { return why }
         if let rival = bestRival, let other = finish.stands.first(where: { $0.stand.name == rival.name }) {
             let gap = finish.me.starting.cash - other.starting.cash
             if gap < 0 && won {

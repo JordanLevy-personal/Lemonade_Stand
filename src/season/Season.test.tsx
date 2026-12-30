@@ -89,7 +89,7 @@ it('allows solo practice, no upgrades, and replay with different rules', () => {
   expect(report.getByRole('button',{name:'Next report day'})).toBeDisabled()
   click(/^Reputation$/)
   expect(report.queryByRole('figure',{name:'Reputation'})).toBeNull()
-  expect(localStorage.getItem('lemonade.report-panels')).toBe('["Cash","Price & cost","Profit"]')
+  expect(localStorage.getItem('lemonade.report-panels')).toBe('["Cash","Price","Cups","Profit"]')
   click(/^Previous report day$/)
   expect(report.getByText(/^Day 6 ·/)).toBeTruthy()
   click(/^Next report day$/)

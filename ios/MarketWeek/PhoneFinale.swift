@@ -46,8 +46,9 @@ struct ReportPage<Actions: View, Extras: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var arrived = false
     @State private var selected: Int?
+    @State private var seat = 0
     // A player's own choice of graphs, kept between runs.
-    @AppStorage("reportPanels") private var chosen = ReportPanel.everything
+    @AppStorage("reportGraphs") private var chosen = ReportPanel.everything
     private var panels: [ReportPanel] { ReportPanel.chosen(chosen) }
     private var wide: Bool { sizeClass == .compact }
     private var day: RunReport.Day { report.daysPlayed[(selected ?? report.days) - 1] }
@@ -131,6 +132,10 @@ struct ReportPage<Actions: View, Extras: View>: View {
 
     private var details: some View {
         VStack(alignment:.leading,spacing:12) {
+            if let review = report.review {
+                ReportBooks(review:review)
+                Divider()
+            }
             HStack {
                 Text("Market #\(String(report.seed))").font(face(19,.black))
                 Spacer()
@@ -159,48 +164,26 @@ struct ReportPage<Actions: View, Extras: View>: View {
                 Button { selected = day.market.day + 1 } label: { Image(systemName:"chevron.right") }
                     .disabled(day.market.day == report.days).accessibilityLabel("Next day")
             }.buttonStyle(Press())
-            readout
-            ReportCharts(report:report,panels:panels,selection:$selected)
-            ForEach(day.stands.indices,id:\.self) { i in
-                let result = day.stands[i]
-                VStack(spacing:1) {
-                    HStack(spacing:8) {
-                        ReportCharts.key(i)
-                        Text(result.stand.name).font(face(16,.heavy))
-                        Spacer(minLength:1)
-                        Text(delta(result.profit)).foregroundStyle(earningsColor(result.profit))
-                        Text(dollars(result.stand.cash)).font(face(17,.heavy)).frame(minWidth:74,alignment:.trailing)
-                    }
-                    Text(result.plan.cups == 0 ? "Closed" : "\(result.sold)/\(result.quote.available) \(result.plan.drinkNames) · \(result.posted)")
-                        .font(face(14,.medium)).frame(maxWidth:.infinity,alignment:.leading).padding(.leading,30)
-                }.lineLimit(1).minimumScaleFactor(0.7).accessibilityElement(children:.combine)
-            }
+            HStack(spacing:5) {
+                ForEach(day.stands.indices,id:\.self) { i in
+                    Button { seat = i } label: {
+                        HStack(spacing:5) {
+                            RoundedRectangle(cornerRadius:2).fill(ReportCharts.inks[i]).frame(width:11,height:11)
+                                .overlay { RoundedRectangle(cornerRadius:2).stroke(.white,lineWidth:seat == i ? 1.5 : 0) }
+                            Text(day.stands[i].stand.name)
+                        }.frame(maxWidth:.infinity)
+                    }.buttonStyle(Press(active:seat == i,compact:true))
+                        .accessibilityHint("Shows this stand’s day and graphs")
+                        .accessibilityAddTraits(seat == i ? .isSelected : [])
+                }
+            }.lineLimit(1).minimumScaleFactor(0.75)
+            DayDetail(result:day.stands[seat],catalog:catalog)
+            ReportCharts(report:report,panels:panels,seat:seat,selection:$selected)
             Divider()
             breakdown
             HStack { extras() }.buttonStyle(Press(compact:true))
                 .lineLimit(1).minimumScaleFactor(0.75)
         }.padding(.horizontal,16).padding(.top,14).padding(.bottom,20)
-    }
-
-    private var readout: some View {
-        let me = day.me
-        let price = me.averagePrice
-        let cost = me.plan.cups == 0 ? nil : me.quote.unitCost
-        let margin = price.flatMap { p in cost.map { p - $0 } }
-        return LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:4),count:3),spacing:6) {
-            fact("Cash",dollars(me.stand.cash))
-            fact("Price",price.map(dollars) ?? "Closed")
-            fact("Cost",cost.map(dollars) ?? "—")
-            fact("Margin",margin.map(delta) ?? "—")
-            fact("Profit",delta(me.profit),earningsColor(me.profit))
-            fact("Rep","\(Int(me.stand.reputation))")
-        }.padding(.vertical,8).background(Color.mintWash,in:RoundedRectangle(cornerRadius:12))
-    }
-    private func fact(_ title: String, _ value: String, _ color: Color = .darkPine) -> some View {
-        VStack(spacing:0) {
-            Text(title).font(face(13))
-            Text(value).font(face(17,.heavy)).foregroundStyle(color)
-        }.lineLimit(1).minimumScaleFactor(0.75).accessibilityElement(children:.combine)
     }
 
     private func row(_ title: String, _ value: String) -> some View {
@@ -213,21 +196,19 @@ struct ReportPage<Actions: View, Extras: View>: View {
 
     @ViewBuilder private var breakdown: some View {
         let days = report.daysPlayed
-        let sales = days.reduce(0) { $0 + $1.me.revenue }
         Text("Your \(report.days) days").font(face(21,.black))
-        row("Sales",dollars(sales))
-        row("Supplies, gear & fees",dollars(sales - report.profit))
-        let power = days.reduce(0.0) { $0 + ($1.me.balance?.power ?? 0) }
-        let spoilage = days.reduce(0.0) { $0 + ($1.me.balance?.spoiled ?? 0) }
-        if power > 0 { row("Of that, refrigeration",dollars(power)) }
-        if spoilage > 0 { row("Of that, spoiled stock",dollars(spoilage)) }
-        row("Net profit",delta(report.profit)).foregroundStyle(earningsColor(report.profit))
+        if report.review == nil {
+            let sales = days.reduce(0) { $0 + $1.me.revenue }
+            row("Sales",dollars(sales))
+            row("Everything you spent",dollars(sales - report.profit))
+            row("Net profit",delta(report.profit)).foregroundStyle(earningsColor(report.profit))
+        }
         row("Best cash day","Day \(report.best.market.day) · \(delta(report.best.me.cashChange))")
         row("Customer satisfaction",report.sold == 0 ? "No sales" : "\(Int((report.satisfaction * 100).rounded()))%")
         row("Returning purchases",String(days.reduce(0) { $0 + $1.me.returning }))
-        row("Missed after sellout",String(days.reduce(0) { $0 + $1.me.soldOut }))
-        row("Chose a rival",String(days.reduce(0) { $0 + $1.me.lostToRival }))
-        row("Price too high",String(days.reduce(0) { $0 + $1.me.tooPricey }))
+        row("Came after you sold out",String(days.reduce(0) { $0 + $1.me.soldOut }))
+        row("Chose another stand",String(days.reduce(0) { $0 + $1.me.lostToRival }))
+        row("Found you too pricey",String(days.reduce(0) { $0 + $1.me.tooPricey }))
         Divider()
         Text("Cups sold by flavor").font(face(19,.heavy))
         ForEach(["classic","strawberry","mint"],id:\.self) { flavor in
@@ -251,5 +232,105 @@ struct ReportPage<Actions: View, Extras: View>: View {
                 }
             }
         }
+    }
+}
+
+/// Every stand's money, side by side, and what each of your choices did.
+struct ReportBooks: View {
+    typealias Books = RunReport.Review.Books
+    let review: RunReport.Review
+    private struct Row { let label: String; let show: Bool; let text: (Books) -> String }
+    private var rows: [Row] {
+        func spent(_ label: String, _ key: KeyPath<Books,Double>) -> Row {
+            Row(label:label,show:review.books.contains { $0[keyPath:key] > 0 }) { dollars(-$0[keyPath:key]) }
+        }
+        return [
+            Row(label:"Cups sold",show:true) { String($0.sold) },
+            Row(label:"Cups made",show:true) { String($0.made) },
+            Row(label:"Average price",show:true) { $0.price.map(dollars) ?? "—" },
+            Row(label:"Starting cash",show:true) { dollars($0.start) },
+            Row(label:"Sales",show:true) { dollars($0.sales) },
+            spent("Ingredients",\.stock), spent("Gear",\.gear), spent("Upgrades",\.upgrades), spent("Flyers",\.flyers),
+            spent("Scouting",\.scouting), spent("Electricity",\.power),
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("Where the money went").font(face(21,.black)).accessibilityAddTraits(.isHeader)
+            Grid(alignment:.trailing,horizontalSpacing:5,verticalSpacing:6) {
+                GridRow {
+                    Text("").gridColumnAlignment(.leading)
+                    ForEach(review.books.indices,id:\.self) { i in
+                        HStack(spacing:4) {
+                            RoundedRectangle(cornerRadius:2).fill(ReportCharts.inks[i]).frame(width:9,height:9)
+                            Text(review.books[i].name)
+                        }.font(face(15,.heavy))
+                    }
+                }
+                ForEach(rows.filter(\.show),id:\.label) { row in line(row.label,row.text,.semibold) }
+                Divider()
+                line("Final cash",{ dollars($0.cash) },.heavy)
+            }.font(face(14,.medium))
+            if !review.choices.isEmpty {
+                Divider()
+                VStack(alignment:.leading,spacing:3) {
+                    Text("What your choices did").font(face(21,.black)).accessibilityAddTraits(.isHeader)
+                    Text("Each day played again without that choice, with the same people walking by.").font(face(14,.medium))
+                }.fixedSize(horizontal:false,vertical:true)
+                ForEach(review.choices,id:\.title) { choice in
+                    VStack(alignment:.leading,spacing:1) {
+                        HStack {
+                            Text(choice.title)
+                            Spacer()
+                            if let value = choice.value { Text(delta(value)).foregroundStyle(earningsColor(value)) }
+                        }.font(face(16,.heavy))
+                        Text(choice.detail).font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+                    }.accessibilityElement(children:.combine)
+                }
+            }
+        }
+    }
+    private func line(_ label: String, _ text: @escaping (Books) -> String, _ weight: Font.Weight) -> some View {
+        GridRow {
+            Text(label).font(face(14,weight == .heavy ? .heavy : .medium)).lineLimit(1).minimumScaleFactor(0.8)
+            ForEach(review.books.indices,id:\.self) { i in
+                Text(text(review.books[i])).font(face(13,weight)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }.accessibilityElement(children:.combine)
+    }
+}
+
+/// What a stand did on one day. The market is over, so nothing is held back.
+struct DayDetail: View {
+    let result: RunReport.Result
+    let catalog: Catalog
+    private static let gear = ["cooler":"Refrigerator","fridge":"Fridge","chest":"Freezer","jars":"Sealed jars",
+                               "pitcher":"Second pitcher","tasting":"Tasting kit"]
+
+    var body: some View {
+        let plan = result.plan
+        VStack(alignment:.leading,spacing:3) {
+            HStack {
+                Text(plan.cups == 0 ? "Closed" : "\(result.sold)/\(result.quote.available) \(plan.drinkNames)")
+                Spacer(minLength:4)
+                if plan.cups > 0 { Text(result.posted) }
+            }.font(face(16,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
+            Group {
+                if plan.cups > 0 {
+                    Text("Mix \(amount(plan.recipe.lemons)) lemons, \(amount(plan.recipe.sugar)) sugar, \(amount(plan.recipe.ice)) ice" +
+                         (result.sold > 0 ? " · \(Int((result.satisfaction * 100).rounded()))% happy" : ""))
+                    Text("\(result.lostToRival) chose another stand · \(result.tooPricey) found it too pricey · \(result.soldOut) came after it sold out")
+                }
+                let bought = [plan.equipment.flatMap { Self.gear[$0] },plan.flyer.map { "\($0.capitalized) flyers" }].compactMap { $0 }
+                if !bought.isEmpty { Text("Bought \(bought.joined(separator:" and "))") }
+                if let perks = result.stand.perks, !perks.isEmpty {
+                    Text("Upgrades: " + perks.map { catalog.perks[$0]?.name ?? $0 }.joined(separator:", "))
+                }
+            }.font(face(14,.medium)).fixedSize(horizontal:false,vertical:true)
+        }
+        .frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,12).padding(.vertical,9)
+        .background(Color.mintWash,in:RoundedRectangle(cornerRadius:12))
+        .accessibilityElement(children:.combine)
     }
 }

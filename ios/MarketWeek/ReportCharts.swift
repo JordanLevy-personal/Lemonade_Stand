@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 enum ReportPanel: String, CaseIterable {
-    case cash = "Cash", price = "Price & cost", profit = "Profit", reputation = "Rep"
+    case cash = "Cash", price = "Price", cups = "Cups", profit = "Profit", reputation = "Rep"
     static let everything = join(allCases)
     private static func join(_ panels: [ReportPanel]) -> String { panels.map(\.rawValue).joined(separator:"|") }
     static func chosen(_ saved: String) -> [ReportPanel] {
@@ -30,28 +30,36 @@ func reportScale(_ values: [Double]) -> [Double] {
     return (first...last).map { (Double($0) * step * 100).rounded() / 100 }
 }
 
+/// Ratings move a few points at a time, so the scale fits them closely.
+func reputationScale(_ values: [Double]) -> [Double] {
+    reportScale(values + [max(0,(values.max() ?? 0) - 3)])
+}
+
 /// Graphs stacked over the same days. Each keeps its own single scale, and
 /// one line reads them all.
 struct ReportCharts: View {
     let report: RunReport
     let panels: [ReportPanel]
+    let seat: Int
     @Binding var selection: Int?
     static let inks = [Color(rgb:0x04644f),Color(rgb:0xbd3054),Color(rgb:0x275bc6),Color(rgb:0x874803)]
     private static let dashes: [[CGFloat]] = [[],[5,3],[2,3],[8,3,2,3]]
     private var day: Int { selection ?? report.days }
 
     /// The same ink and dash as a stand's line.
-    static func key(_ seat: Int) -> some View {
-        Path { p in p.move(to:CGPoint(x:0,y:4)); p.addLine(to:CGPoint(x:22,y:4)) }
-            .stroke(inks[seat],style:StrokeStyle(lineWidth:4,dash:dashes[seat])).frame(width:22,height:8).accessibilityHidden(true)
+    static func key(_ seat: Int, width: CGFloat = 22) -> some View {
+        Path { p in p.move(to:CGPoint(x:0,y:4)); p.addLine(to:CGPoint(x:width,y:4)) }
+            .stroke(inks[seat],style:StrokeStyle(lineWidth:4,dash:dashes[seat])).frame(width:width,height:8).accessibilityHidden(true)
     }
 
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
             ForEach(panels,id:\.self) { panel in
                 VStack(alignment:.leading,spacing:9) {
-                    (Text(title(panel)).font(face(15,.heavy)) + Text(" " + note(panel)).font(face(14,.medium)))
-                        .lineLimit(1).minimumScaleFactor(0.75)
+                    ViewThatFits(in:.horizontal) {
+                        HStack(spacing:10) { heading(panel); Spacer(minLength:0); values(panel).fixedSize() }
+                        VStack(alignment:.leading,spacing:2) { heading(panel); values(panel) }
+                    }
                     chart(panel).frame(height:height(panel) + (panel == panels.last ? 18 : 0))
                 }
             }
@@ -64,29 +72,61 @@ struct ReportCharts: View {
         }
     }
 
+    private var results: [RunReport.Result] { report.daysPlayed.map { $0.stands[seat] } }
+    private var today: RunReport.Result { results[day-1] }
     private var spoken: String {
-        let me = report.daysPlayed[day-1].me
-        return "Day \(day), cash \(dollars(me.stand.cash)), profit \(delta(me.profit))"
+        let everyone = report.daysPlayed[day-1].stands.map {
+            "\($0.stand.name) cash \(dollars($0.stand.cash)), reputation \(Int($0.stand.reputation))"
+        }.joined(separator:". ")
+        return "Day \(day). \(today.stand.name) profit \(delta(today.profit)), \(today.sold) of \(today.quote.available) cups sold. \(everyone)"
+    }
+    private func heading(_ panel: ReportPanel) -> some View {
+        (Text(title(panel)).font(face(15,.heavy)) + Text(note(panel)).font(face(14,.medium))).lineLimit(1).minimumScaleFactor(0.75)
+    }
+    /// The selected day's numbers, so nobody has to read them off an axis.
+    private func values(_ panel: ReportPanel) -> some View {
+        HStack(spacing:10) {
+            switch panel {
+            case .cash, .reputation:
+                ForEach(report.finish.stands.indices,id:\.self) { i in
+                    let stand = report.daysPlayed[day-1].stands[i].stand
+                    HStack(spacing:4) {
+                        Self.key(i,width:17)
+                        Text(panel == .cash ? dollars(stand.cash) : String(Int(stand.reputation)))
+                    }
+                }
+            case .price:
+                if let price = today.averagePrice {
+                    Text(dollars(price)).foregroundStyle(Self.inks[0])
+                    Text(dollars(today.quote.unitCost) + " cost").foregroundStyle(Self.inks[3])
+                } else { Text("Closed") }
+            case .cups: Text(today.plan.cups == 0 ? "Closed" : "\(today.sold) sold, \(today.left) left")
+            case .profit: Text(delta(today.profit)).foregroundStyle(earningsColor(today.profit))
+            }
+        }.font(face(14,.heavy)).lineLimit(1).minimumScaleFactor(0.75)
     }
     private func title(_ panel: ReportPanel) -> String {
         switch panel {
         case .cash: "Cash"
-        case .price: "Price and cost per cup"
+        case .price: "Price and cost"
+        case .cups: "Cups"
         case .profit: "Profit"
         case .reputation: "Reputation"
         }
     }
     private func note(_ panel: ReportPanel) -> String {
-        switch panel {
-        case .cash: report.finish.stands.count > 1 ? "every stand" : "at closing"
-        case .price: "the gap is your margin"
-        case .profit: "each day, after waste and gear"
-        case .reputation: "out of 100"
+        let owner = seat == 0 ? "yours" : today.stand.name
+        return switch panel {
+        case .cash: " at closing"
+        case .price: " per cup, \(owner)"
+        case .cups, .profit: ", \(owner)"
+        case .reputation: ""
         }
     }
     private func height(_ panel: ReportPanel) -> CGFloat {
         switch panel {
         case .cash: 132
+        case .reputation: 124
         case .price: 100
         default: 84
         }
@@ -96,14 +136,15 @@ struct ReportCharts: View {
         switch panel {
         case .cash: return reportScale([0] + days.flatMap { $0.stands.map(\.stand.cash) })
         case .price:
-            let open = days.map(\.me).filter { $0.plan.cups > 0 }
+            let open = results.filter { $0.plan.cups > 0 }
             return reportScale(open.isEmpty ? [0] : open.flatMap { [$0.averagePrice!,$0.quote.unitCost] })
-        case .profit: return reportScale([0] + days.map(\.me.profit))
-        case .reputation: return [0,50,100]
+        case .profit: return reportScale([0] + results.map(\.profit))
+        case .cups: return reportScale([0] + results.map { Double($0.quote.available) })
+        case .reputation: return reputationScale(days.flatMap { $0.stands.map(\.stand.reputation) })
         }
     }
     private func label(_ n: Double, _ panel: ReportPanel) -> String {
-        if panel == .reputation { return String(Int(n)) }
+        if panel == .reputation || panel == .cups { return String(Int(n)) }
         return (n < 0 ? "−$" : "$") + (n == n.rounded() ? String(Int(abs(n))) : String(format:"%.2f",abs(n)))
     }
 
@@ -160,35 +201,46 @@ struct ReportCharts: View {
         case .reputation: everyone(\.stand.reputation)
         case .profit:
             RuleMark(y:.value("Even",0)).lineStyle(StrokeStyle(lineWidth:1)).foregroundStyle(Color(rgb:0x826344))
-            ForEach(report.daysPlayed,id:\.market.day) { d in
-                BarMark(x:.value("Day",d.market.day),y:.value("Profit",d.me.profit),width:.fixed(report.days > 14 ? 7 : report.days > 7 ? 13 : 22))
-                    .foregroundStyle(d.me.profit < 0 ? Color(rgb:0xb02b43) : Self.inks[0]).opacity(d.market.day == day ? 1 : 0.55)
+            ForEach(1...report.days,id:\.self) { d in
+                let profit = results[d-1].profit
+                BarMark(x:.value("Day",d),y:.value("Profit",profit),width:bar)
+                    .foregroundStyle(profit < 0 ? Color(rgb:0xb02b43) : Self.inks[0]).opacity(d == day ? 1 : 0.55)
+            }
+        case .cups:
+            ForEach(1...report.days,id:\.self) { d in
+                let r = results[d-1]
+                BarMark(x:.value("Day",d),yStart:.value("Cups",0),yEnd:.value("Cups",r.sold),width:bar)
+                    .foregroundStyle(Self.inks[0]).opacity(d == day ? 1 : 0.55)
+                BarMark(x:.value("Day",d),yStart:.value("Cups",r.sold),yEnd:.value("Cups",r.quote.available),width:bar)
+                    .foregroundStyle(Color(rgb:0xe3a63c)).opacity(d == day ? 1 : 0.55)
             }
         case .price:
-            ForEach(report.daysPlayed.filter { $0.me.plan.cups > 0 },id:\.market.day) { d in
-                let price = d.me.averagePrice!, cost = d.me.quote.unitCost
-                AreaMark(x:.value("Day",d.market.day),yStart:.value("Cost",min(price,cost)),yEnd:.value("Price",max(price,cost)))
+            ForEach((1...report.days).filter { results[$0-1].plan.cups > 0 },id:\.self) { d in
+                let price = results[d-1].averagePrice!, cost = results[d-1].quote.unitCost
+                AreaMark(x:.value("Day",d),yStart:.value("Cost",min(price,cost)),yEnd:.value("Price",max(price,cost)))
                     .foregroundStyle(Self.inks[0].opacity(0.16))
-                LineMark(x:.value("Day",d.market.day),y:.value("Dollars",cost),series:.value("Line","Cost"))
+                LineMark(x:.value("Day",d),y:.value("Dollars",cost),series:.value("Line","Cost"))
                     .foregroundStyle(Self.inks[3]).lineStyle(StrokeStyle(lineWidth:2,dash:[5,3]))
-                LineMark(x:.value("Day",d.market.day),y:.value("Dollars",price),series:.value("Line","Price"))
+                LineMark(x:.value("Day",d),y:.value("Dollars",price),series:.value("Line","Price"))
                     .foregroundStyle(Self.inks[0]).lineStyle(StrokeStyle(lineWidth:3))
-                PointMark(x:.value("Day",d.market.day),y:.value("Dollars",price)).foregroundStyle(Self.inks[0]).symbolSize(d.market.day == day ? 60 : 14)
-                PointMark(x:.value("Day",d.market.day),y:.value("Dollars",cost)).foregroundStyle(Self.inks[3]).symbolSize(d.market.day == day ? 44 : 10)
+                PointMark(x:.value("Day",d),y:.value("Dollars",price)).foregroundStyle(Self.inks[0]).symbolSize(d == day ? 60 : 14)
+                PointMark(x:.value("Day",d),y:.value("Dollars",cost)).foregroundStyle(Self.inks[3]).symbolSize(d == day ? 44 : 10)
             }
         }
     }
+    private var bar: MarkDimension { .fixed(report.days > 14 ? 7 : report.days > 7 ? 13 : 22) }
 
-    // Draw your line last, on top of the others.
+    // Draw your line last, on top of the others. The stand being inspected is
+    // the thick one.
     private func everyone(_ value: KeyPath<RunReport.Result,Double>) -> some ChartContent {
-        ForEach(Array(report.finish.stands.indices.reversed()),id:\.self) { seat in
+        ForEach(Array(report.finish.stands.indices.reversed()),id:\.self) { i in
             ForEach(report.daysPlayed,id:\.market.day) { d in
-                LineMark(x:.value("Day",d.market.day),y:.value("Value",d.stands[seat][keyPath:value]),series:.value("Stand",seat))
-                    .foregroundStyle(Self.inks[seat])
-                    .lineStyle(StrokeStyle(lineWidth:seat == 0 ? 3.2 : 1.9,lineJoin:.round,dash:Self.dashes[seat]))
+                LineMark(x:.value("Day",d.market.day),y:.value("Value",d.stands[i][keyPath:value]),series:.value("Stand",i))
+                    .foregroundStyle(Self.inks[i])
+                    .lineStyle(StrokeStyle(lineWidth:i == seat ? 3.2 : 1.9,lineJoin:.round,dash:Self.dashes[i]))
             }
-            PointMark(x:.value("Day",day),y:.value("Value",report.daysPlayed[day-1].stands[seat][keyPath:value]))
-                .foregroundStyle(Self.inks[seat]).symbolSize(seat == 0 ? 60 : 30)
+            PointMark(x:.value("Day",day),y:.value("Value",report.daysPlayed[day-1].stands[i][keyPath:value]))
+                .foregroundStyle(Self.inks[i]).symbolSize(i == seat ? 60 : 30)
         }
     }
 }

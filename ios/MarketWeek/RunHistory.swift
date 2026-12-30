@@ -91,7 +91,7 @@ struct RunHistory: View {
         let day = run.daysPlayed[(previewDay ?? run.days)-1]
         return VStack(alignment:.leading,spacing:10) {
             Text("Cash after day \(day.market.day)").font(face(17,.heavy))
-            ReportCharts(report:run,panels:[.cash],selection:$previewDay)
+            ReportCharts(report:run,panels:[.cash],seat:0,selection:$previewDay)
             LazyVGrid(columns:[GridItem(.adaptive(minimum:136))],alignment:.leading) {
                 ForEach(day.stands.indices,id:\.self) { i in
                     let stand = day.stands[i].stand

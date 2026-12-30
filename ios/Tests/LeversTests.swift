@@ -128,6 +128,14 @@ final class LeversTests: XCTestCase {
             XCTAssertEqual(report.daysPlayed.reduce(0) { $0 + $1.stands[seat].profit },
                            report.finish.stands[seat].stand.cash - 20,accuracy:0.005)
         }
+        let review = try XCTUnwrap(report.review)
+        XCTAssertEqual(review.books.map(\.name),report.finish.stands.map(\.stand.name))
+        for (books,finish) in zip(review.books,report.finish.stands) {
+            let spent = books.stock + books.gear + books.upgrades + books.flyers + books.scouting + books.power
+            XCTAssertEqual(books.start + books.sales - spent,finish.stand.cash,accuracy:0.005)
+        }
+        XCTAssertEqual(report.highlight,review.why)
+        XCTAssertTrue(review.choices.contains { $0.title == "Noon calls" })
         XCTAssertEqual(store.game?.ledger.map(\.posted),report.daysPlayed.map(\.me.posted))
         XCTAssertNil(store.error)
     }
@@ -183,10 +191,13 @@ final class LeversTests: XCTestCase {
         XCTAssertEqual(reportScale([-3.9,8]),[-5,0,5,10])
         XCTAssertEqual(reportScale([1.02,2.75]),[1,2,3])
         XCTAssertEqual(reportScale([2,2]).count,2)
+        // Close ratings get a close scale, in whole points.
+        XCTAssertEqual(reputationScale([51,66,68,61]),[50,60,70])
+        XCTAssertEqual(reputationScale([50,50]),[47,48,49,50])
         XCTAssertEqual(ReportPanel.chosen(""),ReportPanel.allCases)
         let two = ReportPanel.toggled(.cash,in:ReportPanel.toggled(.reputation,in:ReportPanel.everything))
-        XCTAssertEqual(ReportPanel.chosen(two),[.price,.profit])
-        let one = ReportPanel.toggled(.price,in:two)
+        XCTAssertEqual(ReportPanel.chosen(two),[.price,.cups,.profit])
+        let one = ReportPanel.toggled(.cups,in:ReportPanel.toggled(.price,in:two))
         XCTAssertEqual(ReportPanel.toggled(.profit,in:one),one)
     }
 }

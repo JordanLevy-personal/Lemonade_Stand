@@ -181,6 +181,8 @@ struct Stand: Decodable {
     let name: String
     let cash, reputation: Double
     let inventory: Ingredients
+    // Only a ledger lists them.
+    let perks: [String]?
     // The character somebody chose in a room. Rivals are drawn by name.
     let seller: String?
     var portrait: String { seller ?? name }
