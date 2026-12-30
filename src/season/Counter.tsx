@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { RangeSliderField } from '../RangeSliderField'
 import { Outlook, WeatherMark } from './Weather'
+import { EventMark } from './Scenery'
+import { newsFor } from '../game/season/events'
 import { morning } from '../game/season/insights'
 import { emptyInventory } from '../game/engine'
 import { prepareOrder, drawDays, fitPlan, offersFor, today, variants } from '../game/season/season'
@@ -52,6 +54,7 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
   const reports = useRef<HTMLDivElement>(null)
   const originalSplit = useRef<Plan['second']>(undefined)
   const market = today(run)
+  const news = newsFor(market)
   const offers = offersFor(run, run.stands[0])
   const choosing = !!offers.length && pick === undefined
   const fee = variants[run.config.variant].price
@@ -70,7 +73,7 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
     !cups ? 'Closed today. Gear, scouting and power still cost cash.' :
     price < bill.unitCost ? 'This price is below today’s cost per cup.' :
     market.day === run.config.days ? 'Final day. Unused supplies have no cash value.' :
-    cups > market.visitors + (stand.invited?.high ?? 0) ? 'More cups than visitors. Leftovers may spoil.' : ''
+    !news && cups > market.visitors + (stand.invited?.high ?? 0) ? 'More cups than visitors. Leftovers may spoil.' : ''
   const modern = isModern(plan)
   const { levers } = board
   const keepsIce = roomFor(plan).ice > 0
@@ -89,10 +92,11 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
   const canShop = run.config.variant !== 'classic'
   const crowded = run.stands.length > 1
   return <>
-    <div className="news"><b>{market.headline}</b><span>{tip[market.weather]}</span></div>
+    <div className={news ? 'news event' : 'news'}>{news && <EventMark event={market.event!}/>}
+      <b>{news?.title ?? (market.headline || weather[market.weather] + ' day')}</b><span>{news?.detail ?? tip[market.weather]}</span></div>
     <div className="ticket counter">
       <div className="line briefing">
-        {modern && market.tomorrow ? <Outlook forecast={market.tomorrow}/> :
+        {modern && market.tomorrow ? <Outlook forecast={market.tomorrow} usual={run.config.rules === 6}/> :
           <b>{modern ? 'Last day · only cash counts' : 'Saved order · original rules for today'}</b>}
         {(canShop || crowded) && <button onClick={() => {
           const panel = gearShop.current
@@ -164,7 +168,7 @@ export function Counter({ session, update, open, action = 'Open stand', waiting 
       <div className="split"><div className="mix">
         <div className="line"><h3>Mix per cup</h3>
         </div>
-        {board.recipes.length ? <details><summary>Past mixes · same weather</summary>
+        {board.recipes.length ? <details><summary>Past mixes{news ? '' : ' · same weather'}</summary>
           <p>Lemons / sugar / ice</p>
           {board.recipes.map(r => <button key={r.day} onClick={() => edit({recipe:r.recipe})}>{r.label}</button>)}
         </details> : null}

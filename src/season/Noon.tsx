@@ -25,6 +25,7 @@ export function Noon({ half, answer }: { half: Day; answer: (answer: NoonAnswer)
     <div className="news"><b>Noon · {weather[half.market.weather]}</b><span>Your call for the afternoon</span></div>
     <div className="ticket service noon" role="region" aria-label="Noon call">
       <div><p className="waiting"><b>{waiting}</b> people still to come</p>
+      {view.news && <p className="rival-news">{view.news}</p>}
       <table><thead><tr><th>Stand</th><th>Price</th><th>Sold</th><th>Left</th></tr></thead>
         <tbody>{view.stands.map(s => <tr key={s.name}>
           <th scope="row">{s.name}</th>

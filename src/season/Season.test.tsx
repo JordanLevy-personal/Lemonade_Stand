@@ -17,11 +17,15 @@ afterEach(() => {
 function click(name: RegExp) {
   fireEvent.click(screen.getByRole('button', {name}))
 }
-// Skip through a whole trading day without changing anything at noon.
+// Skip through a whole trading day without changing anything at noon. Market
+// numbers are random here, so the street may stop for a bus or a shower.
 function trade() {
   click(/Open stand/)
   click(/Skip to noon/)
   click(/^Hold at/)
+  click(/See receipt/)
+  if (!screen.queryByRole('button', {name:/^Keep \$/})) return
+  click(/^Keep \$/)
   click(/See receipt/)
 }
 

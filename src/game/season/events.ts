@@ -46,7 +46,8 @@ export function newsFor({ event }: Pick<Market, 'event'>) {
 // The market as anybody can see it. A surprise is missing until it starts.
 export function publicMarket(market: Market, started = false): Market {
   if (started || !market.event || announced(market.event)) return market
-  const { event: _, ...open } = market
+  const open = { ...market }
+  delete open.event
   return open
 }
 

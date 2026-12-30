@@ -65,8 +65,10 @@ export function promenade(day: Day) {
     next = handoff + 1.05 + 0.08 * (id%4)
     const pause = drink ? 1.32 : 0.48
     const end = handoff + pause + (0.59 - direction * (target - 0.5)) / speed
+    // Enough of the crowd dresses for the event that you can see who came.
+    const wear = id % 5 > 2 ? undefined : market.event === 'carnival' ? 'kid' as const : market.event === 'run' ? 'bib' as const : undefined
     return { id,seat,handoff,direction,speed,target,lane,drink,mood,words,firstMiss,pause,start:handoff-entry,end,
-      ...(v.flyer === undefined ? {} : { flyer:true }) }
+      ...(v.flyer === undefined ? {} : { flyer:true }), ...(wear ? { wear } : {}) }
   })
   if (day.waiting !== undefined) noon = next + 0.7
   const duration = day.waiting === undefined ? Math.max(0,...walks.map(w => w.end)) + 0.12 : noon!
@@ -85,7 +87,7 @@ export function promenade(day: Day) {
 export type Street = ReturnType<typeof promenade>
 
 // How long the street stays empty for you to see what happened.
-const answering = 1
+const answering = 1.5
 
 function surprise({ turn, noon = 0, visits, results }: Day, kind: EventKind, time: number): Turn {
   const { at, expected } = turn!

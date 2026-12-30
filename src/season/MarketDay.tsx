@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import type { Session } from '../game/season/book'
 import { askedOf, onSale, takingsAt } from '../game/season/market'
 import { dayProgress } from '../game/season/street'
-import { today } from '../game/season/season'
 import { Park } from './Park'
 import { Ledger } from './Receipt'
 import type { useService } from './service'
@@ -16,15 +15,16 @@ export function MarketDay({ session, service, title, description, openMenu, note
   note?: ReactNode; counter: ReactNode; pricing?: ReactNode; transport: ReactNode; receipt: ReactNode; noon?: ReactNode
 }) {
   const { run, draft } = session
-  const { last, street, live, calling, now, visits, sold } = service
+  const { last, street, live, calling, now, visits, sold, turn, call } = service
   const stands = service.stands!
-  const market = session.receipt ? last!.market : today(run)
+  const market = service.market!
   const open = session.receipt || live
   const plans = open ? last!.results.map(onSale) : [draft.plan]
   return <>
     <Park market={market} days={run.config.days} stands={stands} plans={plans}
       openMenu={openMenu} description={description}
-      visits={visits} ended={session.receipt && !live} now={now} street={live ? street : undefined}
+      visits={visits} ended={session.receipt && !live} now={now} street={live ? street : undefined} call={call}
+      rain={turn?.kind === 'shower' ? Math.min(1,(now-turn.time)/1.2) : 0}
       asked={(seat, index) => askedOf(last!, seat, index)}/>
     {note}
     {!open ? counter : calling ? noon : live ? <>

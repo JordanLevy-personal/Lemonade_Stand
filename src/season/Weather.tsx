@@ -18,11 +18,12 @@ export function WeatherMark({ kind }: {kind:Weather}) {
   </svg>
 }
 
-export function Outlook({ forecast }: {forecast:Forecast}) {
+// With events about, nobody can promise how many people will come.
+export function Outlook({ forecast, usual }: {forecast:Forecast; usual?:boolean}) {
   const { likely,odds,visitors } = forecast
   return <details className="outlook">
     <summary><WeatherMark kind={likely}/>Tomorrow · {odds[likely]}% {weather[likely].toLowerCase()}</summary>
-    <p>{visitors} visitors if {weather[likely].toLowerCase()}. Heat spoils more lemons overnight.</p>
+    <p>{usual && 'Usually '}{visitors} visitors if {weather[likely].toLowerCase()}. Heat spoils more lemons overnight.</p>
     <ul>{(Object.keys(odds) as Weather[]).sort((a,b) => odds[b]-odds[a]).map(w =>
       <li key={w}><WeatherMark kind={w}/>{weather[w]} <b>{odds[w]}%</b><span>{spoilage[w]}% lemon loss</span></li>)}</ul>
   </details>

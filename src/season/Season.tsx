@@ -2,11 +2,12 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { formatBusinessClock } from '../game/daylight'
 import { noonView } from '../game/season/insights'
 import { onSale, priceCeiling } from '../game/season/market'
-import { dayProgress } from '../game/season/street'
+import { newsFor } from '../game/season/events'
+import { dayProgress, promenade } from '../game/season/street'
 import { soundtrack } from '../game/season/soundtrack'
 import { answerNoon, closeDay, commitMorning, pack, planMorning, postedNow, reprice, storageKey, unpack } from '../game/season/book'
 import type { Book, NoonAnswer, Session } from '../game/season/book'
-import { createSeason, newestRules, offersFor, today, variants } from '../game/season/season'
+import { createSeason, newestRules, offersFor, variants } from '../game/season/season'
 import { flexible } from '../game/season/types'
 import type { RoomPhase } from '../game/types'
 import { Setup } from './Setup'
@@ -40,6 +41,14 @@ export default function Season({ offline = false }: {offline?: boolean}) {
     <Solo offline={offline} online={offline ? undefined : () => setOnline(true)}/>
 }
 
+// The price to offer again when the page was closed while the street waited
+// on a surprise. A new price would have been posted at that same moment.
+function unanswered(session: Session | null) {
+  const stop = session?.open && promenade(session.open).turn?.stop
+  const posted = stop !== undefined && session!.clock === stop && !session!.draft.plan.prices?.some(p => p.time >= stop - 0.001)
+  return posted ? postedNow(session!.open!) : null
+}
+
 // Orders are committed once, before playback. Reloading comes back to the
 // moment you left the street and never repeats a transaction.
 function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
@@ -52,22 +61,21 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
   const [paused, setPaused] = useState(false)
   const [musicOpen, setMusicOpen] = useState(false)
   // A price you are still choosing. The street waits for it.
-  const [asking, setAsking] = useState<number | null>(null)
+  const [asking, setAsking] = useState<number | null>(() => unanswered(initial.book.session))
   const frozen = paused || musicOpen || asking !== null
   const s = book.session
   const run = s?.run
   const open = s?.open
   const service = useService(run, !!s?.receipt, elapsed, open)
-  const { last, street, duration, calling, now, visits, sold, coming, stands } = service
+  const { last, street, duration, calling, now, visits, sold, coming, stands, market, turn, call } = service
   const phase: RoomPhase = home || !s ? 'lobby' : open ? 'simulating' : !s.receipt ? 'planning' :
     elapsed < duration ? 'simulating' : 'results'
   const live = service.live && phase === 'simulating'
-  const market = run && (s.receipt ? last!.market : today(run))
   const suggestion = useMemo(() => {
     const days = run?.history.map(d => d.market) ?? []
-    if (run && !s?.receipt) days.push(today(run))
+    if (market) days[market.day-1] = market
     return soundtrack(days)
-  }, [run,s?.receipt])
+  }, [run,market])
   const plans = s && (s.receipt || open ? last!.results.map(onSale) : [s.draft.plan])
   const me = open?.results[0]
   const posted = open && postedNow(open)
@@ -92,8 +100,16 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
     setPaused(false)
     setElapsed(0)
   }
-  // Move the street on. When the last person has gone, close up and count.
+  // Move the street on. When the last person has gone, close up and count. A
+  // surprise is worth an answer, even to a player who is skipping ahead.
   function advance(to: number) {
+    const stop = street?.turn?.stop
+    if (s && open && stop !== undefined && now < stop && to >= stop) {
+      setElapsed(stop)
+      setPaused(false)
+      setAsking(posted!)
+      return store({ ...book, session:{ ...s, clock:stop } })
+    }
     setElapsed(Math.min(duration, to))
     if (open && open.waiting === undefined && to >= duration) store(closeDay(book))
   }
@@ -148,7 +164,7 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
       phase, coordinates: 'Carts left to right in stand order. Counter below the park.',
       playback: live ? { time: formatBusinessClock(dayProgress(street!,now)), paused:frozen || calling, speed, seconds:now, duration,
         lastSale:visits?.findLast(v => v.winner !== null)?.served } : undefined,
-      market: home ? undefined : market, config: run?.config,
+      market: home ? undefined : market, news: home || !market ? undefined : newsFor(market), callout: call?.words, config: run?.config,
       stands: home ? undefined : stands?.map(({name, cash, reputation}, i) =>
         ({ name, cash: Math.round(cash * 100) / 100, reputation, plan: plans?.[i], sold: visits && sold(i) })),
       noon: calling ? noonView(open!) : undefined,
@@ -182,7 +198,7 @@ function Solo({ offline, online }: {offline: boolean; online?: () => void}) {
           openMenu={() => { keep(); setHome(true) }} description={variants[run.config.variant].name + ' · #' + run.config.seed}
           counter={<Counter session={s} open={start} update={draft => setSession({ ...s, draft })}/>}
           pricing={repriced && <Pricing price={asking ?? posted!} left={me!.quote.available - sold(0)} coming={coming}
-            ceiling={priceCeiling(me!)} edit={setAsking}/>}
+            bus={street?.turn?.kind === 'bus' && !turn} ceiling={priceCeiling(me!)} edit={setAsking}/>}
           transport={asking !== null ? <>
             <button onClick={() => setAsking(null)}>Keep {money(posted!)}</button>
             <button className="gold" disabled={asking === posted} onClick={() => charge(asking)}>Charge {money(asking)}</button>
